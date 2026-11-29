@@ -377,7 +377,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     title_source: 'ancine', year: null, directors: [], countries: ['AR', 'BR'],
     work_type: 'fiction', runtime_min: 12, ids: { ancine: 'B0300003200000' }, poster_suggestions: [],
   };
-  const removed = { ...lookupRecord, key: 'ancine:B0001234567890', ids: { ancine: 'B0001234567890' },
+  const removed = { ...lookupRecord, key: 'ancine:B030000320000', ids: { ancine: 'B030000320000' },
     title: 'Janela Vazia', title_normalized: 'janela vazia' };
   const identical = { ...lookupRecord, key: 'ancine:B000123456788', ids: { ancine: 'B000123456788' },
     title: 'Papel Dobrado', title_normalized: 'papel dobrado' };
