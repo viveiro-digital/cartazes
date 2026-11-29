@@ -1,0 +1,196 @@
+{
+  "desktop 404": {
+    "status": 404,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "desktop galeria": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "desktop pagina-2": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "desktop filme": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "desktop filme-13": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "desktop voltar do navegador": {
+    "url": "http://localhost:8841/",
+    "before": 1970,
+    "after": 1970
+  },
+  "desktop voltar à galeria": {
+    "url": "http://localhost:8841/pagina/2/#cartaz-jj8p98f",
+    "alvoVisivel": true
+  },
+  "desktop erros de console": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "celular 404": {
+    "status": 404,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "celular galeria": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "celular pagina-2": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "celular filme": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "celular filme-13": {
+    "status": 200,
+    "axe": [],
+    "broken": [],
+    "scripts": 0,
+    "hscroll": false
+  },
+  "celular voltar do navegador": {
+    "url": "http://localhost:8841/",
+    "before": 5315,
+    "after": 5315
+  },
+  "celular voltar à galeria": {
+    "url": "http://localhost:8841/pagina/2/#cartaz-jj8p98f",
+    "alvoVisivel": true
+  },
+  "viewport": "width=device-width, initial-scale=1",
+  "celular erros de console": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "teclado": [
+    {
+      "tag": "A",
+      "text": "Pular para o conteúdo",
+      "href": "#conteudo",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Acervo de cartazes",
+      "href": "/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 01 (1960)",
+      "href": "/filmes/filme-sintetico-01-1960/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 02 (1964)",
+      "href": "/filmes/filme-sintetico-02-1964/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 03 (1968)",
+      "href": "/filmes/filme-sintetico-03-1968/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 04 (1972)",
+      "href": "/filmes/filme-sintetico-04-1972/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 05 (1976)",
+      "href": "/filmes/filme-sintetico-05-1976/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 06 (1980)",
+      "href": "/filmes/filme-sintetico-06-1980/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 07 (1984)",
+      "href": "/filmes/filme-sintetico-07-1984/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 08 (1988)",
+      "href": "/filmes/filme-sintetico-08-1988/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 09 (1992)",
+      "href": "/filmes/filme-sintetico-09-1992/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 10 (1996)",
+      "href": "/filmes/filme-sintetico-10-1996/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 11 (2000)",
+      "href": "/filmes/filme-sintetico-11-2000/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Filme Sintético 12 (2004)",
+      "href": "/filmes/filme-sintetico-12-2004/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "A",
+      "text": "Próxima página",
+      "href": "/pagina/2/",
+      "outline": "solid 2px"
+    },
+    {
+      "tag": "BODY",
+      "text": "Pular para o conteúdoAcervo de cartazesG",
+      "href": null,
+      "outline": "none 0px"
+    }
+  ],
+  "arvore": "- main:\n  - heading \"Galeria de cartazes\" [level=1]\n  - list:\n    - listitem:\n      - link \"Filme Sintético 01 (1960)\":\n        - /url: /filmes/filme-sintetico-01-1960/\n        - img \"Retângulo de cor sólida com a palavra TESTE 1 e uma faixa contrastante.\"\n        - text: Filme Sintético 01 (1960)\n      - paragraph: Cartaz sintético 1. Segunda linha da legenda.\n    - listitem:\n      - link \"Filme Sintético 02 (1964)\":\n        - /url: /filmes/filme-sintetico-02-1964/\n        - img \"Retângulo de cor sólida com a palavra TESTE 2 e uma faixa contrastante.\"\n        - text: Filme Sintético 02 (1964)\n      - paragraph: Cartaz sintético 2, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 03 (1968)\":\n        - /url: /filmes/filme-sintetico-03-1968/\n        - img \"Retângulo de cor sólida com a palavra TESTE 3 e uma faixa contrastante.\"\n        - text: Filme Sintético 03 (1968)\n      - paragraph: Cartaz sintético 3, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 04 (1972)\":\n        - /url: /filmes/filme-sintetico-04-1972/\n        - img \"Retângulo de cor sólida com a palavra TESTE 4 e uma faixa contrastante.\"\n        - text: Filme Sintético 04 (1972)\n      - paragraph: Cartaz sintético 4, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 05 (1976)\":\n        - /url: /filmes/filme-sintetico-05-1976/\n        - img \"Retângulo de cor sólida com a palavra TESTE 5 e uma faixa contrastante.\"\n        - text: Filme Sintético 05 (1976)\n      - paragraph: Cartaz sintético 5, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 06 (1980)\":\n        - /url: /filmes/filme-sintetico-06-1980/\n        - img \"Retângulo de cor sólida com a palavra TESTE 6 e uma faixa contrastante.\"\n        - text: Filme Sintético 06 (1980)\n      - paragraph: Cartaz sintético 6, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 07 (1984)\":\n        - /url: /filmes/filme-sintetico-07-1984/\n        - img \"Retângulo de cor sólida com a palavra TESTE 7 e uma faixa contrastante.\"\n        - text: Filme Sintético 07 (1984)\n      - paragraph: Cartaz sintético 7, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 08 (1988)\":\n        - /url: /filmes/filme-sintetico-08-1988/\n        - img \"Retângulo de cor sólida com a palavra TESTE 8 e uma faixa contrastante.\"\n        - text: Filme Sintético 08 (1988)\n      - paragraph: Cartaz sintético 8, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 09 (1992)\":\n        - /url: /filmes/filme-sintetico-09-1992/\n        - img \"Retângulo de cor sólida com a palavra TESTE 9 e uma faixa contrastante.\"\n        - text: Filme Sintético 09 (1992)\n      - paragraph: Cartaz sintético 9, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 10 (1996)\":\n        - /url: /filmes/filme-sintetico-10-1996/\n        - img \"Retângulo de cor sólida com a palavra TESTE 10 e uma faixa contrastante.\"\n        - text: Filme Sintético 10 (1996)\n      - paragraph: Cartaz sintético 10, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 11 (2000)\":\n        - /url: /filmes/filme-sintetico-11-2000/\n        - img \"Retângulo de cor sólida com a palavra TESTE 11 e uma faixa contrastante.\"\n        - text: Filme Sintético 11 (2000)\n      - paragraph: Cartaz sintético 11, peça de teste.\n    - listitem:\n      - link \"Filme Sintético 12 (2004)\":\n        - /url: /filmes/filme-sintetico-12-2004/\n        - img \"Retângulo de cor sólida com a palavra TESTE 12 e uma faixa contrastante.\"\n        - text: Filme Sintético 12 (2004)\n      - paragraph: Cartaz sintético 12, peça de teste.\n  - navigation \"Paginação da galeria\":\n    - text: Página 1 de 2\n    - link \"Próxima página\":\n      - /url: /pagina/2/"
+}

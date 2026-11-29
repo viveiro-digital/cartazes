@@ -1,0 +1,43 @@
+
+http://cartazes.example/ -> 301
+  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  location: https://cartazes.example/
+  permissions-policy: camera=(), microphone=(), geolocation=()
+  referrer-policy: strict-origin-when-cross-origin
+  strict-transport-security: max-age=31536000
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-robots-tag: noindex
+
+https://cartazes.example/ -> 200
+  content-encoding: gzip
+  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  permissions-policy: camera=(), microphone=(), geolocation=()
+  referrer-policy: strict-origin-when-cross-origin
+  strict-transport-security: max-age=31536000
+  transfer-encoding: chunked
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-robots-tag: noindex
+
+https://cartazes.example/filmes/filme-sintetico-01-1960/ -> 200
+  content-encoding: gzip
+  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  permissions-policy: camera=(), microphone=(), geolocation=()
+  referrer-policy: strict-origin-when-cross-origin
+  strict-transport-security: max-age=31536000
+  transfer-encoding: chunked
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-robots-tag: noindex
+
+https://cartazes.example/nao-existe/ -> 404
+  content-encoding: gzip
+  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  permissions-policy: camera=(), microphone=(), geolocation=()
+  referrer-policy: strict-origin-when-cross-origin
+  strict-transport-security: max-age=31536000
+  transfer-encoding: chunked
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-robots-tag: noindex
