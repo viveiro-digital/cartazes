@@ -176,11 +176,12 @@ async function main() {
       await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
       return 1;
     }
-    const recorded = derivatives.find(derivative => derivative.recipe)?.recipe;
-    if (recorded && (recorded.sharp !== encoder.sharp || recorded.libvips !== encoder.libvips)) {
+    const recorded = derivatives.find(({ recipe }) => recipe &&
+      (recipe.sharp !== encoder.sharp || recipe.libvips !== encoder.libvips))?.recipe;
+    if (recorded) {
       throw new Error(`Derivados gerados com sharp ${recorded.sharp} e libvips ${recorded.libvips}; instalados sharp ${encoder.sharp} e libvips ${encoder.libvips}. Use a versão original ou recupere os objetos do backup.`);
     }
-    const { derivatives: variants } = await prepareImage(bytes);
+    const { derivatives: variants } = await prepareImage(bytes, derivatives);
     const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
     if (derivatives.some(derivative => !byPath.has(derivative.path))) {
       throw new Error(`Os parâmetros ou a versão do codificador diferem dos usados em ${filename}.`);

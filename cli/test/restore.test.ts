@@ -32,7 +32,12 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
   const token = 'synthetic-restore-token-for-tests';
   const env = { ...platform.env, PUBLICATION_TOKEN: token };
   const input = await sharp({ create: { width: 48, height: 64, channels: 3, background: '#34598f' } }).png().toBuffer();
-  const original = await prepareImage(input);
+  const defaults = await prepareImage(input);
+  const original = await prepareImage(input, defaults.derivatives.map(({ derivative }) => ({
+    ...derivative, recipe: { ...derivative.recipe!, quality: 72 },
+  })));
+  assert.notDeepEqual(original.derivatives.map(({ derivative }) => derivative.path),
+    defaults.derivatives.map(({ derivative }) => derivative.path));
   const { master, derivatives } = original;
   const archive: Archive = {
     films: [{ id: 'film', public_id: 'abc1234', slug: 'mare-de-papel', slug_history: '[]',
@@ -113,7 +118,8 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
   });
   const page = await readFile(join(out, 'filmes/mare-de-papel/index.html'), 'utf8');
   assert.ok(page.includes('/id/abc1234/'));
-  assert.ok(page.includes('https://site.example.test/filmes/mare-de-papel/'));
+  assert.equal(page.match(/<link rel="canonical" href="([^"]+)"/)?.[1],
+    'https://site.example.test/filmes/mare-de-papel/');
   for (const { derivative } of derivatives) assert.ok(page.includes(`/${derivative.path}`), derivative.path);
   const { default: restoredSite } = await import(new URL('../../site/.astro/publication-worker.mjs', import.meta.url).href);
   const siteEnv = { DERIVATIVES: env.DERIVATIVES, ASSETS: { fetch: async () => new Response(null, { status: 404 }) } };

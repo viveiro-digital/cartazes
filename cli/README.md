@@ -78,7 +78,9 @@ Para acompanhar a terceira cópia, configure opcionalmente no mesmo TOML:
 external_backup_marker = "/Volumes/HD-Acervo/ultima-copia-confirmada"
 ```
 
-Depois de confirmar que o Time Machine terminou de copiar as Matrizes e o dump, atualize o arquivo marcador no volume externo. O backup lê a data de modificação desse arquivo e avisa se passaram mais de 30 dias ou se a data está indisponível, por exemplo quando o HD está desmontado.
+Depois de confirmar que o Time Machine terminou de copiar as Matrizes, o dump e a cópia operacional, atualize o arquivo marcador no volume externo. O backup lê a data de modificação desse arquivo e avisa se passaram mais de 30 dias ou se a data está indisponível, por exemplo quando o HD está desmontado.
+
+Guarde a cópia operacional fora do checkout, em armazenamento privado. Com as escritas pausadas, use o export SQL do Wrangler para guardar o D1 completo, incluindo os rascunhos e dados editoriais privados. Em local, use `wrangler d1 export DB --local --persist-to "$estado" --output "$backup/editor.sql"` a partir do pacote do editor, com os caminhos absolutos desse ambiente. Preserve também os objetos em `uploads/` referenciados por Reproduções ainda pendentes e os Derivados já publicados que continuam servíveis após substituição. Guarde cada objeto no caminho da chave original. A cópia do D1 e esses objetos ficam junto das Matrizes na rotina de cópia externa.
 
 Rode `cartazes fixity` mensalmente. O comando calcula o SHA-256 de cada Matriz local com nome canônico e de até dez Matrizes sorteadas entre as registradas no D1. Se uma Matriz está ausente, alterada ou ilegível no Mac, consulta também a sua cópia remota. A conferência usa os bytes baixados. O relatório mais recente do dia fica em `data/reports/fixity-AAAA-MM-DD.md` (UTC) e aponta onde há uma cópia verificada. A CLI sai com código 1 se encontrar divergência, ausência ou falha de leitura. Antes de versionar o relatório, revise as referências a Matrizes privadas.
 
@@ -92,7 +94,7 @@ recuperacao="$(mktemp -d)"
 sqlite3 "$recuperacao/archive.sqlite" < "$backup/archive.sql"
 {
   echo 'PRAGMA defer_foreign_keys = ON;'
-  for tabela in films posters reproductions sources; do
+  for tabela in films posters reproductions sources external_ids; do
     sqlite3 -header -cmd ".mode insert $tabela" "$recuperacao/archive.sqlite" "SELECT * FROM $tabela ORDER BY id"
   done
 } > "$recuperacao/d1-insert.sql"
@@ -112,6 +114,17 @@ pnpm --filter @cartazes/site exec wrangler dev --local --port 8788 --persist-to 
 ```
 
 Confira os caminhos `/filmes/<slug>/`, `/id/<public_id>/` e os Derivados do dump. Preserve a origem pública original ao reconstruir URLs absolutas para produção.
+
+Para recuperar também o editor, importe `editor.sql` da cópia operacional no D1 **vazio**, em vez de rodar as migrações e importar `d1-insert.sql`. Use `wrangler d1 execute DB --local --persist-to "$recuperacao/estado" --file "$backup/editor.sql"` a partir do pacote do editor. Use o dump do Acervo para o build do site.
+
+Antes de reabrir o editor, restaure as Matrizes e os uploads pendentes no bucket privado. Para uma Matriz, defina `chave=masters/<sha256>.<ext>` e envie o arquivo com o comando abaixo. Para os uploads pendentes, use `wrangler r2 object put "$bucket/$chave" --local --persist-to "$recuperacao/estado" --file "$backup/$chave"`, com o bucket privado do editor e a chave `uploads/...` registrada no D1.
+
+```sh
+curl --fail --request PUT --header "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" \
+  --data-binary "@$backup/$chave" "http://localhost:8787/api/publication/objects/$chave"
+```
+
+Para preservar o histórico, use o mesmo PUT para restaurar os Derivados publicados substituídos que devem continuar servíveis, usando a chave `p/...` original. Confira a lista com o estado de retirada antes de restaurar. O Worker confere o hash das Matrizes e dos Derivados modernos e grava os cabeçalhos de imagem. Para um Derivado legado, compare primeiro o SHA-256 com o manifesto original. Carregue a URL antiga no site restaurado e compare os bytes com a cópia preservada.
 
 ## Contratos para os próximos tickets
 

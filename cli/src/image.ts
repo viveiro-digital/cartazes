@@ -114,7 +114,7 @@ export async function downloadImage(url: string) {
 
 const extensions = { jpeg: 'jpg', png: 'png', tiff: 'tif', webp: 'webp' } as const;
 
-export async function prepareImage(bytes: Buffer) {
+export async function prepareImage(bytes: Buffer, recorded?: Derivative[]) {
   let input: Sharp;
   let metadata: Metadata;
   try {
@@ -124,9 +124,10 @@ export async function prepareImage(bytes: Buffer) {
     if (!metadata.format || !Object.hasOwn(extensions, metadata.format) ||
         !metadata.width || !metadata.height || (metadata.pages ?? 1) > 1) throw new Error('Unsupported image');
     const { width, height } = metadata.autoOrient;
-    const largestResponsiveWidth = responsiveWidths(width).at(-1)!;
+    const avifWidths = recorded ? recorded.filter(derivative => derivative.format === 'avif').map(derivative => derivative.width)
+      : responsiveWidths(width);
     // Sharp's HEIF encoder caps each side at 16,384 pixels.
-    if (Math.ceil(height * largestResponsiveWidth / width) > maxAvifDimension) {
+    if (avifWidths.some(target => Math.max(target, Math.ceil(height * target / width)) > maxAvifDimension)) {
       throw new ImageError('As proporções da imagem excedem o limite de 16.384 pixels por lado das variantes AVIF.');
     }
     // Force full decoding before processing so truncated inputs remain terminal errors.
@@ -142,9 +143,8 @@ export async function prepareImage(bytes: Buffer) {
     const orientedHeight = metadata.autoOrient.height;
     const variants: { derivative: Derivative; data: Buffer }[] = [];
     const poster = () => input.clone().autoOrient().withIccProfile('srgb').flatten({ background: '#fff' });
-    const encode = async (pipeline: Sharp, format: Derivative['format'], kind?: Derivative['kind']) => {
-      // Quality and widths remain provisional until issue 08.
-      const quality = format === 'jpeg' ? 85 : 50;
+    const encode = async (pipeline: Sharp, format: Derivative['format'], kind?: Derivative['kind'],
+      quality = format === 'jpeg' ? 85 : 50) => {
       const encoded = format === 'jpeg' ? pipeline.jpeg({ quality }) : pipeline.avif({ quality });
       const { data, info: { width, height } } = await encoded.toBuffer({ resolveWithObject: true });
       if (data.length > maxBytes) throw new ImageError('Um Derivado da imagem passou de 10 MiB. Use uma Reprodução menor.');
@@ -156,13 +156,19 @@ export async function prepareImage(bytes: Buffer) {
       } });
     };
 
-    for (const width of responsiveWidths(orientedWidth)) {
-      const scaled = poster().resize({ width });
-      await encode(scaled.clone(), 'jpeg');
-      await encode(scaled, 'avif');
+    if (recorded) {
+      for (const { width, format, kind, recipe } of recorded) {
+        if (kind !== 'share') await encode(poster().resize({ width }), format, kind, recipe?.quality);
+      }
+    } else {
+      for (const width of responsiveWidths(orientedWidth)) {
+        const scaled = poster().resize({ width });
+        await encode(scaled.clone(), 'jpeg');
+        await encode(scaled, 'avif');
+      }
+      const zoom = zoomWidth(orientedWidth);
+      if (zoom) await encode(poster().resize({ width: zoom }), 'jpeg', 'zoom');
     }
-    const zoom = zoomWidth(orientedWidth);
-    if (zoom) await encode(poster().resize({ width: zoom }), 'jpeg', 'zoom');
 
     const { color, background } = await measureColor(await poster()
       .resize({ width: 160, height: 160, fit: 'inside', withoutEnlargement: true }).png().toBuffer());
@@ -173,8 +179,11 @@ export async function prepareImage(bytes: Buffer) {
       height: Math.max(1, Math.round(orientedHeight * scale)),
       fit: 'fill',
     }).png().toBuffer();
-    await encode(sharp({ create: { ...shareDimensions, channels: 3, background } })
-      .composite([{ input: inset }]).withIccProfile('srgb'), 'jpeg', 'share');
+    const share = recorded?.find(derivative => derivative.kind === 'share');
+    if (!recorded || share) {
+      await encode(sharp({ create: { ...shareDimensions, channels: 3, background } })
+        .composite([{ input: inset }]).withIccProfile('srgb'), 'jpeg', 'share', share?.recipe?.quality);
+    }
 
     return {
       master: {
