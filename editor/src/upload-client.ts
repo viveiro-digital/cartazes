@@ -35,15 +35,17 @@ form.addEventListener('submit', async event => {
   submit.disabled = true;
   status.textContent = 'Enviando imagem…';
   try {
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    const checksum = btoa(String.fromCharCode(...new Uint8Array(digest)));
     const authorization = await fetch(form.action + '/upload', {
       method: 'POST',
-      body: new URLSearchParams({ size: String(file.size) }),
+      body: new URLSearchParams({ size: String(file.size), sha256: checksum }),
       signal: AbortSignal.timeout(15000),
     });
     if (!authorization.ok) throw new Error('Upload authorization failed');
     const { url, contentType, receipt: proof } = await authorization.json();
     const upload = await fetch(url, {
-      method: 'PUT', body: file, headers: { 'Content-Type': contentType },
+      method: 'PUT', body: file, headers: { 'Content-Type': contentType, 'X-Amz-Checksum-Sha256': checksum },
       credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(120000),
     });
     if (!upload.ok) throw new Error('Upload failed');

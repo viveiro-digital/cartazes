@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
-import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import type { Snapshot } from '@cartazes/publication';
 import { archiveDump, exportArchive } from '../../cli/src/export.ts';
 import { passwordHash, toHex } from '../src/auth.ts';
 import worker from '../src/index.ts';
+import { localEditor } from './local-r2.ts';
 import type { Env } from '../src/index.ts';
 
 test('editor rejects a cross-origin write before accessing bindings', async () => {
@@ -36,21 +37,11 @@ test('editor redirects visitors to login and blocks indexing', async () => {
 
 test('editor queues uploads and links with local D1 and R2 bindings', async t => {
   // Wrangler's runtime works on its own; its Miniflare declarations reference unpublished types.
-  const { getPlatformProxy, unstable_splitSqlQuery } = createRequire(import.meta.url)('wrangler') as {
-    getPlatformProxy(options: {
-      configPath: string; persist: false; envFiles: string[]; remoteBindings: false;
-    }): Promise<{ env: Env; dispose(): Promise<void> }>;
+  const { unstable_splitSqlQuery } = createRequire(import.meta.url)('wrangler') as {
     unstable_splitSqlQuery(sql: string): string[];
   };
   const directory = await mkdtemp(join(tmpdir(), 'cartazes-editor-test-'));
-  const configPath = join(directory, 'wrangler.jsonc');
-  await copyFile(new URL('../wrangler.jsonc', import.meta.url), configPath);
-  const platform = await getPlatformProxy({
-    configPath,
-    persist: false,
-    envFiles: [],
-    remoteBindings: false,
-  });
+  const platform = await localEditor();
   t.after(async () => {
     await platform.dispose();
     await rm(directory, { recursive: true, force: true });
@@ -257,7 +248,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   ]);
 
   const api = (path: string, method = 'GET', body?: BodyInit, headers?: Record<string, string>) => worker.fetch(new Request(
-    origin + '/api/publication/' + path, { method, body, headers: { Authorization: `Bearer ${env.PUBLICATION_TOKEN}`, ...headers } },
+    origin + '/api/publication/' + path, { method, body, headers: { Authorization: `Bearer ${env.PUBLICATION_TOKEN}`, ...(body instanceof Uint8Array ? { 'Content-Length': String(body.byteLength), 'X-Object-SHA256': createHash('sha256').update(body).digest('hex') } : {}), ...headers } },
   ), env);
   const initial = await (await api('status')).json() as { pending: { id: string; title: string }[] };
   const reproduction = initial.pending.find(item => item.title === 'Maré de Papel')!;
@@ -589,16 +580,19 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     const offset = 1 + rows.slice(0, index).reduce((size, row) => size + Buffer.byteLength(row) + 1, 0);
     return `${version}:${offset}:${Buffer.byteLength(rows[index])}`;
   };
-  const putLookup = (body: Buffer, bindings = lookupEnv, authorized = true, target = version) => worker.fetch(
-    new Request(`${origin}/api/lookup/${target}`, {
-      method: 'PUT', body: new Uint8Array(body),
-      headers: authorized ? { Authorization: `Bearer ${lookupEnv.LOOKUP_UPLOAD_TOKEN}` } : {},
+  const putLookup = (body: Buffer, bindings = lookupEnv, authorized = true, target = version, kind = '') => worker.fetch(
+    new Request(`${origin}/api/lookup/${target}${kind}`, {
+      method: 'PUT', body: new Uint8Array(body), headers: {
+        'Content-Length': String(body.length), 'X-Gzip-SHA256': createHash('sha256').update(body).digest('hex'),
+        ...(authorized ? { Authorization: `Bearer ${lookupEnv.LOOKUP_UPLOAD_TOKEN}` } : {}),
+      },
     }), bindings);
   assert.equal((await putLookup(gzip, { ...lookupEnv, LOOKUP_WRITE_ENV: 'production' })).status, 404);
   assert.equal((await putLookup(gzip, lookupEnv, false)).status, 401);
-  assert.equal((await putLookup(gzip, lookupEnv, true, '0'.repeat(64))).status, 422);
-  assert.equal((await putLookup(Buffer.from([0x1f, 0x8b]))).status, 422);
-  assert.equal((await putLookup(gzipSync(Buffer.alloc(16 * 1024 * 1024 + 1)))).status, 422);
+  assert.equal((await putLookup(Buffer.from(records), lookupEnv, true, '0'.repeat(64), '/records')).status, 422);
+  assert.equal((await putLookup(Buffer.alloc(16 * 1024 * 1024 + 1), lookupEnv, true, version, '/records')).status, 413);
+  assert.equal((await putLookup(gzip)).status, 409);
+  assert.equal((await putLookup(Buffer.from(records), lookupEnv, true, version, '/records')).status, 204);
   assert.equal(await env.LOOKUP!.head('current'), null);
   assert.equal((await putLookup(gzip)).status, 204);
   assert.equal((await worker.fetch(new Request(origin + '/base-de-apoio'), lookupEnv)).status, 303);
@@ -694,6 +688,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
         headers: {
           Authorization: req.headers.authorization ?? '',
           'Content-Type': req.headers['content-type'] ?? '',
+          'Content-Length': req.headers['content-length'] ?? '',
+          'X-Gzip-SHA256': String(req.headers['x-gzip-sha256'] ?? ''),
         },
         body: chunks.length ? new Uint8Array(Buffer.concat(chunks)) : undefined,
       }), lookupEnv);
@@ -769,7 +765,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.equal((await diff()).stdout, expected);
   assert.deepEqual(requests, [
     'GET /api/publication/lookup-snapshots', 'GET /api/publication/lookup-snapshots',
-    `PUT /api/lookup/${nextVersion}`, 'GET /api/publication/lookup-snapshots',
+    `PUT /api/lookup/${nextVersion}/records`, `PUT /api/lookup/${nextVersion}`, 'GET /api/publication/lookup-snapshots',
   ]);
   assert.deepEqual(await database(), beforeDb);
   assert.deepEqual(await exports(), beforeExports);
@@ -829,10 +825,11 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.match(directGet.headers.get('Content-Security-Policy') ?? '', /connect-src 'self' https:\/\/storage.example.test/);
   const directAction = (await directGet.text()).match(/action="(\/cartazes\/[^"]+)"/)?.[1];
   assert.ok(directAction);
+  const checksum = createHash('sha256').update(image).digest('base64');
   const authorize = (size: number, requestOrigin = origin) =>
     worker.fetch(new Request(origin + directAction + '/upload', {
       method: 'POST', headers: { Origin: requestOrigin, Cookie: cookie },
-      body: new URLSearchParams({ size: String(size) }),
+      body: new URLSearchParams({ size: String(size), sha256: checksum }),
     }), directEnv);
   assert.equal((await authorize(10485761)).status, 422);
   assert.equal((await authorize(1, 'https://example.test')).status, 403);
@@ -844,7 +841,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.match(target.pathname, /^\/private-fixtures\/staging\/[A-Z0-9]{26}$/);
   const key = target.pathname.slice('/private-fixtures/'.length);
   assert.equal(target.searchParams.get('X-Amz-Expires'), '900');
-  assert.equal(target.searchParams.get('X-Amz-SignedHeaders'), 'content-type;host');
+  assert.equal(target.searchParams.get('X-Amz-SignedHeaders'), 'content-type;host;x-amz-checksum-sha256');
   const signature = target.searchParams.get('X-Amz-Signature');
   target.searchParams.delete('X-Amz-Signature');
   target.searchParams.sort();
@@ -852,8 +849,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const credentialScope = `${date.slice(0, 8)}/auto/s3/aws4_request`;
   assert.equal(target.searchParams.get('X-Amz-Credential'), `${directEnv.R2_S3_ACCESS_KEY_ID}/${credentialScope}`);
   const canonical = [
-    'PUT', target.pathname, target.searchParams.toString(), `content-type:${signed.contentType}\nhost:${target.host}\n`,
-    'content-type;host', 'UNSIGNED-PAYLOAD',
+    'PUT', target.pathname, target.searchParams.toString(), `content-type:${signed.contentType}\nhost:${target.host}\nx-amz-checksum-sha256:${checksum}\n`,
+    'content-type;host;x-amz-checksum-sha256', 'UNSIGNED-PAYLOAD',
   ].join('\n');
   const hash = createHash('sha256').update(canonical).digest('hex');
   let signingKey = Buffer.from('AWS4' + directEnv.R2_S3_SECRET_ACCESS_KEY);
@@ -875,7 +872,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.match(await (await finalize()).text(), /id="image_file-error"/);
   await env.MASTERS.put(key, new Uint8Array(10485761));
   assert.match(await (await finalize()).text(), /id="image_file-error"/);
-  await env.MASTERS.put(key, image);
+  await env.MASTERS.put(key, image, { sha256: masterHash });
   assert.equal((await finalize(await action())).status, 422);
   upload.set('image_source_name', '');
   assert.match(await (await finalize()).text(), /id="image_source_name-error"/);

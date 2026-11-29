@@ -1,14 +1,16 @@
 // Uso: HOMOLOG_DIR=<ambiente montado pelo ambiente.sh> CLOUDFLARE_API_TOKEN=… node scripts/homologacao/cpu-editor.mjs
 // Execute em um ambiente descartável cartazes-cpu-* vazio. O tail bruto fica em memória.
+import { cpuGate } from './cpu-gate.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
+import { randomBytes } from 'node:crypto';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { prepareImage, sha256 } from '../../cli/src/image.ts';
 
 const dir = process.env.HOMOLOG_DIR;
@@ -74,7 +76,7 @@ async function request(method, path, status = 200, body, headers = {}) {
   const id = `cpu-${run}-${(sequence++).toString(36)}`;
   const url = new URL(path, origin);
   url.searchParams.set('cpu', id);
-  const entry = { route, status: 'erro de rede' };
+  const entry = { route, round, order: sequence, status: 'erro de rede' };
   requests.set(id, entry);
   const response = await fetch(url, {
     method, body, redirect: 'manual', signal: AbortSignal.timeout(90_000),
@@ -105,9 +107,12 @@ const publication = (method, path, body, headers = {}) =>
   request(method, '/api/publication/' + path, 200, body, { ...pubHeaders, ...headers });
 const api = async (path, data) => (await publication(data ? 'POST' : 'GET', path,
   data && JSON.stringify(data), data && { 'Content-Type': 'application/json' })).json();
-const uploadLookup = (hash, bytes) => request('PUT', '/api/lookup/' + hash, 204, bytes, {
-  Authorization: 'Bearer ' + read('secrets/lookup-token'), 'Content-Type': 'application/octet-stream',
-});
+async function uploadLookup(hash, gzip) {
+  const headers = { Authorization: 'Bearer ' + read('secrets/lookup-token'),
+    'Content-Type': 'application/octet-stream', 'X-Gzip-SHA256': sha256(gzip) };
+  await request('PUT', '/api/lookup/' + hash + '/records', 204, gunzipSync(gzip), headers);
+  await request('PUT', '/api/lookup/' + hash, 204, gzip, headers);
+}
 async function profile(name, exercise) {
   variant = name;
   try { return await exercise(); } finally { variant = ''; }
@@ -160,16 +165,17 @@ async function exercise() {
 
   const path = await posterForm();
   const uploadTitle = `Cartaz com arquivo ${run} ${round}`;
-  const upload = await (await request('POST', path + '/upload', 200, form({ size: image.length }))).json();
+  const checksum = Buffer.from(sha256(image), 'hex').toString('base64');
+  const upload = await (await request('POST', path + '/upload', 200, form({ size: image.length, sha256: checksum }))).json();
   const target = new URL(upload.url);
   assert.equal(target.origin, config.vars.R2_S3_ENDPOINT);
   assert.match(target.pathname, new RegExp(`^/${config.vars.R2_S3_BUCKET}/staging/[0-9A-HJKMNP-TV-Z]{26}$`));
   const staged = await fetch(target, {
-    method: 'PUT', headers: { 'Content-Type': upload.contentType }, body: image,
+    method: 'PUT', headers: { 'Content-Type': upload.contentType, 'X-Amz-Checksum-Sha256': checksum }, body: image,
     redirect: 'error', signal: AbortSignal.timeout(90_000),
   }).catch(() => { throw new Error('PUT direto ao R2 · erro de rede'); });
   assert.equal(staged.status, 200, 'PUT direto ao R2');
-  await profile('arquivo TIFF 9 MiB', () => save(path, multipart({
+  await profile('arquivo PNG 40 MP', () => save(path, multipart({
     ...fields, title: uploadTitle, upload_receipt: upload.receipt, image_source_name: 'Arquivo sintético',
   })));
   const poster = path.split('/').at(-1).split('.')[0];
@@ -183,23 +189,32 @@ async function exercise() {
   const reproduction = pending.find(item => item.title === uploadTitle).id;
   const link = pending.find(item => item.title === linkTitle).id;
   await profile('erro da imagem', () => api('images/' + link, { image_status: 'error', image_error: 'Erro sintético' }));
-  const input = Buffer.from(await (await publication('GET', `images/${reproduction}/input`)).arrayBuffer());
+  const inputRoute = `images/${reproduction}/input`;
+  const original = await publication('GET', inputRoute);
+  const input = Buffer.from(await original.arrayBuffer());
   assert.equal(sha256(input), prepared.master.sha256);
   const key = `objects/masters/${prepared.master.sha256}.${prepared.master.format}`;
-  await profile('Matriz TIFF 9 MiB', () => publication('PUT', key, image));
+  await profile('Matriz PNG 40 MP', () => publication('PUT', key, image));
   for (const { data, derivative } of prepared.derivatives) {
     await profile('Derivado', () => publication('PUT', 'objects/' + derivative.path, data));
   }
-  await profile('imagem pronta com Matriz de 9 MiB', () => api('images/' + reproduction, {
+  await profile('imagem pronta com Matriz de 40 MP', () => api('images/' + reproduction, {
     image_status: 'ready', master: prepared.master, derivatives: prepared.derivatives.map(item => item.derivative),
     color: prepared.color,
   }));
   assert.ok((await api('masters')).length);
+  assert.ok((await api('master-inputs')).some(item => item.id === reproduction));
+  assert.ok((await api('legacy-masters')).names.length);
   const master = await publication('GET', key);
   assert.equal((await master.arrayBuffer()).byteLength, image.length);
+  const proof = { 'X-Verified-Master-SHA256': prepared.master.sha256, 'If-Match': master.headers.get('ETag') };
+  await publication('DELETE', key, undefined, proof);
+  await publication('DELETE', inputRoute, undefined, { ...proof, 'If-Match': original.headers.get('ETag') });
   assert.ok((await api('lookup-snapshots')).length);
   await save('/cores/' + reproduction, form({ color_family: 'red' }));
 
+  await stopTail();
+  await startTail();
   await html('/colecoes');
   const collectionForm = { title: `Coleção sintética ${run} ${round}`, description: 'Texto sintético', poster, action: 'publish' };
   const collection = new URL(await edit('/colecoes/nova', collectionForm), origin).pathname;
@@ -232,6 +247,12 @@ async function stopTail() {
 }
 
 function summary() {
+  if (process.env.CPU_SAMPLES_PATH) {
+    writeFileSync(process.env.CPU_SAMPLES_PATH, JSON.stringify([...requests].flatMap(([id, entry]) => {
+      const sample = samples.get(id);
+      return sample ? [{ ...entry, ...sample }] : [];
+    }), null, 2) + '\n', { mode: 0o600 });
+  }
   const groups = Map.groupBy([...requests], ([, entry]) => entry.route);
   console.log('| Rota | Mediana (ms) | Máximo (ms) | Amostras/tentativas | HTTP | Tail |');
   console.log('| --- | ---: | ---: | ---: | --- | --- |');
@@ -242,6 +263,7 @@ function summary() {
     const statuses = [...new Set(entries.map(([, entry]) => entry.status))].join(', ');
     const outcomes = [...new Set(received.map(sample => sample.outcome))].join(', ');
     console.log(`| ${route.replaceAll('<', '&lt;')} | ${median} | ${cpu.at(-1) ?? '—'} | ${cpu.length}/${entries.length} | ${statuses} | ${outcomes || '—'} |`);
+    if (!cpuGate(route, cpu.at(-1), config.vars)) failure = true;
     if (cpu.length < 5 || received.some(sample => sample.outcome !== 'ok')) failure = true;
   }
 }
@@ -256,13 +278,16 @@ try {
   const complete = () => {
     const groups = Map.groupBy(requests.values(), entry => entry.route);
     const captured = Map.groupBy(samples.keys(), id => requests.get(id).route);
-    return [...groups.keys()].every(route => (captured.get(route)?.length ?? 0) >= 5);
+    return groups.size > 0 && [...groups.keys()].every(route => (captured.get(route)?.length ?? 0) >= 5);
   };
   for (round = 1; round <= 10; round++) {
     try {
-      image = await sharp({ create: { width: 1536, height: 2048, channels: 3, background: { r: 230, g: 96 + round, b: 25 } } })
-        .tiff({ compression: 'none' }).toBuffer();
-      assert.ok(image.length > 9 * 1024 * 1024 && image.length < 10 * 1024 * 1024);
+      const patch = await sharp(randomBytes(1024 * 2450 * 3), {
+        raw: { width: 1024, height: 2450, channels: 3 },
+      }).png().toBuffer();
+      image = await sharp({ create: { width: 5000, height: 8000, channels: 3, background: '#e66019' } })
+        .composite([{ input: patch, top: 0, left: 0 }]).png().toBuffer();
+      assert.ok(image.length > 8 * 1024 * 1024 && image.length < 10 * 1024 * 1024, 'Fixture de 40 MP entre 8 e 10 MiB');
       prepared = await prepareImage(image);
       // Sessões longas do tail podem parar de entregar eventos durante o ensaio.
       await startTail();

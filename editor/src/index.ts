@@ -1,3 +1,4 @@
+import { accessMode, accessSession } from './access.ts';
 import { editCollection, showCollections } from './collections.ts';
 import { editAgent } from './agents.ts';
 import { editCredits } from './credits.ts';
@@ -17,6 +18,7 @@ export type { Env } from './env.ts';
 async function handle(request: Request, env: Env) {
   const { origin, pathname: path } = new URL(request.url);
   const { method } = request;
+  const access = accessMode(env) === 'on';
   if (path.startsWith('/api/publication/')) {
     return publicationApi(request, env, path.slice('/api/publication'.length));
   }
@@ -30,17 +32,17 @@ async function handle(request: Request, env: Env) {
       case '/robots.txt':
         return respond('User-agent: *\nDisallow: /\n', 200, { 'Content-Type': 'text/plain; charset=utf-8' });
       case '/entrar':
-        return showLogin(env);
+        return access ? redirect('/') : showLogin(env);
       case '/envio.js':
         return respond(directUploadScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
       case '/busca.js':
         return respond(lookupScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
     }
   }
-  if (method === 'POST' && path === '/entrar') return login(request, env);
+  if (method === 'POST' && path === '/entrar') return access ? respond('Entrada pelo Cloudflare Access.', 404) : login(request, env);
 
-  const session = await readSession(request, env);
-  if (!session) return redirect('/entrar');
+  const session = access ? await accessSession(request, env) : await readSession(request, env);
+  if (!session) return access ? respond('Acesso ao editor recusado.', 403) : redirect('/entrar');
 
   if (method === 'GET' && path === '/') return showEditor(request, env, session);
   if (method === 'GET' && path === '/colecoes') return showCollections(env);
@@ -57,7 +59,7 @@ async function handle(request: Request, env: Env) {
   if (rightsId && (method === 'GET' || method === 'POST')) return editRights(request, env, session, rightsId);
   const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (designId && (method === 'GET' || method === 'POST')) return editPosterDesign(request, env, session, designId);
-  if (method === 'POST' && path === '/sair') return logout(env, session);
+  if (method === 'POST' && path === '/sair') return access ? redirect('/cdn-cgi/access/logout') : logout(env, session);
   const reproductionId = /^\/cores\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (method === 'POST' && reproductionId) return submitColorFamilies(request, env, session, reproductionId);
   if (method === 'GET' && path === '/base-de-apoio') return readLookup(env);
@@ -75,6 +77,10 @@ async function handle(request: Request, env: Env) {
 
 export default {
   async fetch(request: Request, env: Env) {
+    if (accessMode(env) === 'invalid') {
+      console.error('Configuração do Access inválida. Defina ACCESS_ISSUER e ACCESS_AUD.');
+      return respond('Configuração do Access inválida. Defina ACCESS_ISSUER e ACCESS_AUD.', 503);
+    }
     try {
       return await handle(request, env);
     } catch (error) {

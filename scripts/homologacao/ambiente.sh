@@ -179,7 +179,7 @@ for bucket in "${buckets[@]}"; do
   esac
 done
 
-cors=$(jq -ncS --arg origin "$editor_url" '{rules:[{allowed:{origins:[$origin],methods:["PUT"],headers:["Content-Type"]},maxAgeSeconds:600}]}')
+cors=$(jq -ncS --arg origin "$editor_url" '{rules:[{allowed:{origins:[$origin],methods:["PUT"],headers:["Content-Type","X-Amz-Checksum-Sha256"]},maxAgeSeconds:600}]}')
 lifecycle='{"rules":[{"conditions":{"prefix":"staging/"},"deleteObjectsTransition":{"condition":{"maxAge":86400,"type":"Age"}},"enabled":true,"id":"expire-staging"}]}'
 for policy in cors lifecycle; do
   path=r2/buckets/$masters/$policy

@@ -11,7 +11,8 @@ Roteiro único para ensaiar a `main` num ambiente Cloudflare de homologação, c
 | `site.mjs` | Playwright e HTTP no site e no editor |
 | `cli.sh` | CPB literal, Matriz, `derivatives --all`, `backup`, `fixity`, `lookup diff`, buckets e MDN HTTP Observatory |
 | `lookup-16mib.mjs` | Monta uma Base sintética com exatamente 16 MiB descomprimidos para medir o PUT no limite |
-| `cpu.mjs` | Resume o `wrangler tail` por rota, sem IPs nem cabeçalhos |
+| `cpu.mjs` | Resume o `wrangler tail` por rota e falha se o máximo observado superar 10 ms |
+| `cpu-editor.mjs` | Mede todas as rotas no prefixo descartável `cartazes-cpu-lote*`, exige cinco amostras por cenário e aplica o limite de 10 ms |
 
 ## Ambiente
 
@@ -23,7 +24,7 @@ CLOUDFLARE_ACCOUNT_ID=<conta> HOMOLOG_DIR=<pasta privada> \
 scripts/homologacao/ambiente.sh cartazes-lote2
 ```
 
-O script cria ou reaproveita o D1 do editor, aplica as migrações, prepara os três buckets privados e implanta o Worker do editor. O bucket de Matrizes aceita `PUT` com `Content-Type` apenas da origem do editor via CORS e expira objetos em `staging/` após um dia. O token S3 fica limitado a esse bucket, e o token de administração da Cloudflare precisa poder criá-lo e revogá-lo. O Worker do site nasce na primeira Publicação pela CLI.
+O script cria ou reaproveita o D1 do editor, aplica as migrações, prepara os três buckets privados e implanta o Worker do editor. O bucket de Matrizes aceita `PUT` com `Content-Type` e `X-Amz-Checksum-Sha256` apenas da origem do editor via CORS e expira objetos em `staging/` após um dia. O token S3 fica limitado a esse bucket, e o token de administração da Cloudflare precisa poder criá-lo e revogá-lo. O Worker do site nasce na primeira Publicação pela CLI.
 
 O script imprime `EDITOR_URL`, `SITE_URL` e `HOMOLOG_EMAIL` para o comando de execução. O e-mail sintético padrão é `<prefixo>@example.test`. Se passar `HOMOLOG_EMAIL` na montagem, use o mesmo valor no roteiro. O diretório fica com permissão `700` e guarda `cli.toml`, `editor.json`, `site.json`, os segredos com permissão `600`, `masters/` e o remoto bare `export.git`. Repetir a montagem com o mesmo diretório e checkout preserva os dados e as credenciais.
 
@@ -54,3 +55,5 @@ OBSERVATORY=1 bash scripts/homologacao/roteiro.sh
 ```
 
 `OBSERVATORY=1` envia os hostnames do site e do editor ao MDN HTTP Observatory. As capturas, os logs e os JSON de resultado ficam em `$HOMOLOG_DIR/out`. Antes de publicar as evidências, confira que nenhum log contém token ou IP. O `tail-editor.jsonl` bruto tem IPs e não deve ser publicado: publique só `cpu-editor.log`.
+
+Para o ensaio dedicado, execute `cpu-editor.mjs` com `HOMOLOG_DIR` e o token no comando, conforme o cabeçalho do script. O ensaio usa uma Base de 16 MiB e uma Matriz de 40 MP. Com Access desligado, o custo conhecido do PBKDF2 em `POST /entrar` gera um aviso. Todas as outras rotas continuam sujeitas ao máximo de 10 ms. Defina `CPU_SAMPLES_PATH` para guardar a ordem e a CPU de cada amostra sem IPs nem cabeçalhos.

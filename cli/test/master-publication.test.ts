@@ -1,7 +1,8 @@
+import { localEditor } from '../../editor/test/local-r2.ts';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -16,14 +17,10 @@ import { sha256 } from '../src/image.ts';
 test('Publicação com R2 local preserva uploads e links até conferir Mac e HD', async t => {
   const root = await mkdtemp(join(tmpdir(), 'cartazes-publication-r2-'));
   const editor = new URL('../../editor/', import.meta.url);
-  const { getPlatformProxy, unstable_splitSqlQuery } = createRequire(new URL('package.json', editor))('wrangler') as {
-    getPlatformProxy(options: { configPath: string; persist: false; envFiles: string[]; remoteBindings: false }):
-      Promise<{ env: Env; dispose(): Promise<void> }>;
+  const { unstable_splitSqlQuery } = createRequire(new URL('package.json', editor))('wrangler') as {
     unstable_splitSqlQuery(sql: string): string[];
   };
-  const configPath = join(root, 'wrangler.jsonc');
-  await copyFile(new URL('wrangler.jsonc', editor), configPath);
-  const platform = await getPlatformProxy({ configPath, persist: false, envFiles: [], remoteBindings: false });
+  const platform = await localEditor();
   t.after(async () => {
     await platform.dispose();
     await rm(root, { recursive: true, force: true });
@@ -74,6 +71,8 @@ test('Publicação com R2 local preserva uploads e links até conferir Mac e HD'
         method: req.method, headers: {
           Authorization: req.headers.authorization ?? '',
           'Content-Type': req.headers['content-type'] ?? '',
+          'Content-Length': req.headers['content-length'] ?? '',
+          'X-Object-SHA256': String(req.headers['x-object-sha256'] ?? ''),
           'X-Verified-Master-SHA256': String(req.headers['x-verified-master-sha256'] ?? ''),
           'If-Match': req.headers['if-match'] ?? '',
         },

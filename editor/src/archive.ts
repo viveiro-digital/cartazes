@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
 import { newPublicId } from './public-id.ts';
 import { contentHash, restricted } from './publication.ts';
+import type { readStagedImage } from './direct-upload.ts';
 import { existingFilm } from './lookup.ts';
 
 export interface PosterRow {
@@ -42,7 +43,7 @@ export async function listPosters(db: D1Database) {
 }
 
 export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
-  input: z.infer<typeof posterSchema>, design: string, staged?: { id: string; bytes: ArrayBuffer }, lookup?: LookupRecord | null) {
+  input: z.infer<typeof posterSchema>, design: string, staged?: NonNullable<Awaited<ReturnType<typeof readStagedImage>>>, lookup?: LookupRecord | null) {
   const status = await db.prepare('SELECT editorial_status FROM posters WHERE id = ?')
     .bind(id).first<{ editorial_status: string }>();
   if (status) return { draft: status.editorial_status === 'in_review' };
@@ -52,14 +53,20 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   const filmId = ulid();
   const reproductionId = ulid();
   const publicId = newPublicId();
-  const bytes = staged?.bytes ?? await input.image_file?.arrayBuffer();
+  const bytes = await input.image_file?.arrayBuffer();
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
-  const uploadKey = bytes ? `uploads/${reproductionId}` : null;
+  const uploadKey = staged || bytes ? `uploads/${reproductionId}` : null;
   const draft = input.year === null || !input.directors.length;
 
   try {
-    if (uploadKey && bytes && mime) {
+    if (uploadKey && staged) {
+      const source = await masters.get(staged.key, { onlyIf: { etagMatches: staged.etag } });
+      if (!source || !('body' in source)) return 'O arquivo enviado mudou. Envie novamente.';
+      await masters.put(uploadKey, source.body, {
+        httpMetadata: { contentType: staged.mime }, customMetadata: { sha256: staged.sha256 }, sha256: staged.sha256,
+      });
+    } else if (uploadKey && bytes && mime) {
       const sha256 = await contentHash(bytes);
       await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime }, customMetadata: { sha256 }, sha256 });
     }
