@@ -28,13 +28,14 @@ async function main() {
   }
 
   const config = await loadConfig();
-  const api = async (path: string, method = 'GET', body?: BodyInit, contentType = 'application/json') => {
+  const api = async (path: string, method = 'GET', body?: BodyInit, contentType = 'application/json', headers?: Record<string, string>) => {
     const response = await fetch(`${config.origin}/api/publication/${path}`, {
       method, body, redirect: 'error', signal: AbortSignal.timeout(60_000),
-      headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': contentType },
+      headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': contentType, ...headers },
     });
     if (response.status === 404 && method === 'GET' &&
         (path.startsWith('objects/masters/') || /^images\/[^/]+\/input$/.test(path))) return response;
+    if (response.status === 409 && method === 'DELETE') return response;
     if (!response.ok) {
       await response.body?.cancel();
       throw new Error(`Editor recusou a operação (${method} ${path}, HTTP ${response.status}).`);
@@ -49,8 +50,13 @@ async function main() {
     await (await api(`objects/${path}`, 'PUT', new Uint8Array(bytes), 'application/octet-stream')).body?.cancel();
   };
 
-  const remove = async (path: string) => {
-    await (await api(path, 'DELETE')).body?.cancel();
+  const remove = async (path: string, hash: string, etag?: string) => {
+    const response = await api(path, 'DELETE', undefined, undefined, {
+      'X-Verified-Master-SHA256': hash,
+      ...(etag ? { 'If-Match': etag } : {}),
+    });
+    await response.body?.cancel();
+    return response.ok;
   };
 
   if (restore) {
@@ -75,7 +81,7 @@ async function main() {
   }
 
   if (positionals[0] === 'cleanup-masters' && dryRun) {
-    await cleanupMasterInputs(config, api, remove, true, true);
+    await cleanupMasterInputs(config, api, remove, true);
     return;
   }
   const dataDir = join(config.repo, 'data');
@@ -89,7 +95,7 @@ async function main() {
     try {
       lock.exec('BEGIN IMMEDIATE');
       if (positionals[0] === 'cleanup-masters') {
-        await cleanupMasterInputs(config, api, remove, true);
+        await cleanupMasterInputs(config, api, remove);
       } else {
         const { archive } = await json<Snapshot>('snapshot');
         await backup(config, archive, await json<string[]>('masters'), api);
@@ -141,7 +147,7 @@ async function main() {
     let snapshot = await json<Snapshot>(snapshotPath);
     if (!recorded && !snapshot.ready.length) {
       if (current.masterErasuresPending) await eraseMasters();
-      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove, false);
+      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
       console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
       return;
     }
@@ -159,7 +165,7 @@ async function main() {
     if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
         !archive.withdrawal_notices?.length && !withdrawalIds?.length) {
       await post('complete', { digest, ready: revisions, deployed: false });
-      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove, false);
+      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
       return;
     }
 
@@ -189,7 +195,7 @@ async function main() {
     await rm(journal, { force: true });
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
     if (withdrawalIds?.length || current.masterErasuresPending) await eraseMasters();
-    if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove, false);
+    if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
   } finally {
     lock.close();
   }
@@ -272,6 +278,7 @@ async function main() {
 
     const { master, derivatives, color } = prepared;
     const filename = `${master.sha256}.${master.format}`;
+    if (item.input_url) await put(`masters/${filename}`, bytes);
     const masterPath = join(config.masters, filename);
     let stored = await readOptional(masterPath, maxBytes);
     if (!stored) {

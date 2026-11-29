@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { link, mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { link, mkdir, open, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { archiveSchema, columns, schemaVersion, tables } from '@cartazes/publication';
 import type { Archive } from '@cartazes/publication';
@@ -64,6 +64,15 @@ function archiveCsv(archive: Archive) {
   }).join(',')).join('\n') + '\n';
 }
 
+export async function syncPath(path: string) {
+  const handle = await open(path, 'r');
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
 export async function writeAtomic(path: string, contents: string | Uint8Array, { replace = true, flush = false } = {}) {
   const temp = `${path}.${randomUUID()}.tmp`;
   try {
@@ -73,6 +82,7 @@ export async function writeAtomic(path: string, contents: string | Uint8Array, {
   } finally {
     await rm(temp, { force: true });
   }
+  if (flush) await syncPath(dirname(path));
 }
 
 export async function exportArchive(repo: string, archive: Archive, dump: string) {

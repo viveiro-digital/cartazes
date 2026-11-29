@@ -17,7 +17,7 @@ function fixture(t: TestContext) {
   writeFileSync(config, 'repo = "."\nmasters = "masters"\neditor_url = "http://localhost:8787"\nexternal_masters = "hd"\nexternal_backup_marker = "external"\n');
   const preload = join(root, 'preload.mjs');
   writeFileSync(preload, `
-    import { readFileSync, readdirSync, rmSync } from 'node:fs';
+    import { readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
     import { join } from 'node:path';
     globalThis.fetch = async (url, options) => {
       const path = new URL(url).pathname.replace('/api/publication/', '');
@@ -29,7 +29,7 @@ function fixture(t: TestContext) {
         rmSync(join(remote, path.split('/').at(-1)));
         return Response.json({ ok: true });
       }
-      if (path === 'masters') return Response.json(readdirSync(remote).map(filename => {
+      if (path === 'masters') return Response.json((existsSync(join(remote, '..', 'erasing')) ? [] : readdirSync(remote)).map(filename => {
         const [sha256, format] = filename.split('.');
         return JSON.stringify({sha256, format});
       }));
@@ -83,7 +83,7 @@ test('backup baixa a Matriz ausente, exporta o Acervo e avisa sobre a cópia ext
   assert.throws(() => readFileSync(join(masters, name)), { code: 'ENOENT' });
 });
 
-test('fixity detecta a cópia alterada no Mac e confere a do HD sem ler Matrizes legadas no R2', t => {
+test('fixity confere a cópia do HD e denuncia divergência no Mac e no R2', t => {
   const { root, masters, remote, run } = fixture(t);
   const bytes = Buffer.from('Matriz sintética');
   const name = createHash('sha256').update(bytes).digest('hex') + '.png';
@@ -98,30 +98,60 @@ test('fixity detecta a cópia alterada no Mac e confere a do HD sem ler Matrizes
   assert.match(result.stderr, /Mac alterada.*HD externo íntegra.*Cópia boa: HD externo/i);
   const reports = join(root, 'data/reports');
   const report = readdirSync(reports).find(name => /^fixity-\d{4}-\d{2}-\d{2}\.md$/.test(name))!;
-  assert.match(readFileSync(join(reports, report), 'utf8'), /0 entradas conferidas no R2 privado/);
+  assert.match(readFileSync(join(reports, report), 'utf8'), /1 entradas conferidas no R2 privado/);
 
   rmSync(join(masters, name));
   assert.equal(run('backup').status, 0);
   assert.deepEqual(readFileSync(join(masters, name)), bytes);
+  assert.equal(run('fixity').status, 1);
+  writeFileSync(join(remote, name), bytes);
   assert.equal(run('fixity').status, 0);
   rmSync(join(root, 'hd'), { recursive: true });
-  assert.match(run('fixity').stderr, /HD externo ausente/);
+  const unmounted = run('fixity');
+  assert.equal(unmounted.status, 1);
+  assert.equal(unmounted.stderr.trim(), 'HD indisponível. Conferência do HD não realizada.');
 });
 
-test('cleanup-masters simula e remove somente Matrizes legadas verificadas nos dois lados', t => {
-  const { masters, remote, run } = fixture(t);
+test('cleanup-masters simula e remove somente Matrizes legadas verificadas no Mac, no HD e no R2', t => {
+  const { root, masters, remote, run } = fixture(t);
   mkdirSync(masters);
-  for (const variant of ['íntegra', 'Mac ausente', 'Mac alterado', 'R2 alterado']) {
+  const hd = join(root, 'hd');
+  for (const variant of ['íntegra', 'Mac ausente', 'Mac alterado', 'R2 alterado', 'HD alterado', 'HD ausente']) {
     const bytes = Buffer.from(variant);
     const name = createHash('sha256').update(bytes).digest('hex') + '.png';
     if (variant !== 'Mac ausente') writeFileSync(join(masters, name), variant === 'Mac alterado' ? 'divergente' : bytes);
     writeFileSync(join(remote, name), variant === 'R2 alterado' ? 'divergente' : bytes);
   }
-  assert.match(run('cleanup-masters', '--dry-run').stdout, /Removeria:/);
-  assert.equal(readdirSync(remote).length, 4);
+  for (const args of [['cleanup-masters'], ['cleanup-masters', '--dry-run']]) {
+    assert.match(run(...args).stderr, /6 Matrizes preservadas no R2: HD desmontado \(6\)/);
+    assert.equal(readdirSync(remote).length, 6);
+  }
+  mkdirSync(hd);
+  for (const variant of ['íntegra', 'R2 alterado', 'HD alterado']) {
+    const name = createHash('sha256').update(variant).digest('hex') + '.png';
+    writeFileSync(join(hd, name), variant === 'HD alterado' ? 'divergente' : variant);
+  }
+  const dryRun = run('cleanup-masters', '--dry-run');
+  assert.match(dryRun.stdout, /Removeria:/);
+  assert.match(dryRun.stderr, /5 Matrizes preservadas/);
+  assert.equal(readdirSync(remote).length, 6);
   const result = run('cleanup-masters');
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Entrada processada:/);
-  assert.equal(readdirSync(remote).length, 3);
+  assert.match(result.stderr, /HD: Matriz ausente \(1\)/);
+  assert.match(result.stderr, /HD: Matriz alterada \(1\)/);
+  assert.equal(readdirSync(remote).length, 5);
   assert.doesNotMatch(run('cleanup-masters').stdout, /Entrada processada:/);
+});
+
+test('backup não recupera Matriz fora do inventário durante a exclusão', t => {
+  const { root, masters, remote, run } = fixture(t);
+  const bytes = Buffer.from('Matriz em exclusão');
+  const name = createHash('sha256').update(bytes).digest('hex') + '.png';
+  writeFileSync(join(remote, name), bytes);
+  writeFileSync(join(root, 'erasing'), '');
+  const result = run('backup');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readdirSync(masters), []);
+  assert.deepEqual(readdirSync(remote), [name]);
 });

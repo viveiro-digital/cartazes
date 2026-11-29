@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, realpath, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Archive, WithdrawalCleanup } from '@cartazes/publication';
 import type { loadConfig } from './config.ts';
-import { archiveDump, exportArchive, writeAtomic } from './export.ts';
+import { archiveDump, exportArchive, syncPath, writeAtomic } from './export.ts';
 import { collect, maxBytes, sha256 } from './image.ts';
 
 type Config = Awaited<ReturnType<typeof loadConfig>>;
@@ -46,7 +46,7 @@ function matches(filename: string, bytes: Buffer) {
 }
 
 type MasterInput = { id: string; master: string | null };
-type Delete = (path: string) => Promise<void>;
+type Delete = (path: string, hash: string, etag?: string) => Promise<boolean>;
 
 function inputPath(id: string) {
   if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new Error('Identificador de reprodução inválido.');
@@ -68,28 +68,72 @@ export async function legacyMasters(get: Get) {
   return names;
 }
 
-export async function cleanupMasterInputs(config: Config, get: Get, remove: Delete, legacy: boolean, dryRun = false) {
+async function mountedDirectory(path: string | undefined) {
+  if (!path) return undefined;
+  try {
+    return (await stat(path)).isDirectory() ? await realpath(path) : undefined;
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'ENODEV'].includes((error as NodeJS.ErrnoException).code ?? '')) return undefined;
+    throw error;
+  }
+}
+
+export async function cleanupMasterInputs(config: Config, get: Get, remove: Delete, dryRun = false) {
   const uploads = await (await get('master-inputs')).json() as MasterInput[];
   const candidates = uploads.flatMap(({ id, master }) => master ? [{ name: masterFilename(master), path: inputPath(id) }] : []);
-  if (legacy) {
-    for (const name of await legacyMasters(get)) candidates.push({ name, path: `objects/masters/${name}` });
-  }
+  for (const name of await legacyMasters(get)) candidates.push({ name, path: `objects/masters/${name}` });
+  if (!candidates.length) return;
 
+  const external = await mountedDirectory(config.externalMasters);
+  const mac = await mountedDirectory(config.masters);
+  const hdUnavailable = !config.externalMasters ? 'HD não configurado'
+    : !external ? 'HD desmontado' : external === mac ? 'HD aponta para o diretório do Mac' : null;
+  const kept = new Map<string, Set<string>>();
   for (const { name, path } of candidates) {
-    const local = await readOptional(join(config.masters, name), maxBytes);
-    if (!local || !matches(name, local)) {
-      console.warn(`Entrada preservada no R2: ${name} · cópia no Mac ausente ou alterada.`);
-      continue;
+    const reason = await clean(name, path);
+    if (reason) {
+      const names = kept.get(reason) ?? new Set<string>();
+      names.add(name);
+      kept.set(reason, names);
     }
+  }
+  const total = new Set([...kept.values()].flatMap(names => [...names])).size;
+  if (total) console.warn(`${total} ${total === 1 ? 'Matriz preservada' : 'Matrizes preservadas'} no R2: ${[...kept]
+    .map(([reason, names]) => `${reason} (${names.size})`).join(', ')}.`);
+
+  async function clean(name: string, path: string) {
+    if (hdUnavailable || !external) return hdUnavailable;
+    const local = await check(name, () => readOptional(join(config.masters, name), maxBytes));
+    if (local !== 'íntegra') return `Mac: Matriz ${local}`;
+    const hd = await check(name, () => readOptional(join(external, name), maxBytes));
+    if (hd !== 'íntegra') return `HD: Matriz ${hd}`;
+    const macPath = join(config.masters, name);
+    const hdPath = join(external, name);
+    try {
+      const [macFile, hdFile] = await Promise.all([stat(macPath), stat(hdPath)]);
+      if (macFile.dev === hdFile.dev && macFile.ino === hdFile.ino) return 'Mac e HD apontam para o mesmo arquivo';
+    } catch {
+      return 'cópia local ficou indisponível';
+    }
+
+    let etag;
     if (dryRun || path.startsWith('objects/')) {
       const remote = await download(get, path);
-      if (!remote) continue;
-      if (!matches(name, remote.bytes)) {
-        console.warn(`Entrada preservada no R2: ${name} · SHA-256 remoto divergente.`);
-        continue;
-      }
+      if (!remote) return;
+      if (!matches(name, remote.bytes)) return 'SHA-256 remoto divergente';
+      etag = remote.etag ?? undefined;
     }
-    if (!dryRun) await remove(path);
+    if (!dryRun) {
+      try {
+        await syncPath(macPath);
+        await syncPath(config.masters);
+        await syncPath(hdPath);
+        await syncPath(external);
+      } catch {
+        return 'falha ao sincronizar Mac ou HD';
+      }
+      if (!await remove(path, name.slice(0, 64), etag)) return 'conflito na limpeza do R2 (HTTP 409)';
+    }
     console.log(`${dryRun ? 'Removeria' : 'Entrada processada'}: ${path} · ${name}`);
   }
 }
@@ -129,15 +173,10 @@ export async function removeMasterCopies(config: Pick<Config, 'masters' | 'exter
       .map(name => join(staging, name));
   }
   const localStaged = await stagedCopies(config.masters);
-  const external = config.externalMasters;
-  const mounted = external && (await stat(external).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }))?.isDirectory();
-  if (!mounted) {
+  const external = await mountedDirectory(config.externalMasters);
+  if (!external) {
     throw new Error('Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.');
   }
-  if (!external || !mounted) return;
   const externalStaged = await stagedCopies(external);
   for (const path of uploads) await rm(join(external, '..', path), { force: true });
   for (const directory of new Set([config.masters, external])) {
@@ -148,8 +187,16 @@ export async function removeMasterCopies(config: Pick<Config, 'masters' | 'exter
 
 export async function backup(config: Config, archive: Archive, inventory: string[], get: Get) {
   await warnExternalCopy(config.externalBackupMarker);
-  const files = new Set([...inventory, ...archive.reproductions.map(row => row.master)].map(masterFilename));
-  for (const name of await legacyMasters(get)) files.add(name);
+  // O inventário do Editor exclui Matrizes com exclusão já confirmada.
+  const files = new Set(inventory.map(masterFilename));
+  const uploads = new Map<string, string[]>();
+  for (const { id, master } of await (await get('master-inputs')).json() as MasterInput[]) {
+    if (!master) continue;
+    const name = masterFilename(master);
+    const paths = uploads.get(name) ?? [];
+    paths.push(inputPath(id));
+    uploads.set(name, paths);
+  }
   await mkdir(config.masters, { recursive: true, mode: 0o700 });
   let downloaded = 0;
   for (const filename of files) {
@@ -160,9 +207,18 @@ export async function backup(config: Config, archive: Archive, inventory: string
       continue;
     }
     const external = config.externalMasters && await readOptional(join(config.externalMasters, filename), maxBytes);
-    const bytes = external && matches(filename, external) ? external : (await download(get, `objects/masters/${filename}`))?.bytes;
+    let bytes = external && matches(filename, external) ? external : undefined;
+    if (!bytes) {
+      for (const source of [`objects/masters/${filename}`, ...(uploads.get(filename) ?? [])]) {
+        const remote = await download(get, source);
+        if (remote && matches(filename, remote.bytes)) {
+          bytes = remote.bytes;
+          break;
+        }
+      }
+    }
     if (!bytes || !matches(filename, bytes)) throw new Error(`Matriz ausente ou alterada no HD externo e no R2 privado: ${filename}.`);
-    await writeAtomic(path, bytes, { replace: false });
+    await writeAtomic(path, bytes, { replace: false, flush: true });
     downloaded++;
   }
   await exportArchive(config.repo, archive, archiveDump(archive));
@@ -180,7 +236,9 @@ async function check(filename: string, read: () => Promise<Buffer | null>) {
 }
 
 export async function fixity(config: Config, inventory: string[], get: Get) {
-  const external = config.externalMasters;
+  const external = await mountedDirectory(config.externalMasters);
+  const hdNotice = external ? null : 'HD indisponível. Conferência do HD não realizada.';
+  if (hdNotice) console.warn(hdNotice);
   async function localNames(directory: string) {
     const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return [];
@@ -191,29 +249,30 @@ export async function fixity(config: Config, inventory: string[], get: Get) {
   const names = new Set([...inventory.map(masterFilename), ...await localNames(config.masters),
     ...(external ? await localNames(external) : [])]);
   const rows = [];
-  let issues = 0;
+  let issues = hdNotice ? 1 : 0;
   for (const name of [...names].sort()) {
     const mac = await check(name, () => readOptional(join(config.masters, name), maxBytes));
     const hd = external
       ? await check(name, () => readOptional(join(external, name), maxBytes))
-      : 'não configurado';
+      : 'não conferida';
     const goodCopy = mac === 'íntegra' ? 'Mac' : hd === 'íntegra' ? 'HD externo' : 'nenhuma confirmada';
     rows.push(`| \`${name}\` | ${mac} | ${hd} | ${goodCopy} |`);
-    if (mac !== 'íntegra' || hd !== 'íntegra') {
+    if (mac !== 'íntegra' || (external && hd !== 'íntegra')) {
       issues++;
       console.warn(`${name}: Mac ${mac}, HD externo ${hd}. Cópia boa: ${goodCopy}.`);
     }
   }
 
   const pending = (await (await get('master-inputs')).json() as MasterInput[])
-    .filter(({ master }) => !master).map(({ id }) => inputPath(id));
+    .map(({ id, master }) => ({ path: inputPath(id), hash: master ? masterFilename(master).slice(0, 64) : null }));
+  for (const name of await legacyMasters(get)) pending.push({ path: `objects/masters/${name}`, hash: name.slice(0, 64) });
   const inputRows = [];
-  for (const path of pending) {
+  for (const { path, hash } of pending) {
     let status;
     try {
       const input = await download(get, path);
       if (!input) status = 'ausente';
-      else if (input.sha256) status = sha256(input.bytes) === input.sha256 ? 'íntegra' : 'alterada';
+      else if (hash || input.sha256) status = sha256(input.bytes) === (hash ?? input.sha256) ? 'íntegra' : 'alterada';
       // Uploads legados usavam PUT simples, cujo ETag registra o MD5.
       else if (/^"[a-f0-9]{32}"$/.test(input.etag ?? '')) {
         status = `"${createHash('md5').update(input.bytes).digest('hex')}"` === input.etag ? 'íntegra (MD5 legado)' : 'alterada';
@@ -234,7 +293,7 @@ export async function fixity(config: Config, inventory: string[], get: Get) {
   const path = join(directory, `fixity-${date.slice(0, 10)}.md`);
   const summary = `${names.size} Matrizes · ${pending.length} entradas conferidas no R2 privado · ${issues} divergências ou falhas`;
   await writeAtomic(path, [
-    `# Fixity · ${date}`, '', summary, '',
+    `# Fixity · ${date}`, '', summary, '', ...(hdNotice ? [hdNotice, ''] : []),
     '| Matriz | Mac | HD externo | Cópia boa |', '| --- | --- | --- | --- |', ...rows, '',
     '| Entrada pendente | R2 privado |', '| --- | --- |', ...inputRows, '',
   ].join('\n'));

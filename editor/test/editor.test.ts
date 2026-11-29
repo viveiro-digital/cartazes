@@ -243,8 +243,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     { uses: '["reproduction"]', total: 2 },
   ]);
 
-  const api = (path: string, method = 'GET', body?: BodyInit) => worker.fetch(new Request(
-    origin + '/api/publication/' + path, { method, body, headers: { Authorization: `Bearer ${env.PUBLICATION_TOKEN}` } },
+  const api = (path: string, method = 'GET', body?: BodyInit, headers?: Record<string, string>) => worker.fetch(new Request(
+    origin + '/api/publication/' + path, { method, body, headers: { Authorization: `Bearer ${env.PUBLICATION_TOKEN}`, ...headers } },
   ), env);
   const initial = await (await api('status')).json() as { pending: { id: string; title: string }[] };
   const reproduction = initial.pending.find(item => item.title === 'Maré de Papel')!;
@@ -314,11 +314,13 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   derivative.sha256 = jpegHash;
   assert.equal((await mark()).status, 200);
   assert.equal((await (await api('status')).json() as { masterInputsPending?: boolean }).masterInputsPending, true);
-  await env.MASTERS.put(queue.results[0].upload_key!, 'bytes divergentes');
+  const proof = { 'X-Verified-Master-SHA256': masterHash };
   assert.equal((await api(inputRoute, 'DELETE')).status, 409);
+  await env.MASTERS.put(queue.results[0].upload_key!, 'bytes divergentes');
+  assert.equal((await api(inputRoute, 'DELETE', undefined, proof)).status, 409);
   await env.MASTERS.put(queue.results[0].upload_key!, new Uint8Array(image));
-  assert.equal((await api(inputRoute, 'DELETE')).status, 200);
-  assert.equal((await api(inputRoute, 'DELETE')).status, 200);
+  assert.equal((await api(inputRoute, 'DELETE', undefined, proof)).status, 200);
+  assert.equal((await api(inputRoute, 'DELETE', undefined, proof)).status, 200);
   assert.equal((await api(inputRoute)).status, 404);
   assert.equal(await env.MASTERS.get(queue.results[0].upload_key!), null);
   const masterRoute = `objects/masters/${masterHash}.png`;
@@ -326,6 +328,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.equal(anonymous.status, 401);
   const privateMaster = await api(masterRoute);
   assert.equal(privateMaster.headers.get('Cache-Control'), 'no-store');
+  assert.equal((await api(masterRoute, 'DELETE')).status, 409);
+  assert.equal((await api(masterRoute, 'DELETE', undefined, { ...proof, 'If-Match': '"changed"' })).status, 409);
   assert.deepEqual(Buffer.from(await privateMaster.arrayBuffer()), image);
   assert.equal((await api(`objects/masters/${'0'.repeat(64)}.png`)).status, 404);
   assert.equal((await api(`objects/${derivative.path}`)).status, 404);
