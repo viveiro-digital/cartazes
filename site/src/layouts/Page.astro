@@ -1,0 +1,27 @@
+---
+const { title } = Astro.props;
+const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} | Acervo de cartazes</title>
+    {canonical && <link rel="canonical" href={canonical} />}
+  </head>
+  <body>
+    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+    <header><a href="/">Acervo de cartazes</a></header>
+    <main id="conteudo" tabindex="-1"><slot /></main>
+  </body>
+</html>
+<style is:global>
+  :root { color: #000; background: #fff; font-family: system-ui, sans-serif; line-height: 1.5; }
+  body { max-width: 72rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); overflow-wrap: anywhere; }
+  a { color: inherit; text-underline-offset: .2em; }
+  a:focus-visible { outline: 2px solid #000; outline-offset: .2em; }
+  .skip:not(:focus) { position: absolute; clip-path: inset(50%); }
+  h1 { text-wrap: balance; font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1.15; }
+</style>

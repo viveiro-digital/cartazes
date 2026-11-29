@@ -51,7 +51,7 @@ export function imageType(bytes: Uint8Array) {
   return null;
 }
 
-export async function boundedForm(request: Request, limit: number) {
+export async function boundedBytes(request: Request, limit: number) {
   if (Number(request.headers.get('Content-Length')) > limit || !request.body) return null;
 
   const reader = request.body.getReader();
@@ -68,7 +68,16 @@ export async function boundedForm(request: Request, limit: number) {
       }
       chunks.push(new Uint8Array(value));
     }
-    return await new Response(new Blob(chunks), {
+    return new Blob(chunks).bytes();
+  } catch {
+    return null;
+  }
+}
+
+export async function boundedForm(request: Request, limit: number) {
+  try {
+    const bytes = await boundedBytes(request, limit);
+    return bytes && await new Response(bytes, {
       headers: { 'Content-Type': request.headers.get('Content-Type') ?? '' },
     }).formData();
   } catch {

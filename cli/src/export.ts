@@ -1,0 +1,81 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { archiveSchema, columns, schemaVersion, tables } from '@cartazes/publication';
+import type { Archive } from '@cartazes/publication';
+
+function sqlValue(value: string | number | null) {
+  if (value === null) return 'NULL';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('Número inválido no export.');
+    return String(value);
+  }
+  if (/[\x00-\x1f\x7f\u0085\u2028\u2029]/u.test(value)) {
+    return `CAST(X'${Buffer.from(value).toString('hex')}' AS TEXT)`;
+  }
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+export function archiveDump(archive: Archive) {
+  const lines = [
+    'BEGIN;',
+    'CREATE TABLE archive_metadata (schema_version INTEGER NOT NULL);',
+    `INSERT INTO archive_metadata VALUES (${schemaVersion});`,
+  ];
+
+  for (const table of tables) {
+    lines.push(`CREATE TABLE ${table} (${archiveSchema[table]});`);
+    const fields = columns(table);
+    for (const row of archive[table]) {
+      lines.push(`INSERT INTO ${table} VALUES (${fields.map(field => sqlValue(row[field] ?? null)).join(', ')});`);
+    }
+  }
+
+  return [...lines, 'COMMIT;', ''].join('\n');
+}
+
+function archiveCsv(archive: Archive) {
+  const films = new Map(archive.films.map(film => [film.id, film]));
+  const headings = ['public_id', 'permanent_path', 'title', 'year', 'caption', 'alt_text', 'rights_statement', 'rights_holder', 'design'];
+  const rows = archive.posters.map(poster => {
+    const film = films.get(poster.film_id)!;
+    return [film.public_id, `/id/${film.public_id}/`, film.title, film.year, poster.caption,
+      poster.alt_text, poster.rights_statement, poster.rights_holder, poster.design];
+  });
+  return [headings, ...rows].map(row => row.map(value => {
+    const text = String(value ?? '');
+    // Keep spreadsheet readers from interpreting editorial text as a formula.
+    return `"${(/^[=+\-@\t\r\n]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`;
+  }).join(',')).join('\n') + '\n';
+}
+
+export async function writeAtomic(path: string, contents: string | Uint8Array) {
+  const temp = `${path}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temp, contents, { mode: 0o600 });
+    await rename(temp, path);
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+
+export async function exportArchive(repo: string, archive: Archive, dump: string) {
+  const dir = join(repo, 'data');
+  await mkdir(dir, { recursive: true });
+  const sqlitePath = join(dir, 'archive.sqlite');
+  const temp = `${sqlitePath}.${randomUUID()}.tmp`;
+  try {
+    const db = new DatabaseSync(temp);
+    try {
+      db.exec(dump);
+    } finally {
+      db.close();
+    }
+    await rename(temp, sqlitePath);
+  } finally {
+    await rm(temp, { force: true });
+  }
+  await writeAtomic(join(dir, 'archive.sql'), dump);
+  await writeAtomic(join(dir, 'archive.csv'), archiveCsv(archive));
+}

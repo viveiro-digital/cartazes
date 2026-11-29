@@ -1,0 +1,46 @@
+import type { R2Bucket } from '@cloudflare/workers-types';
+
+interface Env {
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  DERIVATIVES?: R2Bucket;
+}
+
+const headers = {
+  'X-Robots-Tag': 'noindex',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+};
+
+export function siteWorker(permanentLinks: Record<string, string>) {
+  return {
+    async fetch(request: Request, env: Env) {
+      const url = new URL(request.url);
+      const path = url.pathname;
+      const id = /^\/id\/([0-9a-hjkmnp-tv-z]{7})\/?$/.exec(path)?.[1];
+      let response;
+      if (id && Object.hasOwn(permanentLinks, id)) {
+        response = new Response(null, { status: 301, headers: { Location: permanentLinks[id] } });
+      } else if (/^\/p\/[a-f0-9]{12}\/\d+\.(jpg|avif)$/.test(path) && env.DERIVATIVES && ['GET', 'HEAD'].includes(request.method)) {
+        const object = request.method === 'HEAD'
+          ? await env.DERIVATIVES.head(path.slice(1))
+          : await env.DERIVATIVES.get(path.slice(1));
+        if (!object) {
+          response = new Response('Imagem não encontrada.', { status: 404 });
+        } else {
+          const metadata = new Headers();
+          object.writeHttpMetadata(metadata as unknown as Parameters<typeof object.writeHttpMetadata>[0]);
+          metadata.set('Content-Length', String(object.size));
+          metadata.set('ETag', object.httpEtag);
+          response = new Response('body' in object ? object.body as ReadableStream : null, { headers: metadata });
+        }
+      } else {
+        response = await env.ASSETS.fetch(request);
+      }
+      const result = new Response(response.body, response);
+      for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
+      return result;
+    },
+  };
+}

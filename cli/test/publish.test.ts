@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { archiveDump } from '../src/export.ts';
+import { createHash } from 'node:crypto';
+
+test('publication reconciles uncertain deploys and rolls back a confirmed deploy before pushing only the export', t => {
+  const root = mkdtempSync(join(tmpdir(), 'cartazes-publish-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, 'repo');
+  const remote = join(root, 'remote.git');
+  mkdirSync(repo);
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  git('init', '-b', 'main');
+  git('config', 'user.name', 'Teste');
+  git('config', 'user.email', 'test@example.test');
+  git('init', '--bare', remote);
+  git('remote', 'add', 'test-remote', remote);
+  writeFileSync(join(repo, 'unrelated'), 'original');
+  git('add', 'unrelated');
+  git('commit', '-m', 'Base de teste');
+  git('push', 'test-remote', 'main');
+  writeFileSync(join(repo, 'unrelated'), 'staged');
+  git('add', 'unrelated');
+
+  const archive = (caption: string) => ({
+    films: [{ id: 'film', title: 'Filme sintético', public_id: 'abc1234' }],
+    posters: [{ id: 'poster', film_id: 'film', caption }], reproductions: [], sources: [],
+  });
+  const aDigest = createHash('sha256').update(archiveDump(archive('A'))).digest('hex');
+  const snapshot = join(root, 'snapshot.json');
+  const complete = join(root, 'complete.json');
+  const journal = join(repo, 'data/archive.sqlite.deployed');
+  const setCaption = (caption: string, revisions = true) => writeFileSync(snapshot, JSON.stringify({
+    archive: archive(caption), ready: revisions ? [{ id: 'poster', revision: 'latest' }] : [],
+  }));
+  setCaption('B');
+
+  const config = join(root, 'config.toml');
+  writeFileSync(config, `repo = "${repo}"\neditor_url = "https://editor.example.test"\nsite_url = "https://site.example.test"\nsite_wrangler_config = "synthetic.jsonc"\ngit_remote = "test-remote"\ngit_branch = "main"\n`);
+  const preload = join(root, 'preload.mjs');
+  writeFileSync(preload, `
+    import {readFileSync, writeFileSync} from 'node:fs';
+    globalThis.fetch = async (url, options) => {
+      const snapshot = JSON.parse(readFileSync(${JSON.stringify(snapshot)}, 'utf8'));
+      const route = new URL(url).pathname.split('/').at(-1);
+      if (route === 'status') return Response.json({lastPublishedAt: null, publishedDigest: '${aDigest}',
+        awaiting: snapshot.ready.length, readyItems: [], readyChanges: snapshot.ready.length, pending: [], errors: []});
+      if (route === 'snapshot') return Response.json(snapshot);
+      if (route === 'complete') {
+        writeFileSync(${JSON.stringify(complete)}, options.body);
+        return Response.json({ok: true});
+      }
+      throw new Error(route);
+    };
+  `);
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  const deployLog = join(root, 'deploy.log');
+  writeFileSync(join(bin, 'pnpm'), `#!/bin/sh
+case "$*" in
+  *build) test "$CARTAZES_ARCHIVE_SQLITE" = "${repo}/data/archive.sqlite" && test -f "$CARTAZES_ARCHIVE_SQLITE";;
+  *deploy*) echo confirmed-on-service >> "${deployLog}"; test "$SIMULATE_LOST_DEPLOY" != yes;;
+esac
+`, { mode: 0o700 });
+  const run = (extra: Record<string, string> = {}) => spawnSync(process.execPath, [
+    '--import', preload, fileURLToPath(new URL('../src/index.ts', import.meta.url)),
+  ], {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CARTAZES_CONFIG: config,
+      CARTAZES_PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
+      CARTAZES_ARCHIVE_SQLITE: join(root, 'wrong.sqlite'), ...extra },
+  });
+  assert.equal(run({ SIMULATE_LOST_DEPLOY: 'yes' }).status, 1);
+  assert.match(readFileSync(journal, 'utf8'), /^intent /);
+
+  const hook = join(repo, '.git/hooks/pre-commit');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  assert.equal(run().status, 1);
+  assert.match(readFileSync(journal, 'utf8'), /^confirmed /);
+
+  setCaption('A', false);
+  rmSync(hook);
+  const receive = join(remote, 'hooks/pre-receive');
+  writeFileSync(receive, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  assert.equal(run().status, 1);
+  assert.equal(readFileSync(journal, 'utf8'), `confirmed ${aDigest}`);
+  assert.equal(git('diff', '--cached', '--name-only'), 'unrelated');
+  assert.equal(git('show', 'HEAD:unrelated'), 'original');
+  assert.equal(git('show', 'HEAD:data/archive.sql'), archiveDump(archive('A')).trim());
+
+  rmSync(receive);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.throws(() => readFileSync(journal));
+  assert.equal(readFileSync(deployLog, 'utf8').trim().split('\n').length, 3);
+  assert.equal(JSON.parse(readFileSync(complete, 'utf8')).digest, aDigest);
+  assert.equal(git('rev-parse', 'HEAD'), git('ls-remote', 'test-remote', 'refs/heads/main').split(/\s+/)[0]);
+});

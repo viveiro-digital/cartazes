@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { ReadableStream } from 'node:stream/web';
+import { DatabaseSync } from 'node:sqlite';
+import type { PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
+import { loadConfig } from './config.ts';
+import { archiveDump, exportArchive, writeAtomic } from './export.ts';
+import { pushExport } from './git-export.ts';
+import { collect, downloadImage, ImageError, maxBytes, prepareImage, RetryableImageError, sha256 } from './image.ts';
+
+async function readOptional(path: string, limit?: number) {
+  try {
+    if (limit !== undefined && (await stat(path)).size > limit) {
+      throw new Error('Arquivo local maior que o limite esperado.');
+    }
+    return await readFile(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return null;
+  }
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const dryRun = args.includes('--dry-run');
+  const positionals = args.filter(arg => arg !== '--dry-run');
+  if (positionals.length > 1 || args.length - positionals.length > 1 ||
+      !['publish', 'status'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun)) {
+    throw new Error('Uso: cartazes [publish [--dry-run] | status]');
+  }
+
+  const config = await loadConfig();
+  const api = async (path: string, method = 'GET', body?: BodyInit, contentType = 'application/json') => {
+    const response = await fetch(`${config.origin}/api/publication/${path}`, {
+      method, body, redirect: 'error', signal: AbortSignal.timeout(60_000),
+      headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': contentType },
+    });
+    if (response.status === 404 && method === 'GET' && /^images\/[^/]+\/input$/.test(path)) {
+      await response.body?.cancel();
+      throw new ImageError('O arquivo enviado não está disponível.');
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`Editor recusou a operação (${method} ${path}, HTTP ${response.status}).`);
+    }
+    return response;
+  };
+  const json = async <T,>(path: string): Promise<T> => (await api(path)).json() as Promise<T>;
+  const post = async (path: string, payload: unknown) => {
+    await (await api(path, 'POST', JSON.stringify(payload))).body?.cancel();
+  };
+  const put = async (path: string, bytes: Buffer) => {
+    await (await api(`objects/${path}`, 'PUT', new Uint8Array(bytes), 'application/octet-stream')).body?.cancel();
+  };
+
+  const dataDir = join(config.repo, 'data');
+  const journal = join(dataDir, 'archive.sqlite.deployed');
+  const status = await json<PublicationStatus>('status');
+  const recovery = await readOptional(journal, 1024);
+  if (positionals[0] === 'status' || dryRun) {
+    console.log(`Última publicação: ${status.lastPublishedAt ?? 'nenhuma'} · ${status.awaiting} aguardando`);
+    for (const item of status.pending) console.log(`Imagem a processar: ${item.title}`);
+    for (const item of status.readyItems) console.log(`Alteração pronta: ${item.title ?? item.id}`);
+    if (recovery) console.log('Há uma publicação interrompida para retomar.');
+    for (const item of status.errors) console.log(`Erro na imagem: ${item.title} · ${item.image_error}`);
+    if (dryRun && (status.pending.length || status.readyChanges || recovery)) {
+      console.log(`Simulação: ${status.readyChanges} ${status.readyChanges === 1 ? 'alteração pronta' : 'alterações prontas'}. Se o acervo mudar, exportaria o SQLite e o dump, geraria o site${config.local ? ' para validação local' : ', faria deploy, commit e push do export'}.`);
+    }
+    return;
+  }
+  if (!status.pending.length && !status.readyChanges && !recovery) {
+    console.log('Nenhuma alteração aguardando publicação.');
+    return;
+  }
+
+  await mkdir(dataDir, { recursive: true });
+  const lock = new DatabaseSync(join(dataDir, 'archive.sqlite.lock'), { timeout: 0 });
+  try {
+    lock.exec('BEGIN IMMEDIATE');
+    const current = await json<PublicationStatus>('status');
+    let ready = 0;
+    let rejected = 0;
+    let deferred = 0;
+    for (const item of current.pending) {
+      const result = await processImage(item);
+      if (result === 'ready') ready++;
+      else if (result === 'error') rejected++;
+      else deferred++;
+    }
+
+    const { archive, ready: revisions } = await json<Snapshot>('snapshot');
+    const recorded = (await readOptional(journal, 1024))?.toString().trim();
+    if (!recorded && !revisions.length) {
+      console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
+      return;
+    }
+    const dump = archiveDump(archive);
+    const digest = sha256(dump);
+    const confirmedDigest = recorded?.startsWith('confirmed ') ? recorded.slice(10)
+      : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
+    if (!recorded && !current.publishedDigest && !archive.posters.length) {
+      await post('complete', { digest, ready: revisions, deployed: false });
+      return;
+    }
+
+    const deploy = recorded ? confirmedDigest !== digest : digest !== current.publishedDigest;
+    if (deploy || recorded) {
+      await exportArchive(config.repo, archive, dump);
+      const run = (command: string, parameters: string[]) => execFileSync(command, parameters, {
+        cwd: config.repo, stdio: 'inherit', env: {
+          ...process.env, ASTRO_TELEMETRY_DISABLED: '1', CARTAZES_SITE_URL: config.siteUrl ?? '',
+          CARTAZES_ARCHIVE_SQLITE: join(dataDir, 'archive.sqlite'),
+        },
+      });
+      if (deploy) {
+        run('pnpm', ['--filter', '@cartazes/site', 'build']);
+        if (!config.local) {
+          // A lost deploy response is ambiguous. Replay the desired snapshot until Wrangler confirms it.
+          await writeAtomic(journal, `intent ${digest}`);
+          run('pnpm', ['--filter', '@cartazes/site', 'exec', 'wrangler', 'deploy', '--config', config.siteWranglerConfig!]);
+          await writeAtomic(journal, `confirmed ${digest}`);
+        }
+      }
+      if (!config.local) pushExport(config.repo, config.gitRemote, config.gitBranch);
+    }
+    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded) });
+    await rm(journal, { force: true });
+    console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
+  } finally {
+    lock.close();
+  }
+
+  async function processImage(item: PendingImage) {
+    if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(item.id)) throw new Error('Identificador de reprodução inválido.');
+    const incoming = join(config.masters, '.incoming');
+    await mkdir(incoming, { recursive: true, mode: 0o700 });
+    const staged = join(incoming, `${item.id}-${sha256(item.input_url ?? 'upload')}`);
+    let bytes = await readOptional(staged, maxBytes);
+    let prepared;
+    try {
+      if (item.restricted) throw new ImageError('A origem registrada requer revisão antes da publicação. Use uma Reprodução de fonte autorizada.');
+      if (!bytes) {
+        if (item.input_url) {
+          bytes = await downloadImage(item.input_url);
+        } else {
+          const response = await api(`images/${item.id}/input`);
+          if (!response.body) throw new ImageError('O arquivo enviado está vazio.');
+          bytes = await collect(response.body as unknown as ReadableStream<Uint8Array>, response.headers.get('Content-Length'));
+        }
+      }
+      prepared = await prepareImage(bytes);
+    } catch (error) {
+      if (error instanceof RetryableImageError) {
+        console.log(`Imagem ainda pendente: ${item.title} · ${error.message}`);
+        return 'retry';
+      }
+      if (!(error instanceof ImageError)) throw error;
+      const message = item.input_url && error.message.startsWith('O arquivo não é uma imagem')
+        ? 'O link não retornou uma imagem válida. Baixe a imagem de uma fonte autorizada e anexe o arquivo no editor.'
+        : error.message;
+      await post(`images/${item.id}`, { image_status: 'error', image_error: message });
+      await rm(staged, { force: true });
+      console.log(`Erro na imagem: ${item.title} · ${message}`);
+      return 'error';
+    }
+
+    await writeAtomic(staged, bytes);
+    const { master, derivative, data } = prepared;
+    const filename = `${master.sha256}.${master.format}`;
+    const masterPath = join(config.masters, filename);
+    const existing = await readOptional(masterPath, maxBytes);
+    if (existing && sha256(existing) !== master.sha256) throw new Error(`SHA-256 divergente na matriz local ${filename}.`);
+    if (!existing) await writeAtomic(masterPath, bytes);
+    await put(`masters/${filename}`, bytes);
+    await put(derivative.path, data);
+    await post(`images/${item.id}`, { image_status: 'ready', master, derivatives: [{ ...derivative, bytes: data.length, sha256: sha256(data) }] });
+    await rm(staged, { force: true });
+    return 'ready';
+  }
+}
+
+main().catch(error => {
+  console.error(error instanceof Error ? error.message : 'Falha na publicação.');
+  process.exitCode = 1;
+});

@@ -9,6 +9,7 @@
     { "binding": "DB", "database_name": "cartazes-editor-local", "database_id": "00000000-0000-0000-0000-000000000002" }
   ],
   "r2_buckets": [
-    { "binding": "MASTERS", "bucket_name": "cartazes-masters-local" }
+    { "binding": "MASTERS", "bucket_name": "cartazes-masters-local" },
+    { "binding": "DERIVATIVES", "bucket_name": "cartazes-derivatives-local" }
   ]
 }

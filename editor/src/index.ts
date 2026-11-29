@@ -1,6 +1,7 @@
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
 import { authorizePosterUpload, showEditor, submitPoster } from './posters.ts';
+import { publicationApi } from './publication.ts';
 import { login, logout, readSession, showLogin } from './session.ts';
 import { directUploadScript } from './upload-client.ts';
 
@@ -9,6 +10,9 @@ export type { Env } from './env.ts';
 async function handle(request: Request, env: Env) {
   const { origin, pathname: path } = new URL(request.url);
   const { method } = request;
+  if (path.startsWith('/api/publication/')) {
+    return publicationApi(request, env, path.slice('/api/publication'.length));
+  }
 
   if (method !== 'GET' && request.headers.get('Origin') !== origin) {
     return respond('Origem da requisição recusada.', 403);

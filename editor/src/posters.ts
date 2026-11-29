@@ -5,6 +5,7 @@ import { authorizeUpload, readStagedImage, uploadOrigin } from './direct-upload.
 import type { Env } from './env.ts';
 import { pagePolicy, redirect, respond } from './http.ts';
 import { boundedForm, maxImageBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
+import { editorPublicationStatus } from './publication.ts';
 import { editorPage } from './view.ts';
 
 const formOverhead = 32 * 1024;
@@ -19,8 +20,10 @@ function editorResponse(request: Request, env: Env, session: string, origin: str
     message = '',
   ) => {
     const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), sessionSeconds);
+    const [posters, publication] = await Promise.all([listPosters(env.DB), editorPublicationStatus(env.DB)]);
     const html = editorPage({
-      posters: await listPosters(env.DB),
+      posters,
+      publication,
       token,
       form: data,
       errors,
