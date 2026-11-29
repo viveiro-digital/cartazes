@@ -49,7 +49,7 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
     reproductions: [{ id: 'reproduction', poster_id: 'poster', is_displayed: 1, image_status: 'ready',
       master: JSON.stringify(master), derivatives: JSON.stringify(derivatives.map(item => item.derivative)), color: '{}' }],
     sources: [],
-    external_ids: [],
+    collections: [], external_ids: [],
   };
 
   const dump = join(root, 'archive.sql');

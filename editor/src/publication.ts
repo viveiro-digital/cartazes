@@ -20,9 +20,11 @@ const publishable = `SELECT p.id FROM posters p
   JOIN films f ON p.film_id = f.id
   WHERE NOT ${restricted} AND ${hasFilmMetadata}
   AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status = 'ready'`;
+export const collectionPosters = `${publishable} AND p.is_primary = 1`;
 const actionableQueue = `FROM publication_queue q WHERE EXISTS (SELECT 1 FROM reproductions r WHERE r.poster_id = q.poster_id AND r.is_displayed = 1 AND r.image_status = 'ready')
   OR NOT EXISTS (SELECT 1 FROM posters p WHERE p.id = q.poster_id
     AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL)`;
+const changedCollections = 'FROM collections WHERE revision IS NOT published_revision';
 const waiting = `FROM publication_queue q JOIN posters p ON p.id = q.poster_id
   JOIN films f ON p.film_id = f.id
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
@@ -39,9 +41,10 @@ export async function editorPublicationStatus(db: D1Database) {
 async function status(db: D1Database): Promise<PublicationStatus> {
   const [state, queue, ready, pending, errors] = await db.batch<ArchiveRow>([
     db.prepare('SELECT published_at, digest FROM publication_state WHERE id = 1'),
-    db.prepare(`SELECT count(*) AS awaiting ${waiting}`),
+    db.prepare(`SELECT (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting`),
     db.prepare(`SELECT q.poster_id AS id, (SELECT f.title FROM posters p JOIN films f ON p.film_id = f.id
-      WHERE p.id = q.poster_id) AS title ${actionableQueue} ORDER BY title, id`),
+      WHERE p.id = q.poster_id) AS title ${actionableQueue}
+      UNION ALL SELECT id, title ${changedCollections} ORDER BY title, id`),
     db.prepare(`SELECT r.id, f.title, r.input_url, ${restricted} AS restricted FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL
       AND r.is_displayed = 1 AND r.image_status = 'pending' ORDER BY r.id`),
@@ -69,8 +72,17 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
     external_ids: `source = 'ancine' AND film_id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
   };
   const results = await db.batch<ArchiveRow>([
-    ...tables.map(table => db.prepare(`SELECT ${columns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`)),
-    db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue} ORDER BY q.poster_id`),
+    ...tables.map(table => {
+      if (table === 'collections') {
+        return db.prepare(`SELECT id, public_id, slug, title, description,
+          (SELECT json_group_array(value ORDER BY key) FROM json_each(collections.poster_ids)
+            WHERE value IN (${collectionPosters})) AS poster_ids
+          FROM collections ORDER BY id`);
+      }
+      return db.prepare(`SELECT ${columns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`);
+    }),
+    db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue}
+      UNION ALL SELECT id, revision ${changedCollections} ORDER BY id`),
   ]);
   const archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Archive;
   for (const poster of archive.posters) poster.design = publicDesign(poster.design as string | null);
@@ -228,13 +240,16 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   if (method === 'POST' && path === '/complete') {
     const result = publicationResult.safeParse(await jsonBody(request, 4 * 1024 * 1024));
     if (!result.success) return respond({ error: 'Publicação inválida.' }, 400);
+    const revisions = JSON.stringify(result.data.ready);
     await db.batch([
       ...(result.data.deployed ? [db.prepare(`INSERT INTO publication_state VALUES (1, ?, ?) ON CONFLICT (id) DO
         UPDATE SET published_at = excluded.published_at, digest = excluded.digest
         WHERE publication_state.digest <> excluded.digest`).bind(new Date().toISOString(), result.data.digest)] : []),
       db.prepare(`DELETE FROM publication_queue WHERE (poster_id, revision) IN
         (SELECT json_extract(value, '$.id'), json_extract(value, '$.revision') FROM json_each(?))`)
-        .bind(JSON.stringify(result.data.ready)),
+        .bind(revisions),
+      db.prepare(`UPDATE collections SET published_revision = revision WHERE (id, revision) IN
+        (SELECT json_extract(value, '$.id'), json_extract(value, '$.revision') FROM json_each(?))`).bind(revisions),
     ]);
     return respond({ ok: true });
   }

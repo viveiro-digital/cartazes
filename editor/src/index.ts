@@ -1,3 +1,4 @@
+import { editCollection, showCollections } from './collections.ts';
 import { editPosterDesign, showDesignNotes } from './design.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
@@ -39,6 +40,11 @@ async function handle(request: Request, env: Env) {
   if (!session) return redirect('/entrar');
 
   if (method === 'GET' && path === '/') return showEditor(request, env, session);
+  if (method === 'GET' && path === '/colecoes') return showCollections(env);
+  const collectionId = /^\/colecoes\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if ((path === '/colecoes/nova' || collectionId) && (method === 'GET' || method === 'POST')) {
+    return editCollection(request, env, session, collectionId);
+  }
   if (method === 'GET' && path === '/notas-de-design') return showDesignNotes(env);
   const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (designId && (method === 'GET' || method === 'POST')) return editPosterDesign(request, env, session, designId);

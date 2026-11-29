@@ -3,17 +3,21 @@ import { colorFamilies } from '@cartazes/publication';
 import PosterImage from '../../components/PosterImage.astro';
 import { designEntries, publicDesign, readDesign } from '@cartazes/publication/design';
 import Page from '../../layouts/Page.astro';
-import { filmPath, permanentPath, readFilms } from '../../lib/archive.ts';
+import { collectionPath, filmPath, permanentPath, readCollections, readFilms } from '../../lib/archive.ts';
 import { galleryPageNumber, galleryPath, posterAnchor } from '../../lib/gallery.ts';
 
 export function getStaticPaths() {
+  const collections = readCollections();
   return readFilms().map((film, index) => ({
     params: { slug: film.slug },
-    props: { film, galleryPage: galleryPageNumber(index) },
+    props: {
+      film, galleryPage: galleryPageNumber(index),
+      collections: collections.filter(collection => collection.posterIds.includes(film.poster_id)),
+    },
   }));
 }
 
-const { film, galleryPage } = Astro.props;
+const { film, galleryPage, collections } = Astro.props;
 const sizes = '(min-width: 78rem) 41.4rem, (min-width: 46rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 3rem) * .6), calc(100vw - 2 * clamp(1rem, 4vw, 3rem))';
 const zoom = film.derivatives.find(item => item.kind === 'zoom') ?? film.poster;
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
@@ -80,6 +84,10 @@ const structuredData = site && {
         {families && families.length > 0 && <><dt>Famílias de cor</dt><dd>{families.map(family => colorFamilies[family]).join(', ')}</dd></>}
         <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
       </dl>
+      {collections.length > 0 && <section aria-labelledby="poster-collections">
+        <h2 id="poster-collections">Coleções</h2>
+        <ul>{collections.map(collection => <li><a href={collectionPath(collection.slug)}>{collection.title}</a></li>)}</ul>
+      </section>}
       {design.length > 0 && <section aria-labelledby="poster-design">
         <h2 id="poster-design">Metadados de design</h2>
         <dl>

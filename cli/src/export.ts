@@ -27,7 +27,7 @@ export function archiveDump(archive: Archive) {
   for (const table of tables) {
     lines.push(`CREATE TABLE ${table} (${archiveSchema[table]});`);
     const fields = columns(table);
-    for (const row of archive[table]) {
+    for (const row of archive[table] ?? []) {
       lines.push(`INSERT INTO ${table} VALUES (${fields.map(field => sqlValue(row[field] ?? null)).join(', ')});`);
     }
   }
