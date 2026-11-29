@@ -1,6 +1,6 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
-import { columns, tables } from '@cartazes/publication';
+import { colorFamilies, columns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
 import { publicDesign } from '@cartazes/publication/design';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
@@ -89,12 +89,25 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const idPattern = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const imageExtension = z.enum(['jpg', 'png', 'tif', 'webp']);
-const derivativePath = /^p\/[a-f0-9]{12}\/\d+\.(?:jpg|avif)$/;
 const masterKey = /^masters\/([a-f0-9]{64})\.(jpg|png|tif|webp)$/;
 const masterType = { jpg: 'image/jpeg', png: 'image/png', tif: 'image/tiff', webp: 'image/webp' } as const;
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 const contentHash = async (bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) => hex(await crypto.subtle.digest('SHA-256', bytes));
 const dimensions = z.number().int().positive();
+const colorResult = z.object({
+  palette: z.array(z.object({
+    hex: z.string().regex(/^#[a-f0-9]{6}$/i), proportion: z.number().positive().max(1),
+    oklab: z.tuple([z.number().min(0).max(1), z.number().min(-1).max(1), z.number().min(-1).max(1)]),
+  })).min(1).max(6),
+  color_families: z.array(z.custom<string>(value => typeof value === 'string' && Object.hasOwn(colorFamilies, value))).max(11),
+  color_count: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal('4+')]),
+  chromatic_mode: z.enum(['black_and_white', 'monochromatic', 'duotone', 'polychromatic']),
+  temperature: z.enum(['warm', 'cool', 'neutral']),
+  hue_order: z.number().min(0).max(360).nullable(),
+  lightness: z.enum(['light', 'medium', 'dark']),
+  contrast: z.enum(['low', 'medium', 'high']),
+  saturation: z.enum(['desaturated', 'moderate', 'saturated']),
+});
 const imageResult = z.discriminatedUnion('image_status', [
   z.object({ image_status: z.literal('error'), image_error: z.string().min(1).max(300) }),
   z.object({
@@ -103,11 +116,52 @@ const imageResult = z.discriminatedUnion('image_status', [
       sha256, format: imageExtension, bytes: dimensions.max(maxImageBytes),
       width: dimensions, height: dimensions, icc_profile: z.boolean(), bit_depth: dimensions.nullable(),
     }),
+    color: colorResult.optional(),
     derivatives: z.array(z.object({
-      path: z.string().regex(derivativePath), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']), bytes: dimensions.max(maxImageBytes), sha256,
+      path: z.string().regex(derivativePath), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']),
+      bytes: dimensions.max(maxImageBytes), sha256,
+      kind: z.enum(['zoom', 'share']).optional(),
+      recipe: z.object({
+        quality: z.number().int().min(1).max(100),
+        sharp: z.string().regex(/^\d+\.\d+\.\d+$/), libvips: z.string().regex(/^\d+\.\d+\.\d+$/),
+      }).optional(),
     })).min(1).max(20),
   }),
 ]);
+function matchesAspectRatio(width: number, height: number, sourceWidth: number, sourceHeight: number) {
+  if (width === sourceWidth) return height === sourceHeight;
+  // Sharp can round a fractional target height differently depending on the decoder.
+  return Math.abs(height - sourceHeight * width / sourceWidth) <= 1;
+}
+
+function validDerivatives({ master, derivatives, color }: Extract<z.infer<typeof imageResult>, { image_status: 'ready' }>) {
+  const original = [[master.width, master.height], [master.height, master.width]];
+  const [first] = derivatives;
+  if (derivatives.length === 1 && first.path === `p/${master.sha256.slice(0, 12)}/${derivativeFilename(first)}`) {
+    return first.format === 'jpeg' && !first.kind && original.some(([width, height]) => {
+      const expectedWidth = Math.min(960, width);
+      return first.width === expectedWidth && matchesAspectRatio(first.width, first.height, width, height);
+    });
+  }
+
+  // Modern manifests record the encoder recipe so a restore can reproduce the same URLs (ADR-0005).
+  if (!color || derivatives.some(item => !item.recipe)) return false;
+  const filenames = new Map(derivatives.map(item => [derivativeFilename(item), item]));
+  if (filenames.size !== derivatives.length || derivatives.some(item => item.path !== `p/${item.sha256}/${derivativeFilename(item)}`)) return false;
+  const share = filenames.get('share.jpg');
+  if (share?.format !== 'jpeg' || share.width !== shareDimensions.width || share.height !== shareDimensions.height) return false;
+  return original.some(([width, height]) => {
+    const responsive = responsiveWidths(width);
+    const zoom = zoomWidth(width);
+    const matches = (size: number, format: 'jpeg' | 'avif', kind?: 'zoom') => {
+      const item = filenames.get(derivativeFilename({ width: size, format, kind }));
+      return item && item.kind === kind && matchesAspectRatio(size, item.height, width, height);
+    };
+    return filenames.size === 1 + responsive.length * 2 + Number(Boolean(zoom)) &&
+      responsive.every(size => matches(size, 'jpeg') && matches(size, 'avif')) &&
+      (!zoom || matches(zoom, 'jpeg', 'zoom'));
+  });
+}
 const publicationResult = z.object({
   digest: sha256,
   deployed: z.boolean(),
@@ -194,6 +248,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
         await db.prepare("UPDATE reproductions SET image_status = 'error', image_error = ? WHERE id = ? AND image_status = 'pending'")
           .bind(data.image_error, id).run();
       } else {
+        if (!validDerivatives(data)) return respond({ error: 'Conjunto de derivados inválido.' }, 400);
         const film = await db.prepare(`SELECT f.id, f.slug, f.title_normalized, f.year, f.directors, r.upload_key
           FROM films f JOIN posters p ON p.film_id = f.id JOIN reproductions r ON r.poster_id = p.id
           WHERE NOT ${restricted} AND r.id = ? AND r.image_status = 'pending'`).bind(id)
@@ -209,10 +264,6 @@ export async function publicationApi(request: Request, env: Env, path: string) {
         } else {
           const master = data.master;
           const derivatives = data.derivatives;
-          if (new Set(derivatives.map(item => item.path)).size !== derivatives.length
-              || derivatives.some(item => item.path !== `p/${master.sha256.slice(0, 12)}/${item.width}.${item.format === 'jpeg' ? 'jpg' : 'avif'}`)) {
-            return respond({ error: 'Caminhos dos derivados inconsistentes com a matriz.' }, 400);
-          }
           const matches = async (bucket: R2Bucket | undefined, path: string, bytes: number, sha: string, mime: string) => {
             const object = await bucket?.head(path);
             if (object?.size !== bytes || object.customMetadata?.sha256 !== sha ||
@@ -233,10 +284,17 @@ export async function publicationApi(request: Request, env: Env, path: string) {
           ]);
           if (verified.includes(false)) return respond({ error: 'Matriz ou derivado ausente ou inconsistente.' }, 409);
           const slug = film.slug ?? await chooseSlug(db, film);
+          const color = data.color ? JSON.stringify(data.color) : null;
           await db.batch([
             db.prepare('UPDATE films SET slug = ? WHERE id = ? AND slug IS NULL').bind(slug, film.id),
-            db.prepare(`UPDATE reproductions SET image_status = 'ready', image_error = NULL, master = ?, derivatives = ?
-              WHERE id = ? AND image_status = 'pending'`).bind(JSON.stringify(data.master), JSON.stringify(data.derivatives), id),
+            db.prepare(`UPDATE reproductions SET image_status = 'ready', image_error = NULL, master = ?, derivatives = ?,
+              color = CASE
+                WHEN ? IS NULL THEN color
+                WHEN json_extract(color, '$.design_reviewed') = 1 THEN
+                  CASE WHEN json_type(color, '$.palette') = 'array' THEN color ELSE json_patch(?, color) END
+                ELSE ? END
+              WHERE id = ? AND image_status = 'pending'`).bind(JSON.stringify(data.master), JSON.stringify(data.derivatives),
+                color, color, color, id),
           ]);
         }
       }
@@ -252,7 +310,8 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const bytes = await boundedBytes(request, maxImageBytes);
     if (!bytes?.byteLength) return respond({ error: 'Arquivo inválido ou maior que 10 MiB.' }, 400);
     const sha = await contentHash(bytes);
-    if (master && sha !== master[1]) return respond({ error: 'SHA-256 divergente.' }, 400);
+    const expectedSha = master?.[1] ?? /^p\/([a-f0-9]{64})\//.exec(key)?.[1];
+    if (expectedSha && sha !== expectedSha) return respond({ error: 'SHA-256 divergente.' }, 400);
     const contentType = master ? masterType[master[2] as keyof typeof masterType] : key.endsWith('.avif') ? 'image/avif' : 'image/jpeg';
     const signature = imageType(bytes);
     const avif = bytes.length >= 12 && new TextDecoder().decode(bytes.subarray(4, 12)) === 'ftypavif';

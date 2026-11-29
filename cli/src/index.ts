@@ -4,11 +4,11 @@ import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { DatabaseSync } from 'node:sqlite';
-import type { PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
+import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
-import { collect, downloadImage, ImageError, maxBytes, prepareImage, RetryableImageError, sha256 } from './image.ts';
+import { collect, downloadImage, encoder, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from './image.ts';
 import { diffLookup, uploadLookup } from './lookup.ts';
 
 async function readOptional(path: string, limit?: number) {
@@ -30,10 +30,11 @@ async function main() {
     return uploadLookup(args.slice(1));
   }
   const dryRun = args.includes('--dry-run');
+  const restore = args.length === 2 && args[0] === 'derivatives' && args[1] === '--all';
   const positionals = args.filter(arg => arg !== '--dry-run');
-  if (positionals.length > 1 || args.length - positionals.length > 1 ||
-      !['publish', 'status'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun)) {
-    throw new Error('Uso: cartazes [publish [--dry-run] | status | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
+  if (!restore && (positionals.length > 1 || args.length - positionals.length > 1 ||
+      !['publish', 'status'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
+    throw new Error('Uso: cartazes [publish [--dry-run] | status | derivatives --all | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
   }
 
   const config = await loadConfig();
@@ -59,6 +60,27 @@ async function main() {
   const put = async (path: string, bytes: Buffer) => {
     await (await api(`objects/${path}`, 'PUT', new Uint8Array(bytes), 'application/octet-stream')).body?.cancel();
   };
+
+  if (restore) {
+    const { archive } = await json<Snapshot>('snapshot');
+    let restored = 0;
+    const failures: string[] = [];
+    for (const reproduction of archive.reproductions) {
+      // One missing or divergent Matriz must not block the recovery of the others.
+      try {
+        restored += await restoreDerivatives(reproduction);
+      } catch (error) {
+        failures.push(`${reproduction.id}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    console.log(`${restored} Derivados restaurados.`);
+    if (failures.length) {
+      console.error(`${failures.length} ${failures.length === 1 ? 'Reprodução não restaurada' : 'Reproduções não restauradas'}:`);
+      for (const failure of failures) console.error(`- ${failure}`);
+      process.exitCode = 1;
+    }
+    return;
+  }
 
   const dataDir = join(config.repo, 'data');
   const journal = join(dataDir, 'archive.sqlite.deployed');
@@ -137,6 +159,33 @@ async function main() {
     lock.close();
   }
 
+  async function restoreDerivatives(reproduction: ArchiveRow) {
+    const master = JSON.parse(String(reproduction.master)) as { sha256: string; format: string };
+    if (!/^[a-f0-9]{64}$/.test(master.sha256) || !/^(jpg|png|tif|webp)$/.test(master.format)) {
+      throw new Error('Matriz inválida no Acervo.');
+    }
+    const filename = `${master.sha256}.${master.format}`;
+    const bytes = await readOptional(join(config.masters, filename), maxBytes);
+    if (!bytes || sha256(bytes) !== master.sha256) throw new Error(`Matriz ausente ou alterada: ${filename}.`);
+    const derivatives = JSON.parse(String(reproduction.derivatives)) as Derivative[];
+    const legacy = derivatives.length === 1 && /^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(derivatives[0].path);
+    if (legacy) {
+      await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
+      return 1;
+    }
+    const recorded = derivatives.find(derivative => derivative.recipe)?.recipe;
+    if (recorded && (recorded.sharp !== encoder.sharp || recorded.libvips !== encoder.libvips)) {
+      throw new Error(`Derivados gerados com sharp ${recorded.sharp} e libvips ${recorded.libvips}; instalados sharp ${encoder.sharp} e libvips ${encoder.libvips}. Use a versão original ou recupere os objetos do backup.`);
+    }
+    const { derivatives: variants } = await prepareImage(bytes);
+    const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
+    if (derivatives.some(derivative => !byPath.has(derivative.path))) {
+      throw new Error(`Os parâmetros ou a versão do codificador diferem dos usados em ${filename}.`);
+    }
+    for (const derivative of derivatives) await put(derivative.path, byPath.get(derivative.path)!);
+    return derivatives.length;
+  }
+
   async function processImage(item: PendingImage) {
     if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(item.id)) throw new Error('Identificador de reprodução inválido.');
     const incoming = join(config.masters, '.incoming');
@@ -155,6 +204,7 @@ async function main() {
           bytes = await collect(response.body as unknown as ReadableStream<Uint8Array>, response.headers.get('Content-Length'));
         }
       }
+      await writeAtomic(staged, bytes);
       prepared = await prepareImage(bytes);
     } catch (error) {
       if (error instanceof RetryableImageError) {
@@ -171,16 +221,15 @@ async function main() {
       return 'error';
     }
 
-    await writeAtomic(staged, bytes);
-    const { master, derivative, data } = prepared;
+    const { master, derivatives, color } = prepared;
     const filename = `${master.sha256}.${master.format}`;
     const masterPath = join(config.masters, filename);
     const existing = await readOptional(masterPath, maxBytes);
     if (existing && sha256(existing) !== master.sha256) throw new Error(`SHA-256 divergente na matriz local ${filename}.`);
     if (!existing) await writeAtomic(masterPath, bytes);
     await put(`masters/${filename}`, bytes);
-    await put(derivative.path, data);
-    await post(`images/${item.id}`, { image_status: 'ready', master, derivatives: [{ ...derivative, bytes: data.length, sha256: sha256(data) }] });
+    for (const { derivative, data } of derivatives) await put(derivative.path, data);
+    await post(`images/${item.id}`, { image_status: 'ready', master, derivatives: derivatives.map(item => item.derivative), color });
     await rm(staged, { force: true });
     return 'ready';
   }

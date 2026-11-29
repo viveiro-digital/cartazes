@@ -248,6 +248,11 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   ), env);
   const initial = await (await api('status')).json() as { pending: { id: string; title: string }[] };
   const reproduction = initial.pending.find(item => item.title === 'Maré de Papel')!;
+  const colorAction = `/cores/${reproduction.id}`;
+  assert.ok((await (await get()).text()).includes(`action="${colorAction}"`));
+  const correction = new FormData();
+  correction.append('color_family', 'blue');
+  assert.equal((await post(colorAction, correction)).status, 303);
   const masterHash = createHash('sha256').update(image).digest('hex');
   const jpeg = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');
   const jpegHash = createHash('sha256').update(jpeg).digest('hex');
@@ -256,8 +261,43 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     image_status: 'ready',
     master: { sha256: masterHash, format: 'png', bytes: image.length, width: 1, height: 1, icc_profile: false, bit_depth: 8 },
     derivatives: [derivative],
+    color: {
+      palette: [{ hex: '#ffffff', proportion: 1, oklab: [1, 0, 0] }], color_families: ['white'],
+      color_count: 1, chromatic_mode: 'black_and_white', temperature: 'neutral',
+      hue_order: null, lightness: 'light', contrast: 'low', saturation: 'desaturated',
+    },
   };
   const mark = () => api(`images/${reproduction.id}`, 'POST', JSON.stringify(report));
+  const recipe = { quality: 85, sharp: '0.35.5', libvips: '8.18.7' };
+  const modern = [
+    { ...derivative, recipe, path: `p/${jpegHash}/1.jpg` },
+    { ...derivative, recipe: { ...recipe, quality: 50 }, format: 'avif', path: `p/${jpegHash}/1.avif` },
+    { ...derivative, recipe, kind: 'share', width: 1200, height: 630, path: `p/${jpegHash}/share.jpg` },
+  ];
+  const markWith = (derivatives: unknown[], overrides: Record<string, unknown> = {}) =>
+    api(`images/${reproduction.id}`, 'POST', JSON.stringify({ ...report, derivatives, ...overrides }));
+  assert.equal((await markWith(modern)).status, 409); // Valid manifest, missing objects.
+  assert.equal((await markWith(modern, { color: undefined })).status, 400);
+  assert.equal((await markWith(modern.map(({ recipe: _, ...item }) => item))).status, 400);
+  assert.equal((await markWith([derivative], { color: undefined })).status, 409);
+  const resized = [
+    ...[[320, 205], [480, 308], [640, 410], [960, 615], [1440, 922]].flatMap(([width, height]) => [
+      { ...modern[0], width, height, path: `p/${jpegHash}/${width}.jpg` },
+      { ...modern[1], width, height, path: `p/${jpegHash}/${width}.avif` },
+    ]),
+    { ...modern[0], width: 2400, height: 1537, kind: 'zoom', path: `p/${jpegHash}/2400.jpg` },
+    modern[2],
+  ];
+  const resizedMaster = { ...report.master, width: 2432, height: 1558 };
+  assert.equal((await markWith(resized, { master: resizedMaster })).status, 409);
+  assert.equal((await markWith([{ ...resized[0], height: 215 }, ...resized.slice(1)], { master: resizedMaster })).status, 400);
+  for (const invalid of [
+    modern.slice(0, 1), [derivative, ...modern.slice(1)], [...modern, { ...modern[0], sha256: '0'.repeat(64), path: `p/${'0'.repeat(64)}/1.jpg` }],
+    [{ ...modern[0], height: 2 }, ...modern.slice(1)],
+    [{ ...derivative, width: 2, path: `p/${masterHash.slice(0, 12)}/2.jpg` }],
+  ]) {
+    assert.equal((await markWith(invalid)).status, 400);
+  }
   assert.equal((await mark()).status, 409);
   assert.equal((await api(`objects/masters/${masterHash}.png`, 'PUT', new Uint8Array(image))).status, 200);
   assert.equal((await mark()).status, 409);
@@ -278,8 +318,11 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   await env.DB.prepare(`UPDATE sources SET provenance = 'tmdb_api', name = 'Campos copiados da API'
     WHERE poster_id = (SELECT poster_id FROM reproductions WHERE id = ?)`).bind(reproduction.id).run();
   const snapshot = await (await api('snapshot')).json() as {
-    archive: { films: { title: string }[]; sources: { name: string; provenance: string }[] }; ready: unknown[];
+    archive: { reproductions: { color: string }[]; films: { title: string }[]; sources: { name: string; provenance: string }[] }; ready: unknown[];
   };
+  assert.deepEqual(JSON.parse(snapshot.archive.reproductions[0].color), {
+    ...report.color, color_families: ['blue'], design_reviewed: true,
+  });
   assert.equal(snapshot.archive.films[0].title, 'Maré de Papel');
   assert.deepEqual(snapshot.archive.sources.map(source => [source.name, source.provenance]), [['Digitalização de teste', 'unknown']]);
   assert.equal((await api('complete', 'POST', JSON.stringify({ digest: masterHash, ready: snapshot.ready, deployed: true }))).status, 200);

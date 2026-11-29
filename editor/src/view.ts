@@ -1,3 +1,5 @@
+import { colorFamilies } from '@cartazes/publication';
+import type { ReproductionColor } from '@cartazes/publication';
 import { designFields, designGroups, designNoteLimit, designOptions, other, readDesign } from '@cartazes/publication/design';
 import type { PosterRow } from './archive.ts';
 
@@ -88,6 +90,10 @@ export function page(content: string, loggedIn = false) {
   .posters li { border-block-start: 1px solid; padding-block: .55rem; overflow-wrap: anywhere; }
   .posters li > * { display: block; }
   .meta { font-variant-numeric: tabular-nums; }
+  summary { padding-block: .6rem; cursor: pointer; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0 .75rem; margin-block: .25rem .75rem; }
+  .checks label { display: flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; margin: 0; font-weight: 400; }
+  .checks input { inline-size: 1.25rem; block-size: 1.25rem; min-block-size: 0; margin: 0; padding: 0; flex: none; accent-color: #000; }
   @media (min-width: 36rem) {
     .film-fields { grid-template-columns: minmax(0, 1fr) 8rem; }
     .film-fields .field:last-child { grid-column: 1 / -1; }
@@ -287,13 +293,25 @@ ${lookupEnabled ? '<script src="/busca.js" defer></script>' : ''}
 <aside class="queue" aria-labelledby="fila">
 <h2 id="fila" tabindex="-1">Cartazes cadastrados</h2>
 <a class="queue-link" href="/notas-de-design">Notas de design</a>
-${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li>
+${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
+  const color: Partial<ReproductionColor> = JSON.parse(poster.color);
+  return `<li>
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${posterStatus(poster)}</span>
 <a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
-</li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
+<details>
+<summary>Corrigir Famílias de cor</summary>
+<form method="post" action="/cores/${escape(poster.reproduction_id)}">
+<fieldset class="checks"><legend>Famílias de cor do cartaz</legend>
+${Object.entries(colorFamilies).map(([key, label]) =>
+  `<label><input type="checkbox" name="color_family" value="${key}"${color.color_families?.includes(key as keyof typeof colorFamilies) ? ' checked' : ''}> ${label}</label>`).join(' ')}
+</fieldset>
+<button type="submit">Salvar cores</button>
+</form>
+</details>
+</li>`; }).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>
 </div>`, true);
 }
