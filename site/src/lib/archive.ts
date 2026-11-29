@@ -4,9 +4,12 @@ import { derivativePath, schemaVersion } from '@cartazes/publication';
 import type { Derivative, ReproductionColor } from '@cartazes/publication';
 
 export const filmPath = (slug: string) => `/filmes/${slug}/`;
+export const collectionPath = (slug: string) => `/colecoes/${slug}/`;
 export const permanentPath = (id: string) => `/id/${id}/`;
 
 interface FilmRow {
+  poster_id: string;
+  is_primary: number;
   slug: string;
   public_id: string;
   title: string;
@@ -26,25 +29,38 @@ interface FilmRow {
   color: string;
 }
 
-export function readFilms() {
+function openArchive() {
   const db = new DatabaseSync(resolve(process.env.CARTAZES_ARCHIVE_SQLITE || '../data/archive.sqlite'), { readOnly: true });
   try {
     const version = db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version;
-    // The site reads the same projection from the first export format.
-    if (version !== schemaVersion && version !== 1) {
+    if (version !== schemaVersion && version !== 2 && version !== 1) {
       throw new Error('Versão do esquema do Acervo incompatível com o site.');
     }
-    const rows = db.prepare(`SELECT f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
+    return { db, version };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+function validateAddress(slug: string, publicId: string) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !/^[0-9a-hjkmnp-tv-z]{7}$/.test(publicId)) {
+    throw new Error('Identificador ou slug inválido no export.');
+  }
+}
+
+export function readFilms(includeAdditional = false) {
+  const { db } = openArchive();
+  try {
+    const rows = db.prepare(`SELECT p.id AS poster_id, p.is_primary, f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
         p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
-      FROM films f JOIN posters p ON p.film_id = f.id AND p.is_primary = 1
+      FROM films f JOIN posters p ON p.film_id = f.id
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
-      WHERE p.editorial_status = 'published' AND r.image_status = 'ready'
+      WHERE (${includeAdditional ? '1 = 1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
       ORDER BY f.title_normalized, f.id`).all() as unknown as FilmRow[];
     return rows.map(row => {
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug) || !/^[0-9a-hjkmnp-tv-z]{7}$/.test(row.public_id)) {
-        throw new Error('Identificador ou slug do Filme inválido no export.');
-      }
+      validateAddress(row.slug, row.public_id);
       const derivatives: Derivative[] = JSON.parse(row.derivatives);
       const variants = derivatives.filter(item => !item.kind).sort((a, b) => a.width - b.width);
       const poster = variants.findLast(item => item.format === 'jpeg');
@@ -65,3 +81,26 @@ export function readFilms() {
 }
 
 export type PublishedFilm = ReturnType<typeof readFilms>[number];
+
+
+interface CollectionRow {
+  slug: string;
+  public_id: string;
+  title: string;
+  description: string;
+  poster_ids: string;
+}
+
+export function readCollections() {
+  const { db, version } = openArchive();
+  try {
+    if (version === 1 || version === 2) return [];
+    return (db.prepare('SELECT slug, public_id, title, description, poster_ids FROM collections ORDER BY slug')
+      .all() as unknown as CollectionRow[]).map(({ poster_ids, ...collection }) => {
+      validateAddress(collection.slug, collection.public_id);
+      return { ...collection, posterIds: JSON.parse(poster_ids) as string[] };
+    });
+  } finally {
+    db.close();
+  }
+}

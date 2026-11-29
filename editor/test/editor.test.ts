@@ -68,7 +68,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql']) {
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -785,6 +785,80 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   } finally {
     clock.mock.restore();
   }
+
+  await t.test('Coleções preservam a ordem, a revisão e a página após retirada', async () => {
+    const ids = ['00000000000000000000000001', '00000000000000000000000002'];
+    for (const [index, id] of ids.entries()) {
+      const slug = `colecao-filme-${index}`;
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO films (id, public_id, slug, title, title_normalized, year, directors)
+          VALUES (?, ?, ?, ?, ?, 2001, '["Direção de teste"]')`).bind(id, `000010${index}`, slug, slug, slug),
+        env.DB.prepare(`INSERT INTO posters (id, film_id, editorial_status, is_test, caption, alt_text)
+          VALUES (?, ?, 'published', 1, 'Legenda', 'Descrição')`).bind(id, id),
+        env.DB.prepare(`INSERT INTO reproductions (id, poster_id, image_status) VALUES (?, ?, 'ready')`).bind(id, id),
+      ]);
+    }
+    const newPath = '/colecoes/nova';
+    const read = (path: string) => worker.fetch(new Request(origin + path, { headers: { Cookie: cookie } }), env);
+    const tokenFrom = async (path: string) => (await (await read(path)).text()).match(/name="token" value="([^"]+)"/)![1];
+    const token = await tokenFrom(newPath);
+    const form = (action: string, posterIds = ids) => {
+      const body = new URLSearchParams({ action, token, title: 'Água e papel 水', description: 'Uma seleção sintética.' });
+      for (const id of posterIds) body.append('poster', id);
+      return body;
+    };
+    const send = (path: string, body: URLSearchParams) =>
+      worker.fetch(new Request(origin + path, { method: 'POST', headers: { Cookie: cookie, Origin: origin }, body }), env);
+
+    assert.equal((await send(newPath, form('publish', []))).status, 422);
+    assert.equal((await send(newPath, form('publish', ['00000000000000000000000003']))).status, 422);
+    const reorder = await (await send(newPath, form(`up:${ids[1]}`))).text();
+    const ordered = [...reorder.matchAll(/name="poster" value="([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(ordered, [...ids].reverse());
+    const saved = await send(newPath, form('publish', ordered));
+    assert.equal(saved.status, 303);
+    const path = saved.headers.get('Location')!.split('?')[0];
+    assert.equal((await send(newPath, form('publish', ordered))).headers.get('Location'), saved.headers.get('Location'));
+    const first = await (await api('snapshot')).json() as Snapshot;
+    const [collection] = first.archive.collections;
+    assert.equal(collection.slug, 'agua-e-papel');
+    assert.deepEqual(JSON.parse(String(collection.poster_ids)), ordered);
+    assert.ok(first.ready.some(entry => entry.id === collection.id));
+
+    const edit = form('publish', ordered);
+    edit.set('token', await tokenFrom(path));
+    edit.set('title', 'Título corrigido');
+    assert.equal((await send(path, edit)).status, 303);
+    assert.equal((await send(path, edit)).status, 409);
+    const complete = (ready: Snapshot['ready']) => api('complete', 'POST', JSON.stringify({
+      digest: masterHash, ready, deployed: true,
+    }));
+    await complete(first.ready);
+    const updated = await (await api('snapshot')).json() as Snapshot;
+    assert.ok(updated.ready.some(entry => entry.id === collection.id));
+    assert.equal(updated.archive.collections[0].title, 'Título corrigido');
+    assert.equal(updated.archive.collections[0].slug, collection.slug);
+    assert.equal(updated.archive.collections[0].public_id, collection.public_id);
+    await complete(updated.ready);
+    const clean = await (await api('snapshot')).json() as Snapshot;
+    assert.ok(!clean.ready.some(entry => entry.id === collection.id));
+
+    await env.DB.prepare('UPDATE posters SET withdrawn_at = CURRENT_TIMESTAMP WHERE id = ?').bind(ids[1]).run();
+    const after = await (await api('snapshot')).json() as Snapshot;
+    assert.deepEqual(JSON.parse(String(after.archive.collections[0].poster_ids)), [ids[0]]);
+    assert.ok(after.ready.some(entry => entry.id === ids[1]));
+    const sqlite = new DatabaseSync(':memory:');
+    try {
+      sqlite.exec(archiveDump(after.archive));
+      assert.equal(sqlite.prepare('SELECT poster_ids FROM collections WHERE slug = ?').get(collection.slug!)?.poster_ids,
+        JSON.stringify([ids[0]]));
+    } finally {
+      sqlite.close();
+    }
+    await env.DB.prepare('UPDATE posters SET withdrawn_at = CURRENT_TIMESTAMP WHERE id = ?').bind(ids[0]).run();
+    const empty = await (await api('snapshot')).json() as Snapshot;
+    assert.equal(empty.archive.collections[0].poster_ids, '[]');
+  });
 
   const logout = await worker.fetch(new Request(origin + '/sair', {
     method: 'POST', headers: { Origin: origin, Cookie: cookie },

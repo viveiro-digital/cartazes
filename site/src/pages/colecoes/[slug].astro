@@ -1,0 +1,58 @@
+---
+import PosterImage from '../../components/PosterImage.astro';
+import Page from '../../layouts/Page.astro';
+import { collectionPath, filmPath, permanentPath, readCollections, readFilms } from '../../lib/archive.ts';
+
+export function getStaticPaths() {
+  const collections = readCollections();
+  if (!collections.length) return [];
+  const posters = new Map(readFilms(true).map(film => [film.poster_id, film]));
+  return collections.map(collection => ({
+    params: { slug: collection.slug },
+    props: { collection, films: collection.posterIds.flatMap(id => posters.get(id) ?? []) },
+  }));
+}
+
+const { collection, films } = Astro.props;
+const permanent = permanentPath(collection.public_id);
+const description = collection.description.replace(/\s+/g, ' ').trim();
+const sizes = '(min-width: 52rem) 24rem, (min-width: 36rem) 45vw, 92vw';
+const site = Astro.site;
+const structuredData = site && {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: collection.title,
+  description,
+  url: new URL(collectionPath(collection.slug), site).href,
+  identifier: new URL(permanent, site).href,
+  author: { '@type': 'Person', name: 'Giu' },
+};
+---
+<Page title={collection.title} {description} share={films[0]?.share} {structuredData}>
+  <h1>{collection.title}</h1>
+  <p class="description">{collection.description}</p>
+  <p>Curadoria de Giu</p>
+  <p><a href={permanent}>Link permanente</a></p>
+  {films.length ? <ol class="collection">
+    {films.map((film, index) => <li>
+      <figure>
+        <PosterImage {film} {sizes} loading={index > 1 ? 'lazy' : undefined} />
+        <figcaption>
+          {film.is_primary ? <a href={filmPath(film.slug)}>{film.title}</a> : film.title}
+          {film.year && ` (${film.year})`}
+          <p>{film.caption}</p>
+        </figcaption>
+      </figure>
+    </li>)}
+  </ol> : <p>Nenhum Cartaz publicado nesta Coleção.</p>}
+</Page>
+
+<style>
+  .description, figcaption p { white-space: pre-line; }
+  .collection { display: grid; gap: var(--gallery-gap); padding-inline-start: 1.5rem; }
+  figure { margin: 0; }
+  figcaption { margin-block-start: var(--caption-gap); }
+  @media (min-width: 36rem) {
+    .collection { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

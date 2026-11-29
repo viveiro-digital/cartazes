@@ -36,7 +36,7 @@ function fixture(t: TestContext) {
     };
   `);
   writeFileSync(join(root, 'snapshot.json'), JSON.stringify({
-    archive: { films: [], posters: [], reproductions: [], sources: [], external_ids: [] }, ready: [],
+    archive: { films: [], posters: [], reproductions: [], sources: [], collections: [], external_ids: [] }, ready: [],
   }));
   const run = (...args: string[]) => spawnSync(process.execPath, [
     '--import', preload, fileURLToPath(new URL('../src/index.ts', import.meta.url)), ...args,

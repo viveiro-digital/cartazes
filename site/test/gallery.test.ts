@@ -31,6 +31,10 @@ test('the static site paginates ready posters and gives each film a way back to 
       if (number === 13) db.prepare('UPDATE posters SET design = ? WHERE id = ?')
         .run(JSON.stringify({ title_lettering: 'mao' }), id);
     }
+    db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
+      'colecao', '0000020', 'ordem-curada', 'Ordem curada', 'Um texto curto.', JSON.stringify(['0000014', '0000013', '0000015']));
+    db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
+      'vazia', '0000021', 'sem-cartazes', 'Sem Cartazes', 'Texto preservado.', '[]');
     db.close();
 
     execFileSync(process.execPath, ['node_modules/astro/bin/astro.mjs', 'build', '--outDir', dir + '/dist'], {
@@ -79,9 +83,18 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.equal(sparse.about.director, undefined);
     assert.equal(sparse.about.countryOfOrigin, undefined);
     assert.deepEqual(artwork.about.countryOfOrigin, [{ '@type': 'Country', name: 'Brasil' }]);
+    assert.match(film, /href="\/colecoes\/ordem-curada\/"[^>]*>Ordem curada/);
+    const collection = output('colecoes/ordem-curada/index.html');
+    assert.match(collection, /name="description" content="Um texto curto."/);
+    assert.match(collection, /rel="canonical" href="https:\/\/cartazes\.example\/colecoes\/ordem-curada\/"/);
+    assert.match(collection, /href="\/id\/0000020\/"[^>]*>Link permanente/);
+    assert.match(collection, /filme-14[\s\S]*filme-13/);
+    assert.doesNotMatch(collection, /filme-15/);
+    assert.match(output('colecoes/sem-cartazes/index.html'), /Nenhum Cartaz publicado nesta Coleção/);
     const sitemap = output('sitemap.xml');
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/pagina\/2\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);
+    assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
     assert.doesNotMatch(sitemap, /filme-1[56]|\/id\//);
   } finally {
     rmSync(dir, { recursive: true, force: true });

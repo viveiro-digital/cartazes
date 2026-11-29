@@ -134,7 +134,7 @@ async function main() {
     const digest = sha256(dump);
     const confirmedDigest = recorded?.startsWith('confirmed ') ? recorded.slice(10)
       : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
-    if (!recorded && !current.publishedDigest && !archive.posters.length) {
+    if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length) {
       await post('complete', { digest, ready: revisions, deployed: false });
       return;
     }

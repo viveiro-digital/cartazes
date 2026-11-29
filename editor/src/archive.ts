@@ -5,6 +5,7 @@ import type { ReproductionColor } from '@cartazes/publication';
 import { ulid } from 'ulid';
 import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
+import { newPublicId } from './public-id.ts';
 import { restricted } from './publication.ts';
 import { existingFilm } from './lookup.ts';
 
@@ -48,8 +49,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
 
   const filmId = ulid();
   const reproductionId = ulid();
-  const publicId = Array.from(crypto.getRandomValues(new Uint8Array(7)),
-    value => '0123456789abcdefghjkmnpqrstvwxyz'[value & 31]).join('');
+  const publicId = newPublicId();
   const bytes = staged ?? await input.image_file?.arrayBuffer();
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';

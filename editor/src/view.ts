@@ -43,6 +43,8 @@ export function page(content: string, loggedIn = false) {
   legend { padding: 0; font-size: 1.125rem; font-weight: 700; }
   .fields { display: grid; gap: 1rem; border-block-start: 1px solid; padding-block-start: .75rem; margin-block-start: .4rem; }
   .field { min-inline-size: 0; }
+  .collection-edit .field, .collection-posters li { margin-block: .75rem; }
+  .collection-posters { padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
   .lookup { margin-block-end: 1rem; }
   .lookup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
   .lookup-results li { margin-block: .65rem; overflow-wrap: anywhere; }
@@ -129,7 +131,7 @@ ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}<
 
 type FormErrors = Record<string, string[] | undefined>;
 
-function formField(data: Record<string, unknown>, errors: FormErrors, message: string) {
+export function formField(data: Record<string, unknown>, errors: FormErrors, message: string) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
   return function field(name: string, label: string, attributes: string, hint = '', textarea = false, choices?: { slug: string; label: string }[], radios = false) {
     const error = errors[name]?.[0];
@@ -238,6 +240,7 @@ export function editorPage({ posters, publication, token, form, errors, saved, m
   return page(`<div class="editor">
 <div>
 <h1 id="new">Cadastrar cartaz</h1>
+<a class="queue-link" href="/colecoes">Coleções</a>
 ${saved && !firstError && !message ? `<p class="notice" role="status" tabindex="-1" autofocus>${feedback}</p>` : ''}
 <div class="publication">
 <p class="meta">Pré-lançamento. Última publicação: ${lastPublication}</p>
