@@ -1,9 +1,10 @@
-import { agentPath, collectionPath, filmPath } from './archive.ts';
+import { agentPath, collectionPath, posterPath } from './archive.ts';
 import { galleryPageSize, galleryPath } from './gallery.ts';
 
 // The export has no change date yet (ticket 15). Films gain `lastmod` there without changing this module.
 export interface SitemapFilm {
   slug: string;
+  poster_public_id?: string | null;
   lastmod?: string;
   poster?: { path: string };
 }
@@ -17,7 +18,7 @@ interface SitemapAgent {
   films?: SitemapFilm[];
 }
 
-export function sitemapEntries(films: SitemapFilm[], collections: { slug: string }[] = [], agents: SitemapAgent[] = []) {
+export function sitemapEntries(films: SitemapFilm[], collections: { slug: string }[] = [], agents: SitemapAgent[] = [], additional: SitemapFilm[] = []) {
   const pages = Math.max(1, Math.ceil(films.length / galleryPageSize));
   return [
     ...Array.from({ length: pages }, (_, index) => ({
@@ -25,15 +26,15 @@ export function sitemapEntries(films: SitemapFilm[], collections: { slug: string
       images: [],
       lastmod: latest(films.slice(index * galleryPageSize, (index + 1) * galleryPageSize)),
     })),
-    ...films.map(film => ({ path: filmPath(film.slug), lastmod: film.lastmod, images: film.poster ? [film.poster.path] : [] })),
+    ...[...films, ...additional].map(film => ({ path: posterPath(film), lastmod: film.lastmod, images: film.poster ? [film.poster.path] : [] })),
     ...agents.map(agent => ({ path: agentPath(agent.slug), lastmod: undefined,
       images: [...new Set(agent.films?.flatMap(film => film.poster ? [film.poster.path] : []))] })),
     ...collections.map(collection => ({ path: collectionPath(collection.slug), lastmod: undefined, images: [] })),
   ];
 }
 
-export function sitemapXml(films: SitemapFilm[], site?: URL, collections: { slug: string }[] = [], agents: SitemapAgent[] = []) {
-  const urls = site ? sitemapEntries(films, collections, agents).map(({ path, lastmod, images }) => {
+export function sitemapXml(films: SitemapFilm[], site?: URL, collections: { slug: string }[] = [], agents: SitemapAgent[] = [], additional: SitemapFilm[] = []) {
+  const urls = site ? sitemapEntries(films, collections, agents, additional).map(({ path, lastmod, images }) => {
     const imageEntries = images.map(image => `<image:image><image:loc>${new URL(`/${image}`, site).href}</image:loc></image:image>`).join('');
     return `  <url><loc>${new URL(path, site).href}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}${imageEntries}</url>`;
   }) : [];

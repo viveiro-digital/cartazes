@@ -15,7 +15,7 @@ test('the dump reconstructs SQLite and a multiline caption changes one physical 
   const db = new DatabaseSync(':memory:');
   db.exec(dump);
   assert.equal(db.prepare('SELECT caption FROM posters').get()?.caption, "D'água\nUma legenda");
-  assert.equal(db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version, 5);
+  assert.equal(db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version, 6);
   assert.equal(db.prepare('SELECT external_id FROM external_ids').get()?.external_id, 'B0300003200000');
   assert.equal(db.prepare('SELECT runtime_min FROM films').get()?.runtime_min, 108);
   tables.posters[0].caption = 'Nova legenda';

@@ -6,11 +6,12 @@ import { galleryPageNumber } from '../../lib/gallery.ts';
 
 export function getStaticPaths() {
   const collections = readCollections();
+  const additional = readFilms(true).filter(film => film.poster_public_id);
   return [
     ...readFilms().map((film, index) => ({
       params: { slug: film.slug },
       props: {
-        film, galleryPage: galleryPageNumber(index),
+        film, related: additional.filter(poster => poster.slug === film.slug), galleryPage: galleryPageNumber(index),
         collections: collections.filter(collection => collection.posterIds.includes(film.poster_id)),
         notice: null,
       },
@@ -22,4 +23,4 @@ export function getStaticPaths() {
 const props = Astro.props;
 ---
 {props.notice ? <WithdrawalNotice notice={props.notice} />
-  : <Film film={props.film} galleryPage={props.galleryPage} collections={props.collections} />}
+  : <Film film={props.film} galleryPage={props.galleryPage} collections={props.collections} related={props.related} />}

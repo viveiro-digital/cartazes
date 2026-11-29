@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -25,14 +24,17 @@ test('o endereço público aparece literalmente só na configuração do site', 
 
 test('the static site paginates ready posters and gives each film a way back to its card', async () => {
   const previousArchive = process.env.CARTAZES_ARCHIVE_SQLITE;
-  const dir = mkdtempSync(join(tmpdir(), 'cartazes-site-'));
+  // Astro shares its fallback prerender directory when builds target paths outside the project.
+  const astroDir = fileURLToPath(new URL('../.astro/', import.meta.url));
+  mkdirSync(astroDir, { recursive: true });
+  const dir = mkdtempSync(join(astroDir, 'gallery-test-'));
   try {
     const archive = join(dir, 'archive.sqlite');
     const db = new DatabaseSync(archive);
     db.exec(`CREATE TABLE archive_metadata (schema_version INTEGER); INSERT INTO archive_metadata VALUES (${schemaVersion});`);
     for (const [table, schema] of Object.entries(archiveSchema)) db.exec(`CREATE TABLE ${table} (${schema});`);
     db.exec(`CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, kind TEXT, slug TEXT, at TEXT);
-      INSERT INTO withdrawal_notices VALUES ('0000023', 'poster', 'retirado', '2026-11-29'), ('0000024', 'collection', 'retirada', '2026-11-29'), ('0000027', 'agent', 'perfil-retirado', '');`);
+      INSERT INTO withdrawal_notices VALUES ('0000023', 'poster', 'retirado', '2026-11-29'), ('0000024', 'collection', 'retirada', '2026-11-29'), ('0000027', 'agent', 'perfil-retirado', ''), ('0000032', 'additional_poster', 'filme-13', '2026-11-29');`);
     const derivatives = JSON.stringify([
       { path: 'p/abcdef123456/320.jpg', width: 320, height: 480, format: 'jpeg' },
       { path: `p/${'a'.repeat(64)}/share.jpg`, width: 1200, height: 630, format: 'jpeg', kind: 'share' },
@@ -74,11 +76,17 @@ test('the static site paginates ready posters and gives each film a way back to 
       ('3', '0000001', 'studio', 'Estúdio Órbita', 'studio', 'Ficha', 'attributed'),
       ('4', '0000015', 'pending', 'Agente Pendente', 'design', 'Fonte sintética', 'recorded'),
       ('5', '0000001', 'studio', 'Estúdio Órbita', 'illustration', 'Ficha', 'recorded');`);
-    db.exec(`INSERT INTO posters (id, film_id, is_primary, caption, alt_text, rights_statement, editorial_status)
-      VALUES ('adicional', '0000013', 0, 'Cartaz adicional', 'Reprodução adicional', 'CNE', 'published');
-      INSERT INTO credits VALUES ('6', 'adicional', 'studio', 'Estúdio Órbita', 'studio', 'Ficha', 'recorded');`);
+    db.exec(`INSERT INTO posters (id, film_id, is_primary, caption, alt_text, rights_statement, editorial_status, public_id)
+      VALUES ('adicional', '0000013', 0, 'Cartaz adicional', 'Reprodução adicional', 'CNE', 'published', '0000030'),
+             ('adicional-com-credito', '0000013', 0, 'Outro Cartaz adicional', 'Outra Reprodução', 'CNE', 'published', '0000031'),
+             ('adicional-sem-principal-pronto', '0000015', 0, 'Adicional sem principal pronto', 'Outra Reprodução', 'CNE', 'published', '0000033');
+      INSERT INTO credits VALUES ('6', 'adicional-com-credito', 'studio', 'Estúdio Órbita', 'studio', 'Ficha', 'recorded');`);
+    const additionalImage = 'p/abcdeffedcba/320.jpg';
+    const additionalDerivatives = derivatives.replace('p/abcdef123456/320.jpg', additionalImage);
     db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color)
-      VALUES ('adicional', 'adicional', 1, 'ready', ?, '{}')`).run(derivatives);
+      VALUES ('adicional', 'adicional', 1, 'ready', ?1, '{}'),
+             ('adicional-com-credito', 'adicional-com-credito', 1, 'ready', ?2, '{}'),
+             ('adicional-sem-principal-pronto', 'adicional-sem-principal-pronto', 1, 'ready', ?2, '{}')`).run(additionalDerivatives, derivatives);
     db.close();
     process.env.CARTAZES_ARCHIVE_SQLITE = archive;
     const worker = siteWorker(permanentLinks());
@@ -99,6 +107,38 @@ test('the static site paginates ready posters and gives each film a way back to 
     });
 
     const output = (path: string) => readFileSync(join(dir, 'dist', path), 'utf8');
+    const additionalPath = '/filmes/filme-13/0000030/';
+    const additionalLink = await worker.fetch(new Request('https://cartazes.example/id/0000030/'), env);
+    assert.equal(additionalLink.status, 301);
+    assert.equal(additionalLink.headers.get('location'), additionalPath);
+    const additionalPage = output('filmes/filme-13/0000030/index.html');
+    assert.ok(additionalPage.includes(`rel="canonical" href="https://cartazes.example${additionalPath}"`));
+    const otherAdditional = output('filmes/filme-13/0000031/index.html');
+    for (const [html, id] of [[additionalPage, '0000030'], [otherAdditional, '0000031']]) {
+      assert.match(html, new RegExp(`<title>[^<]+${id}`));
+      assert.match(html, new RegExp(`<h1[^>]*>[^<]+${id}</h1>`));
+    }
+    assert.match(additionalPage, /Abrir página do Filme/);
+    const withoutPrimary = output('filmes/filme-15/0000033/index.html');
+    assert.doesNotMatch(withoutPrimary, /href="\/filmes\/filme-15\/"/);
+    assert.match(additionalPage, /alt="Reprodução adicional"/);
+    assert.match(additionalPage, /href="\/id\/0000030\/"/);
+    assert.ok(output('filmes/filme-13/index.html').includes(`href="${additionalPath}"`));
+    const additionalArtwork = JSON.parse(additionalPage.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    assert.equal(additionalArtwork.url, `https://cartazes.example${additionalPath}`);
+    assert.equal(additionalArtwork.identifier, 'https://cartazes.example/id/0000030/');
+    assert.equal(additionalArtwork.image.contentUrl, `https://cartazes.example/${additionalImage}`);
+    assert.equal(additionalArtwork.image.description, 'Reprodução adicional');
+    assert.equal(additionalArtwork.creator, undefined);
+    assert.equal(additionalArtwork.image.license, undefined);
+    assert.equal(additionalArtwork.image.acquireLicensePage, undefined);
+    assert.ok(output('sitemap.xml').includes(
+      `<url><loc>https://cartazes.example${additionalPath}</loc><image:image><image:loc>https://cartazes.example/${additionalImage}</image:loc></image:image></url>`));
+    const withdrawnAdditional = '/filmes/filme-13/0000032/';
+    const withdrawnLink = await worker.fetch(new Request('https://cartazes.example/id/0000032/'), env);
+    assert.equal(withdrawnLink.headers.get('location'), withdrawnAdditional);
+    assert.match(output('filmes/filme-13/0000032/index.html'), /name="robots" content="noindex"/);
+    assert.ok(!output('sitemap.xml').includes(withdrawnAdditional));
     const notice = output('filmes/retirado/index.html');
     assert.match(notice, /name="robots" content="noindex"/);
     assert.match(notice, /<time datetime="2026-11-29">29 de novembro de 2026<\/time>/);
@@ -163,8 +203,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     const designer = output('design/estudio-orbita/index.html');
     assert.match(designer, /rel="canonical" href="https:\/\/cartazes\.example\/design\/estudio-orbita\/"/);
     assert.match(designer, /href="\/filmes\/filme-1\/"/);
-    assert.equal([...designer.matchAll(/href="\/filmes\/filme-13\/"/g)].length, 2);
-    assert.match(designer, /alt="Reprodução adicional"/);
+    assert.match(designer, /href="\/filmes\/filme-13\/0000031\/"/);
+    assert.match(designer, /alt="Outra Reprodução"/);
     assert.doesNotMatch(film, /Reprodução adicional/);
     const profile = JSON.parse(designer.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
     assert.equal(profile['@type'], 'ProfilePage');
@@ -222,7 +262,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/design\/estudio-orbita\/<\/loc>/);
-    assert.doesNotMatch(sitemap, /perfil-retirado|agente-pendente|filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
+    assert.doesNotMatch(sitemap, /perfil-retirado|agente-pendente|filme-1[56]\/<\/loc>|sem-cartazes|cartazes-indisponiveis|\/id\//);
 
     const legacy = new DatabaseSync(archive);
     legacy.exec('DROP TABLE credits; DROP TABLE agents; UPDATE archive_metadata SET schema_version = 4');
