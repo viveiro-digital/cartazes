@@ -1,6 +1,6 @@
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
-import { showEditor, submitPoster } from './posters.ts';
+import { authorizePosterUpload, showEditor, submitPoster } from './posters.ts';
 import { publicationApi } from './publication.ts';
 import { login, logout, readSession, showLogin } from './session.ts';
 import { directUploadScript } from './upload-client.ts';
@@ -35,7 +35,9 @@ async function handle(request: Request, env: Env) {
   if (method === 'GET' && path === '/') return showEditor(request, env, session);
   if (method === 'POST' && path === '/sair') return logout(env, session);
   if (method === 'POST' && path.startsWith('/cartazes/')) {
-    return submitPoster(request, env, session, path.slice('/cartazes/'.length));
+    const [token, action, extra] = path.slice('/cartazes/'.length).split('/');
+    if (action === undefined) return submitPoster(request, env, session, token);
+    if (action === 'upload' && extra === undefined) return authorizePosterUpload(request, env, session, token);
   }
 
   return respond('Página não encontrada.', 404);

@@ -21,7 +21,16 @@ function editorResponse(request: Request, env: Env, session: string, origin: str
   ) => {
     const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), sessionSeconds);
     const [posters, publication] = await Promise.all([listPosters(env.DB), editorPublicationStatus(env.DB)]);
-    const html = editorPage(posters, publication, token, data, errors, saved, message, Boolean(origin));
+    const html = editorPage({
+      posters,
+      publication,
+      token,
+      form: data,
+      errors,
+      saved,
+      message,
+      directUpload: Boolean(origin),
+    });
     return respond(html, status, headers);
   };
 }
@@ -30,21 +39,23 @@ export function showEditor(request: Request, env: Env, session: string) {
   return editorResponse(request, env, session, uploadOrigin(env))();
 }
 
-export async function submitPoster(request: Request, env: Env, session: string, route: string) {
+export async function authorizePosterUpload(request: Request, env: Env, session: string, token: string) {
   const origin = uploadOrigin(env);
-  const [token, operation, extra] = route.split('/');
   const id = await verify(env.SESSION_SECRET, `poster:${session}`, token);
-  const scope = `upload:${session}:${id}`;
-  if (operation === 'upload' && extra === undefined) {
-    if (!origin || !id) return respond('Autorização de envio indisponível.', 403);
-    const form = await boundedForm(request, 1024);
-    if (!uploadSizeSchema.safeParse(form?.get('size')).success) {
-      return respond('Escolha uma imagem de até 10 MiB.', 422);
-    }
-    return respond(JSON.stringify(await authorizeUpload(env, origin, env.SESSION_SECRET, scope)),
-      200, { 'Content-Type': 'application/json; charset=utf-8' });
+  if (!origin || !id) return respond('Autorização de envio indisponível.', 403);
+
+  const form = await boundedForm(request, 1024);
+  if (!uploadSizeSchema.safeParse(form?.get('size')).success) {
+    return respond('Escolha uma imagem de até 10 MiB.', 422);
   }
-  if (operation !== undefined) return respond('Página não encontrada.', 404);
+
+  const authorization = await authorizeUpload(env, origin, env.SESSION_SECRET, `upload:${session}:${id}`);
+  return respond(JSON.stringify(authorization), 200, { 'Content-Type': 'application/json; charset=utf-8' });
+}
+
+export async function submitPoster(request: Request, env: Env, session: string, token: string) {
+  const origin = uploadOrigin(env);
+  const id = await verify(env.SESSION_SECRET, `poster:${session}`, token);
   const render = editorResponse(request, env, session, origin);
   // Bound the multipart envelope as well as the file itself.
   const form = await boundedForm(request, origin ? formOverhead : maxImageBytes + formOverhead);
@@ -61,7 +72,7 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   if (origin && result.data.image_file) return render(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
   let staged: ArrayBuffer | undefined;
   if (result.data.upload_receipt) {
-    const upload = origin && await verify(env.SESSION_SECRET, scope, result.data.upload_receipt);
+    const upload = origin && await verify(env.SESSION_SECRET, `upload:${session}:${id}`, result.data.upload_receipt);
     const bytes = upload && await readStagedImage(env.MASTERS, upload);
     if (!bytes) return render(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
     staged = bytes;
