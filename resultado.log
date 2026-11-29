@@ -1,35 +1,39 @@
 cartazes fixity  0 Matrizes · 1 entradas conferidas no R2 privado · 0 divergências ou falhas. Relatório: /Users/luma/orca/workspaces/cartazes/acervo-23/data/reports/fixity-2026-11-29.md
 cartazes publish disk ENOSPC sintético após escrita parcial
-cartazes publish network > @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-23/site
+cartazes publish  > @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-23/site
 > astro build
 
-18:30:05 [types] Generated 31ms
-18:30:05 [build] output: "static"
-18:30:05 [build] mode: "static"
-18:30:05 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-23/site/dist/
-18:30:05 [build] Collecting build info...
-18:30:05 [build] ✓ Completed in 49ms.
-18:30:05 [build] Building static entrypoints...
-18:30:05 [vite] ✓ built in 117ms
-18:30:05 [vite] ✓ built in 25ms
-18:30:05 [build] Rearranging server assets...
+18:40:05 [types] Generated 42ms
+18:40:05 [build] output: "static"
+18:40:05 [build] mode: "static"
+18:40:05 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-23/site/dist/
+18:40:05 [build] Collecting build info...
+18:40:05 [build] ✓ Completed in 60ms.
+18:40:05 [build] Building static entrypoints...
+18:40:05 [vite] ✓ built in 142ms
+18:40:05 [vite] ✓ built in 30ms
+18:40:05 [build] Rearranging server assets...
 
  generating static routes 
-18:30:05   ├─ /404.html (+7ms) 
-18:30:05   ├─ /filmes/o-sinal-de-papel-2001/index.html (+6ms) 
-18:30:05   ├─ /gallery-cards.json (+1ms) 
-18:30:05   ├─ /gallery-index.json (+40ms) 
-18:30:05   ├─ /sitemap.xml (+2ms) 
-18:30:05   ├─ /sobre/index.html (+1ms) 
-18:30:06   ├─ /index.html (+2ms) 
-18:30:06 ✓ Completed in 71ms.
+18:40:05   ├─ /404.html (+7ms) 
+18:40:05   ├─ /filmes/o-sinal-de-papel-2001/index.html (+7ms) 
+18:40:05   ├─ /gallery-cards.json (+2ms) 
+18:40:05   ├─ /gallery-index.json (+48ms) 
+18:40:05   ├─ /sitemap.xml (+2ms) 
+18:40:05   ├─ /sobre/index.html (+1ms) 
+18:40:05   ├─ /index.html (+2ms) 
+18:40:05 ✓ Completed in 83ms.
 
-18:30:06 [build] ✓ Completed in 237ms.
-18:30:06 [build] 4 page(s) built in 289ms
-18:30:06 [build] Complete!
+18:40:05 [build] ✓ Completed in 278ms.
+18:40:05 [build] 4 page(s) built in 342ms
+18:40:05 [build] Complete!
 Publicação concluída · 1 imagem pronta · 0 com erro · 0 para tentar novamente.
-Rede interrompida antes do DELETE
-cartazes publish  Entrada processada: images/01M8MKE3X3CXSQW87CNA6XN0R8/input · 18254e045d33a01f18f8303d037fe4ad3edd70dbab4e3d95dbf8d62199af8e45.png
+1 Matriz preservada no R2: HD desmontado (1).
+cartazes publish  Nenhum Filme publicado · 0 imagens com erro · 0 para tentar novamente.
+1 Matriz preservada no R2: HD: Matriz ausente (1).
+cartazes cleanup-masters --dry-run  1 Matriz preservada no R2: HD: Matriz alterada (1).
+cartazes publish network Rede interrompida antes do DELETE
+cartazes publish  Entrada processada: images/01M8MM0D7GD1JWKYE7GJHR9292/input · 18254e045d33a01f18f8303d037fe4ad3edd70dbab4e3d95dbf8d62199af8e45.png
 Nenhum Filme publicado · 0 imagens com erro · 0 para tentar novamente.
 cartazes cleanup-masters --dry-run  Removeria: objects/masters/18254e045d33a01f18f8303d037fe4ad3edd70dbab4e3d95dbf8d62199af8e45.png · 18254e045d33a01f18f8303d037fe4ad3edd70dbab4e3d95dbf8d62199af8e45.png
 cartazes cleanup-masters  Entrada processada: objects/masters/18254e045d33a01f18f8303d037fe4ad3edd70dbab4e3d95dbf8d62199af8e45.png · 18254e045d33a01f18f8303d037fe4ad3edd70dbab4e3d95dbf8d62199af8e45.png
@@ -45,30 +49,30 @@ URLs, SHA-256 e ETags preservados após restauração a partir do HD.
 cartazes publish  > @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-23/site
 > astro build
 
-18:30:18 [types] Generated 39ms
-18:30:18 [build] output: "static"
-18:30:18 [build] mode: "static"
-18:30:18 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-23/site/dist/
-18:30:18 [build] Collecting build info...
-18:30:18 [build] ✓ Completed in 57ms.
-18:30:18 [build] Building static entrypoints...
-18:30:18 [vite] ✓ built in 145ms
-18:30:18 [vite] ✓ built in 27ms
-18:30:18 [build] Rearranging server assets...
+18:40:19 [types] Generated 34ms
+18:40:19 [build] output: "static"
+18:40:19 [build] mode: "static"
+18:40:19 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-23/site/dist/
+18:40:19 [build] Collecting build info...
+18:40:19 [build] ✓ Completed in 51ms.
+18:40:19 [build] Building static entrypoints...
+18:40:19 [vite] ✓ built in 158ms
+18:40:19 [vite] ✓ built in 29ms
+18:40:19 [build] Rearranging server assets...
 
  generating static routes 
-18:30:18   ├─ /404.html (+8ms) 
-18:30:18   ├─ /filmes/o-sinal-de-papel-2001/index.html (+3ms) 
-18:30:18   ├─ /gallery-cards.json (+2ms) 
-18:30:18   ├─ /gallery-index.json (+50ms) 
-18:30:18   ├─ /sitemap.xml (+2ms) 
-18:30:18   ├─ /sobre/index.html (+2ms) 
-18:30:18   ├─ /index.html (+3ms) 
-18:30:18 ✓ Completed in 82ms.
+18:40:19   ├─ /404.html (+8ms) 
+18:40:19   ├─ /filmes/o-sinal-de-papel-2001/index.html (+2ms) 
+18:40:19   ├─ /gallery-cards.json (+2ms) 
+18:40:19   ├─ /gallery-index.json (+45ms) 
+18:40:19   ├─ /sitemap.xml (+2ms) 
+18:40:19   ├─ /sobre/index.html (+1ms) 
+18:40:19   ├─ /index.html (+2ms) 
+18:40:19 ✓ Completed in 77ms.
 
-18:30:18 [build] ✓ Completed in 279ms.
-18:30:18 [build] 4 page(s) built in 339ms
-18:30:18 [build] Complete!
+18:40:19 [build] ✓ Completed in 287ms.
+18:40:19 [build] 4 page(s) built in 341ms
+18:40:19 [build] Complete!
 Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
 Exclusão da Matriz pendente · O Sinal de Papel · Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.
 Exclusão da Matriz pendente · Entrada Sem Publicação · Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.

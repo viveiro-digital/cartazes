@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const repo = process.cwd();
-const root = resolve(process.env.TICKET23_ROOT ?? '.scratch/ticket23');
+const root = resolve(process.env.TICKET23_ROOT ?? '.scratch/ticket23-rodada1');
 const state = join(root, 'state');
 const shots = join(root, 'capturas');
 const mac = join(root, 'masters');
@@ -107,6 +107,18 @@ try {
   await page.reload();
   await capture('01-entrada-preservada-apos-disco-cheio');
 
+  await rename(hd, hd + '-desmontado');
+  assert.match(cli(['publish']), /1 Matriz preservada no R2: HD desmontado/);
+  await pending();
+  assert.equal((await (await api('status')).json()).readyChanges, 0);
+  await page.reload();
+  await capture('05-publicado-com-segunda-copia-no-r2');
+  await rename(hd + '-desmontado', hd);
+  assert.match(cli(['publish']), /HD: Matriz ausente/);
+  await writeFile(join(copies, name), 'cópia divergente');
+  assert.match(cli(['cleanup-masters', '--dry-run']), /HD: Matriz alterada/);
+  await pending();
+  await copyFile(join(mac, name), join(copies, name));
   assert.match(cli(['publish'], 1, 'network'), /Rede interrompida/);
   await pending();
   assert.equal(sha(await readFile(join(mac, name))), sha(buffer));
