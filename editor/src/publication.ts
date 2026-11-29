@@ -2,11 +2,12 @@ import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
 import { colorFamilies, columns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
 import { publicDesign } from '@cartazes/publication/design';
-import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
+import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot, Table } from '@cartazes/publication';
 import { z } from 'zod';
 import { bearerAuthorized } from './auth.ts';
 import type { Env } from './env.ts';
 import { boundedBytes, imageType, maxImageBytes } from './input.ts';
+import { withdrawalCleanup } from './withdrawal.ts';
 
 const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')), 'tmdb') > 0
   OR instr(lower(coalesce(${column}, '')), 'themoviedb') > 0)`;
@@ -83,8 +84,14 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
     }),
     db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue}
       UNION ALL SELECT id, revision ${changedCollections} ORDER BY id`),
+    db.prepare(`SELECT f.public_id, f.slug, p.withdrawn_at FROM posters p JOIN films f ON f.id = p.film_id
+      WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL ORDER BY f.public_id`),
+    db.prepare(`SELECT 1 FROM posters p JOIN publication_queue q ON q.poster_id = p.id
+      WHERE p.withdrawn_at IS NOT NULL LIMIT 1`),
   ]);
-  const archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Archive;
+  const archive: Archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Record<Table, ArchiveRow[]>;
+  const notices = results[tables.length + 1].results as unknown as NonNullable<Archive['withdrawal_notices']>;
+  if (notices.length) archive.withdrawal_notices = notices;
   for (const poster of archive.posters) poster.design = publicDesign(poster.design as string | null);
   for (const source of archive.sources) {
     if (typeof source.url !== 'string') continue;
@@ -95,7 +102,8 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
       source.url = null;
     }
   }
-  return { archive, ready: results[tables.length].results as Snapshot['ready'] };
+  return { archive, ready: results[tables.length].results as Snapshot['ready'],
+    ...(results[tables.length + 2].results.length ? { withdrawalsPending: true } : {}) };
 }
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -179,6 +187,8 @@ const publicationResult = z.object({
   deployed: z.boolean(),
   ready: z.array(z.object({ id: z.string().regex(idPattern), revision: z.string().regex(/^[a-f0-9]{32}$/) })),
 });
+const withdrawalRequest = publicationResult.pick({ ready: true })
+  .extend({ phase: z.enum(['public', 'private']) });
 
 async function chooseSlug(db: D1Database, film: { id: string; title_normalized: string; year: number | null; directors: string }) {
   const base = [film.title_normalized.replaceAll(' ', '-') || 'filme', film.year].filter(Boolean).join('-');
@@ -216,8 +226,14 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const { method } = request;
   if (method === 'GET' && path === '/status') return respond(await status(db));
   if (method === 'GET' && path === '/snapshot') return respond(await snapshot(db));
+  if (method === 'POST' && path === '/withdrawals') {
+    const result = withdrawalRequest.safeParse(await jsonBody(request, 4 * 1024 * 1024));
+    if (!result.success) return respond({ error: 'Retirada inválida.' }, 400);
+    return respond(await withdrawalCleanup(env, JSON.stringify(result.data.ready), result.data.phase));
+  }
   if (method === 'GET' && path === '/masters') {
-    const { results } = await db.prepare('SELECT DISTINCT master FROM reproductions WHERE master IS NOT NULL ORDER BY master')
+    const { results } = await db.prepare(`SELECT DISTINCT r.master FROM reproductions r JOIN posters p ON p.id = r.poster_id
+      WHERE r.master IS NOT NULL AND p.erase_master = 0 ORDER BY r.master`)
       .all<{ master: string }>();
     return respond(results.map(row => row.master));
   }
@@ -348,7 +364,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     }
     const object = await bucket.put(key, bytes, {
       onlyIf: { etagDoesNotMatch: '*' },
-      httpMetadata: { contentType, ...(master ? {} : { cacheControl: 'public, max-age=31536000, immutable' }) },
+      httpMetadata: { contentType, ...(master ? {} : { cacheControl: 'public, no-cache' }) },
       customMetadata: { sha256: sha },
       sha256: sha,
     });

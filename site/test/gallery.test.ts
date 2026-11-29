@@ -5,9 +5,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { archiveSchema, schemaVersion } from '@cartazes/publication';
 import { permanentLinks } from '../src/lib/archive.ts';
 import { siteWorker } from '../worker.ts';
+import siteConfig from '../../config/site.json' with { type: 'json' };
+const { contactEmail } = siteConfig;
+
+test('o endereço público aparece literalmente só na configuração do site', () => {
+  const cwd = fileURLToPath(new URL('../../', import.meta.url));
+  const paths = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd, encoding: 'utf8' });
+  for (const path of paths.split('\0').filter(Boolean)) {
+    if (path === 'config/site.json') continue;
+    const contents = readFileSync(join(cwd, path));
+    assert.ok(!contents.includes(contactEmail), path);
+  }
+});
 
 test('the static site paginates ready posters and gives each film a way back to its card', async () => {
   const previousArchive = process.env.CARTAZES_ARCHIVE_SQLITE;
@@ -17,6 +30,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     const db = new DatabaseSync(archive);
     db.exec(`CREATE TABLE archive_metadata (schema_version INTEGER); INSERT INTO archive_metadata VALUES (${schemaVersion});`);
     for (const [table, schema] of Object.entries(archiveSchema)) db.exec(`CREATE TABLE ${table} (${schema});`);
+    db.exec(`CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, slug TEXT, withdrawn_at TEXT);
+      INSERT INTO withdrawal_notices VALUES ('0000023', 'retirado', '2026-11-29T19:00:00.000Z');`);
     const derivatives = JSON.stringify([
       { path: 'p/abcdef123456/320.jpg', width: 320, height: 480, format: 'jpeg' },
       { path: `p/${'a'.repeat(64)}/share.jpg`, width: 1200, height: 630, format: 'jpeg', kind: 'share' },
@@ -44,6 +59,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     process.env.CARTAZES_ARCHIVE_SQLITE = archive;
     const worker = siteWorker(permanentLinks());
     const env = { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } };
+    const noticeLink = await worker.fetch(new Request('https://cartazes.example/id/0000023/'), env);
+    assert.equal(noticeLink.headers.get('location'), '/filmes/retirado/');
     for (const [id, slug] of [['0000020', 'ordem-curada'], ['0000021', 'sem-cartazes']]) {
       const response = await worker.fetch(new Request(`https://cartazes.example/id/${id}/`), env);
       assert.equal(response.status, 301);
@@ -56,6 +73,13 @@ test('the static site paginates ready posters and gives each film a way back to 
     });
 
     const output = (path: string) => readFileSync(join(dir, 'dist', path), 'utf8');
+    const notice = output('filmes/retirado/index.html');
+    assert.match(notice, /name="robots" content="noindex"/);
+    assert.match(notice, /<time datetime="2026-11-29">29 de novembro de 2026<\/time>/);
+    assert.doesNotMatch(notice, /<img|og:image|application\/ld\+json/);
+    assert.doesNotMatch(output('sitemap.xml'), /retirado/);
+    assert.doesNotMatch(output('index.html'), /filmes\/retirado/);
+    assert.ok(output('sobre/index.html').includes(`href="mailto:${contactEmail}">${contactEmail}</a>`));
     const home = output('index.html');
     assert.match(home, /href="\/pagina\/2\/"/);
     assert.match(home, /rel="canonical" href="https:\/\/cartazes\.example\/"/);
@@ -78,6 +102,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.throws(() => output('filmes/filme-16/index.html'), { code: 'ENOENT' });
 
     const film = output('filmes/filme-13/index.html');
+    assert.match(film, /vocab\/CNE\/1.0\/[\s\S]*href="\/sobre\/"[\s\S]*<picture/);
     assert.match(film, /href="\/pagina\/2\/#cartaz-0000013"/);
     assert.match(film, /Letreiramento desenhado à mão/);
     assert.match(film, /rel="canonical" href="https:\/\/cartazes\.example\/filmes\/filme-13\/"/);

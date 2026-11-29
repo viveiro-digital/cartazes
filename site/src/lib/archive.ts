@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { derivativePath, schemaVersion } from '@cartazes/publication';
-import type { Derivative, ReproductionColor } from '@cartazes/publication';
+import type { Derivative, ReproductionColor, WithdrawalNotice } from '@cartazes/publication';
 
 export const filmPath = (slug: string) => `/filmes/${slug}/`;
 export const collectionPath = (slug: string) => `/colecoes/${slug}/`;
@@ -104,9 +104,23 @@ export function readCollections() {
 }
 
 
+export function readWithdrawalNotices() {
+  const { db } = openArchive();
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'withdrawal_notices'").get()) return [];
+    const notices = db.prepare('SELECT public_id, slug, withdrawn_at FROM withdrawal_notices ORDER BY slug')
+      .all() as unknown as WithdrawalNotice[];
+    for (const notice of notices) validateAddress(notice.slug, notice.public_id);
+    return notices;
+  } finally {
+    db.close();
+  }
+}
+
 export function permanentLinks() {
   return Object.fromEntries([
     ...readFilms().map(film => [film.public_id, filmPath(film.slug)]),
+    ...readWithdrawalNotices().map(notice => [notice.public_id, filmPath(notice.slug)]),
     ...readCollections().map(collection => [collection.public_id, collectionPath(collection.slug)]),
   ]);
 }

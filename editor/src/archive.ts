@@ -17,6 +17,7 @@ export interface PosterRow {
   year: number | null;
   has_directors: number;
   editorial_status: string;
+  withdrawn_at: string | null;
   image_status: string;
   image_error: string | null;
   image_kind: string;
@@ -27,7 +28,7 @@ export interface PosterRow {
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
     SELECT p.id, r.id AS reproduction_id, r.color, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
-           p.editorial_status, r.image_status, r.image_error,
+           p.editorial_status, p.withdrawn_at, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
     FROM posters p
@@ -40,7 +41,7 @@ export async function listPosters(db: D1Database) {
 }
 
 export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
-  input: z.infer<typeof posterSchema>, design: string, staged?: ArrayBuffer, lookup?: LookupRecord | null) {
+  input: z.infer<typeof posterSchema>, design: string, staged?: { id: string; bytes: ArrayBuffer }, lookup?: LookupRecord | null) {
   const status = await db.prepare('SELECT editorial_status FROM posters WHERE id = ?')
     .bind(id).first<{ editorial_status: string }>();
   if (status) return { draft: status.editorial_status === 'in_review' };
@@ -50,7 +51,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   const filmId = ulid();
   const reproductionId = ulid();
   const publicId = newPublicId();
-  const bytes = staged ?? await input.image_file?.arrayBuffer();
+  const bytes = staged?.bytes ?? await input.image_file?.arrayBuffer();
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
   const uploadKey = bytes ? `uploads/${reproductionId}` : null;
@@ -72,6 +73,8 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         VALUES (?, ?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, design, draft ? 'in_review' : 'published'),
       db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
         VALUES (?, ?, 'pending', ?, ?)`).bind(reproductionId, id, uploadKey, input.image_url || null),
+      ...(staged ? [db.prepare(`INSERT INTO reproduction_objects (poster_id, kind, path) VALUES (?, 'upload', ?)`)
+        .bind(id, `staging/${staged.id}`)] : []),
       db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
         VALUES (?, ?, 'other', ?, ?, '["identification"]')`).bind(ulid(), id, input.source_name, input.source_url || null),
       db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)

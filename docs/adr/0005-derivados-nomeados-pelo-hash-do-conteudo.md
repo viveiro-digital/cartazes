@@ -2,7 +2,7 @@
 
 Cada Derivado é gravado em `p/<sha256 dos bytes do Derivado>/<largura>.<avif|jpg>`, ou em `p/<sha256>/share.jpg` no caso da imagem de compartilhamento. O nome não usa o hash da Matriz.
 
-Os Derivados são servidos com cache `immutable` de um ano. Com o nome vindo do hash da Matriz, como estava na spec 7.1 (`p/<sha256-12>/<width>.<format>`), qualquer mudança de qualidade ou de codificador gravaria bytes diferentes numa URL que navegadores e CDN já guardaram como definitiva. Com o hash do conteúdo, uma URL nunca muda de bytes. O Worker de publicação também confere o hash do objeto antes de aceitá-lo.
+O Worker pede revalidação do cache dos Derivados (`Cache-Control: public, no-cache`) a cada uso para que uma Retirada passe a responder 404. O hash do conteúdo garante que uma URL nunca muda de bytes. O Worker de publicação também confere o hash do objeto antes de aceitá-lo. Respostas que já foram armazenadas sob a política anterior de cache `immutable` por um ano podem continuar disponíveis no cache do navegador até expirar. A homologação deve conferir o cache da Cloudflare e purgar respostas antigas onde couber.
 
 Cada Derivado registra no manifesto a receita que o gerou: largura, formato, `kind`, qualidade e as versões do sharp e da libvips (`recipe`). O sharp fica fixado em versão exata no `cli/package.json`.
 

@@ -31,20 +31,27 @@ export function archiveDump(archive: Archive) {
       lines.push(`INSERT INTO ${table} VALUES (${fields.map(field => sqlValue(row[field] ?? null)).join(', ')});`);
     }
   }
+  if (archive.withdrawal_notices?.length) {
+    lines.push('CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, slug TEXT UNIQUE, withdrawn_at TEXT);');
+    for (const { public_id, slug, withdrawn_at } of archive.withdrawal_notices) {
+      lines.push(`INSERT INTO withdrawal_notices VALUES (${[public_id, slug, withdrawn_at].map(sqlValue).join(', ')});`);
+    }
+  }
 
   return [...lines, 'COMMIT;', ''].join('\n');
 }
 
 function archiveCsv(archive: Archive) {
   const films = new Map(archive.films.map(film => [film.id, film]));
-  const colors = new Map(archive.reproductions.map(reproduction => [reproduction.poster_id, reproduction.color]));
+  const reproductions = new Map(archive.reproductions.map(reproduction => [reproduction.poster_id, reproduction]));
   const cpbs = new Map(archive.external_ids.filter(row => row.source === 'ancine')
     .map(row => [row.film_id, row.external_id]));
-  const headings = ['public_id', 'permanent_path', 'title', 'year', 'caption', 'alt_text', 'rights_statement', 'rights_holder', 'design', 'color', 'ancine_cpb'];
+  const headings = ['public_id', 'permanent_path', 'title', 'year', 'caption', 'alt_text', 'rights_statement', 'rights_holder', 'reproduction_credit', 'design', 'color', 'ancine_cpb'];
   const rows = archive.posters.map(poster => {
     const film = films.get(poster.film_id)!;
     return [film.public_id, `/id/${film.public_id}/`, film.title, film.year, poster.caption,
-      poster.alt_text, poster.rights_statement, poster.rights_holder, poster.design, colors.get(poster.id), cpbs.get(film.id)];
+      poster.alt_text, poster.rights_statement, poster.rights_holder, reproductions.get(poster.id)?.reproduction_credit,
+      poster.design, reproductions.get(poster.id)?.color, cpbs.get(film.id)];
   });
   return [headings, ...rows].map(row => row.map(value => {
     const text = String(value ?? '');

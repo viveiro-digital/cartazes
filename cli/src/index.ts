@@ -4,8 +4,8 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { DatabaseSync } from 'node:sqlite';
-import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
-import { backup, fixity, masterFilename, readOptional } from './masters.ts';
+import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
+import { backup, fixity, masterFilename, readOptional, removeMasterCopies } from './masters.ts';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
@@ -124,7 +124,7 @@ async function main() {
       else deferred++;
     }
 
-    const { archive, ready: revisions } = await json<Snapshot>('snapshot');
+    const { archive, ready: revisions, withdrawalsPending } = await json<Snapshot>('snapshot');
     const recorded = (await readOptional(journal, 1024))?.toString().trim();
     if (!recorded && !revisions.length) {
       console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
@@ -134,7 +134,8 @@ async function main() {
     const digest = sha256(dump);
     const confirmedDigest = recorded?.startsWith('confirmed ') ? recorded.slice(10)
       : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
-    if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length) {
+    if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
+        !archive.withdrawal_notices?.length && !withdrawalsPending) {
       await post('complete', { digest, ready: revisions, deployed: false });
       return;
     }
@@ -157,8 +158,13 @@ async function main() {
           await writeAtomic(journal, `confirmed ${digest}`);
         }
       }
-      if (!config.local) pushExport(config.repo, config.gitRemote, config.gitBranch);
     }
+    if (withdrawalsPending) {
+      const res = await api('withdrawals', 'POST', JSON.stringify({ ready: revisions, phase: 'public' }));
+      await removeMasterCopies(config, await res.json() as WithdrawalCleanup);
+      await post('withdrawals', { ready: revisions, phase: 'private' });
+    }
+    if ((deploy || recorded) && !config.local) pushExport(config.repo, config.gitRemote, config.gitBranch);
     await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded) });
     await rm(journal, { force: true });
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);

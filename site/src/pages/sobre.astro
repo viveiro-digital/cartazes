@@ -1,0 +1,11 @@
+---
+import { contactEmail } from '../../../config/site.json';
+import Page from '../layouts/Page.astro';
+---
+<Page title="Sobre o Acervo">
+  <h1>Sobre o Acervo</h1>
+  <p>Acervo de cartazes do cinema brasileiro.</p>
+  <h2>Correção ou retirada</h2>
+  <p>Envie o link do Cartaz e seu pedido para <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p>
+  <a href="/">Voltar à galeria</a>
+</Page>

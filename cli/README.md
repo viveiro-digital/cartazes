@@ -47,6 +47,16 @@ O modo local confirma a Publicação após o build. Para validar o HTTP, sirva o
 
 - As Matrizes ficam em `<masters>/<sha256>.<ext>` no Mac e em `masters/<sha256>.<ext>` no R2 privado, com o hash em metadados do objeto. Os Derivados usam `p/<sha256-do-derivado>/<largura>.<avif|jpg>` e `p/<sha256-do-derivado>/share.jpg`. Novas tentativas reutilizam as chaves e verificam o hash antes de aceitar um objeto existente. O Worker serve também as URLs legadas da issue 03. Erros da imagem ficam visíveis no editor. Falhas de infraestrutura deixam o trabalho na fila.
 - Uma revisão da fila é confirmada após o build local ou após deploy, commit e push remotos. Se o deploy for interrompido sem confirmação, a CLI publica de novo o snapshot atual. Se a resposta já tiver sido registrada no diário local, ela retoma o Git sem repetir o deploy do mesmo snapshot. Alterações feitas durante a Publicação continuam na fila. Use um checkout e um Mac por ambiente.
+
+## Direitos e retirada
+
+No editor, abra **Direitos e retirada** na ficha do Cartaz. A declaração usa o vocabulário [RightsStatements.org 1.0](https://rightsstatements.org/page/1.0/), com a opção inicial CNE. O endereço público de `/sobre/` vem de `contactEmail` em `config/site.json`.
+
+Na Publicação seguinte, o aviso ocupa o endereço do Cartaz, e a CLI remove do R2 os Derivados sem outro Cartaz que precise deles. A planilha CSV exclui o Cartaz. O SQLite e o dump operacional preservam só o identificador público, o slug e a data necessários para servir o aviso. O motivo fica no D1 privado.
+
+Para atender um pedido autorizado de apagar também a Matriz, monte o HD externo e aponte `external_masters` para o diretório das Matrizes da cópia, por exemplo `/Volumes/HD-Acervo/backup/masters`. Mantenha as cópias de uploads sob `uploads/` ao lado de `masters/`, seguindo as chaves do R2. A CLI apaga as cópias rastreadas e mantém a Retirada na fila se a operação falhar. Monte o HD ou corrija a falha e rode `cartazes publish` novamente. Confira separadamente outras cópias que a operação mantém fora desses caminhos, incluindo snapshots e backups antigos, antes de confirmar o atendimento.
+
+A migração registra os objetos dos manifestos existentes e preserva o histórico a partir da instalação. Se a operação tiver substituído manifestos fora da CLI antes da migração, confira o histórico privado dessas URLs e vincule os objetos aos Cartazes antes de processar pedidos. Confirme a indisponibilidade dos Derivados na URL pública após cada Retirada.
 - O site lê `data/archive.sqlite` e verifica `archive_metadata.schema_version`. O dump `data/archive.sql` é determinístico e tem um INSERT por registro. Recrie o banco com `sqlite3 novo.sqlite < data/archive.sql`. O CSV derivado tem uma linha por Cartaz. O export inclui apenas Cartazes publicados com imagem pronta e exclui os caminhos de upload, erros, credenciais e dados EXIF.
 - `/id/<public_id>/` redireciona por meio de um mapa gerado no build. Toda resposta do Worker serve `X-Robots-Tag: noindex`, inclusive redirects, erros e Derivados. `/robots.txt` bloqueia todo o site.
 

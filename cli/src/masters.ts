@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
-import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Archive } from '@cartazes/publication';
+import type { Archive, WithdrawalCleanup } from '@cartazes/publication';
 import type { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { collect, maxBytes, sha256 } from './image.ts';
@@ -59,6 +59,31 @@ async function warnExternalCopy(marker: string | undefined) {
     console.warn('Aviso: data da última cópia externa indisponível.');
   } else if (now - modified > 30 * 86400_000) {
     console.warn('Aviso: a última cópia externa tem mais de 30 dias.');
+  }
+}
+
+export async function removeMasterCopies(config: Config, { masters, uploads, incoming }: WithdrawalCleanup) {
+  if (!masters.length && !uploads.length && !incoming.length) return;
+  if (!config.externalMasters || !(await stat(config.externalMasters).catch(() => null))?.isDirectory()) {
+    throw new Error('Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.');
+  }
+  if (masters.some(name => !/^[a-f0-9]{64}\.(jpg|png|tif|webp)$/.test(name)) ||
+    uploads.some(path => !/^(uploads|staging)\/[0-9A-HJKMNP-TV-Z]{26}$/.test(path)) ||
+    incoming.some(id => !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id))) throw new Error('Inventário inválido para exclusão da Matriz.');
+  for (const path of uploads) await rm(join(config.externalMasters, '..', path), { force: true });
+  const reproductionIds = new Set(incoming);
+  for (const directory of new Set([config.masters, config.externalMasters])) {
+    for (const name of masters) await rm(join(directory, name), { force: true });
+    const staging = join(directory, '.incoming');
+    const staged = await readdir(staging).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    for (const name of staged) {
+      if (/^[0-9A-HJKMNP-TV-Z]{26}-[a-f0-9]{64}$/.test(name) && reproductionIds.has(name.slice(0, 26))) {
+        await rm(join(staging, name), { force: true });
+      }
+    }
   }
 }
 

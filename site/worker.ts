@@ -36,10 +36,12 @@ export function siteWorker(permanentLinks: Record<string, string>) {
           ? await env.DERIVATIVES.head(path.slice(1))
           : await env.DERIVATIVES.get(path.slice(1));
         if (!object) {
-          response = new Response('Imagem não encontrada.', { status: 404 });
+          response = new Response(request.method === 'HEAD' ? null : 'Imagem não encontrada.', { status: 404,
+            headers: { 'Cache-Control': 'no-store' } });
         } else {
           const metadata = new Headers();
           object.writeHttpMetadata(metadata as unknown as Parameters<typeof object.writeHttpMetadata>[0]);
+          metadata.set('Cache-Control', 'public, no-cache');
           metadata.set('Content-Length', String(object.size));
           metadata.set('ETag', object.httpEtag);
           response = new Response('body' in object ? object.body as ReadableStream : null, { headers: metadata });
@@ -48,6 +50,7 @@ export function siteWorker(permanentLinks: Record<string, string>) {
         response = await env.ASSETS.fetch(request);
       }
       const result = new Response(response.body, response);
+      if (result.headers.get('Content-Type')?.startsWith('text/html')) result.headers.set('Cache-Control', 'no-store');
       for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
       if (url.protocol === 'https:') result.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return result;

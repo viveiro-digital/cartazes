@@ -1,0 +1,117 @@
+---
+import { colorFamilies } from '@cartazes/publication';
+import PosterImage from './PosterImage.astro';
+import { rightsStatement } from '@cartazes/publication/rights';
+import { designEntries, publicDesign, readDesign } from '@cartazes/publication/design';
+import Page from '../layouts/Page.astro';
+import { collectionPath, filmPath, permanentPath, type PublishedFilm, type readCollections } from '../lib/archive.ts';
+import { galleryPath, posterAnchor } from '../lib/gallery.ts';
+
+interface Props {
+  film: PublishedFilm;
+  galleryPage: number;
+  collections: ReturnType<typeof readCollections>;
+}
+const { film, galleryPage, collections } = Astro.props;
+const sizes = '(min-width: 78rem) 41.4rem, (min-width: 46rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 3rem) * .6), calc(100vw - 2 * clamp(1rem, 4vw, 3rem))';
+const zoom = film.derivatives.find(item => item.kind === 'zoom') ?? film.poster;
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const palette = film.color.palette?.filter(item => /^#[a-f0-9]{6}$/i.test(item.hex));
+const families = film.color.color_families?.filter(family => Object.hasOwn(colorFamilies, family));
+const design = designEntries(readDesign(publicDesign(film.design)));
+const workTypes: Record<string, string> = { fiction: 'Ficção', documentary: 'Documentário', animation: 'Animação' };
+const [rightsCode, rightsLabel] = rightsStatement(film.rights_statement);
+const rightsUrl = `https://rightsstatements.org/vocab/${rightsCode}/1.0/`;
+const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
+const site = Astro.site;
+const title = film.year ? `${film.title} (${film.year})` : film.title;
+// Captions keep line breaks on the page; meta descriptions are a single line.
+const description = `Cartaz de ${title}. ${film.caption.replace(/\s+/g, ' ').trim()}`;
+const structuredData = site && {
+  '@context': 'https://schema.org',
+  '@type': 'VisualArtwork',
+  identifier: new URL(permanentPath(film.public_id), site).href,
+  url: new URL(filmPath(film.slug), site).href,
+  name: `Cartaz de ${film.title}`,
+  description: film.caption,
+  image: {
+    '@type': 'ImageObject',
+    contentUrl: new URL(`/${film.poster.path}`, site).href,
+    description: film.alt_text,
+  },
+  dateCreated: film.poster_year == null ? undefined : String(film.poster_year),
+  about: {
+    '@type': 'Movie',
+    name: film.title,
+    // Unrecorded lists are omitted rather than published as empty.
+    director: film.directors.length ? film.directors.map(name => ({ '@type': 'Person', name })) : undefined,
+    dateCreated: film.year == null ? undefined : String(film.year),
+    countryOfOrigin: film.countries.length ? film.countries.map(code => ({ '@type': 'Country', name: countries.of(code) })) : undefined,
+  },
+};
+---
+<Page {title} {description} share={film.share} {structuredData}>
+  <a class="back" href={`${galleryPath(galleryPage)}#${posterAnchor(film.public_id)}`}>Voltar à galeria</a>
+  <h1>{film.title}</h1>
+  <div class="rights">
+    <dl>
+      <div><dt>Declaração de direitos</dt><dd><a href={rightsUrl}>{rightsLabel}</a></dd></div>
+      <div><dt>Detentor dos direitos</dt><dd>{film.rights_holder || 'Não registrado'}</dd></div>
+      <div><dt>Crédito da Reprodução</dt><dd>{film.reproduction_credit || 'Não registrado'}</dd></div>
+    </dl>
+    <a href="/sobre/">Pedir correção ou retirada</a>
+  </div>
+  <div class="film">
+    <figure>
+      <PosterImage {film} {sizes} priority="high" />
+      <figcaption>{film.caption} <a href={`/${zoom.path}`}>Ampliar cartaz</a></figcaption>
+    </figure>
+    <div>
+      <dl>
+        <dt>Ano</dt><dd>{film.year ?? 'Não registrado'}</dd>
+        <dt>Direção</dt><dd>{film.directors.join(', ') || 'Não registrada'}</dd>
+        {film.countries.length > 0 && <><dt>País de origem</dt><dd>{film.countries.map(code => countries.of(code)).join(', ')}</dd></>}
+        {film.runtime_min && <><dt>Duração</dt><dd>{film.runtime_min} min</dd></>}
+        {film.work_type && workTypes[film.work_type] && <><dt>Tipo de obra</dt><dd>{workTypes[film.work_type]}</dd></>}
+        {palette && palette.length > 0 && <><dt>Paleta</dt><dd>
+          <ul class="palette" role="list">
+            {palette.map(item => <li>
+              <svg aria-hidden="true" width="56" height="28" viewBox="0 0 56 28">
+                <rect width="56" height="28" fill={item.hex} />
+              </svg>
+              {item.hex} · {percent.format(item.proportion)}
+            </li>)}
+          </ul>
+        </dd></>}
+        {families && families.length > 0 && <><dt>Famílias de cor</dt><dd>{families.map(family => colorFamilies[family]).join(', ')}</dd></>}
+        <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
+      </dl>
+      {collections.length > 0 && <section aria-labelledby="poster-collections">
+        <h2 id="poster-collections">Coleções</h2>
+        <ul>{collections.map(collection => <li><a href={collectionPath(collection.slug)}>{collection.title}</a></li>)}</ul>
+      </section>}
+      {design.length > 0 && <section aria-labelledby="poster-design">
+        <h2 id="poster-design">Metadados de design</h2>
+        <dl>
+          {design.map(({ field, value }) => <><dt>{field.label}</dt><dd>{value.label}</dd></>)}
+        </dl>
+      </section>}
+    </div>
+  </div>
+</Page>
+<style>
+  .back { display: inline-flex; align-items: center; min-block-size: var(--target-size); }
+  .rights { margin-block-end: var(--space); }
+  .rights dl { display: flex; flex-wrap: wrap; column-gap: var(--space); }
+  .film { display: grid; gap: var(--gallery-gap); align-items: start; }
+  figure, dl { margin: 0; }
+  figcaption { margin-block-start: var(--palette-gap); white-space: pre-line; }
+  .palette { display: flex; flex-wrap: wrap; gap: var(--palette-gap); margin: var(--caption-gap) 0 0; padding: 0; list-style: none; }
+  .palette li { font-size: var(--palette-text-size); }
+  .palette svg { display: block; border: var(--rule); }
+  dt { font-weight: var(--label-weight); }
+  dd { margin: 0 0 var(--space); }
+  @media (min-width: 46rem) {
+    .film { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--film-gap); }
+  }
+</style>

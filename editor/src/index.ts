@@ -5,6 +5,7 @@ import { redirect, respond } from './http.ts';
 import { lookupMatches, lookupUpload, readLookup, showFilm } from './lookup.ts';
 import { lookupScript } from './lookup-client.ts';
 import { authorizePosterUpload, showEditor, submitColorFamilies, submitPoster } from './posters.ts';
+import { editRights } from './rights.ts';
 import { publicationApi } from './publication.ts';
 import { login, logout, readSession, showLogin } from './session.ts';
 import { directUploadScript } from './upload-client.ts';
@@ -46,6 +47,8 @@ async function handle(request: Request, env: Env) {
     return editCollection(request, env, session, collectionId);
   }
   if (method === 'GET' && path === '/notas-de-design') return showDesignNotes(env);
+  const rightsId = /^\/direitos\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (rightsId && (method === 'GET' || method === 'POST')) return editRights(request, env, session, rightsId);
   const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (designId && (method === 'GET' || method === 'POST')) return editPosterDesign(request, env, session, designId);
   if (method === 'POST' && path === '/sair') return logout(env, session);

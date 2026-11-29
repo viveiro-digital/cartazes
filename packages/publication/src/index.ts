@@ -11,7 +11,12 @@ export const archiveSchema = {
 
 export type Table = keyof typeof archiveSchema;
 export type ArchiveRow = Record<string, string | number | null>;
-export type Archive = Record<Table, ArchiveRow[]>;
+export interface WithdrawalNotice {
+  public_id: string;
+  slug: string;
+  withdrawn_at: string;
+}
+export type Archive = Record<Table, ArchiveRow[]> & { withdrawal_notices?: WithdrawalNotice[] };
 export const tables = Object.keys(archiveSchema) as Table[];
 export const columns = (table: Table) => archiveSchema[table].split(', ').map(column => column.split(' ')[0]);
 
@@ -33,6 +38,12 @@ export interface PublicationStatus {
 export interface Snapshot {
   archive: Archive;
   ready: { id: string; revision: string }[];
+  withdrawalsPending?: boolean;
+}
+export interface WithdrawalCleanup {
+  masters: string[];
+  uploads: string[];
+  incoming: string[];
 }
 /** How a Derivative was encoded. Same recipe and versions reproduce the same bytes, so the same URL. */
 export interface DerivativeRecipe {
