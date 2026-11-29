@@ -46,7 +46,8 @@ createInterface({ input: tail.stdout }).on('line', line => {
   try { event = JSON.parse(lines.join('\n')); } catch { return; }
   lines = [];
   const url = URL.canParse(event.event?.request?.url) && new URL(event.event.request.url);
-  const id = url && url.searchParams.get('cpu');
+  const id = url && [url.searchParams.get('cpu'), event.event.request.headers?.['x-cartazes-cpu']]
+    .find(value => requests.has(value));
   if (id && requests.has(id) && Number.isFinite(event.cpuTime)) {
     samples.set(id, { cpu: event.cpuTime, outcome: event.outcome });
   }
@@ -59,14 +60,14 @@ function label(method, path) {
 }
 async function request(method, path, status = 200, body, headers = {}) {
   const route = label(method, path) + (variant ? ` (${variant})` : '');
-  const id = `${run}-${requests.size}`;
+  const id = `cpu-${run}-${requests.size.toString(36)}`;
   const url = new URL(path, origin);
   url.searchParams.set('cpu', id);
   const entry = { route, status: 'erro de rede' };
   requests.set(id, entry);
   const response = await fetch(url, {
     method, body, redirect: 'manual', signal: AbortSignal.timeout(90_000),
-    headers: { Origin: origin, ...(cookie ? { Cookie: cookie } : {}), ...headers },
+    headers: { Origin: origin, 'X-Cartazes-CPU': id, ...(cookie ? { Cookie: cookie } : {}), ...headers },
   }).catch(() => { throw new Error(`${route} · erro de rede`); });
   entry.status = response.status;
   if (response.status !== status) await response.body?.cancel();
@@ -102,7 +103,7 @@ async function profile(name, exercise) {
 }
 
 function lookupRecord(index) {
-  const ancine = 'B' + String(index).padStart(12, '0');
+  const ancine = 'B' + String(index).padStart(13, '0');
   return {
     key: 'ancine:' + ancine, ids: { ancine }, title: `Filme sintético ${index}`, title_normalized: `filme sintetico ${index}`,
     title_source: 'ancine', year: 2000, directors: ['Direção Sintética'], countries: ['BR'],
@@ -120,7 +121,7 @@ async function exercise() {
   assert.ok(cookie, 'Sessão ausente');
 
   await profile('16 MiB descomprimidos', () => uploadLookup(limit.version, limitGzip));
-  const index = round + 20000;
+  const index = Number.parseInt(run, 36) + round;
   const record = lookupRecord(index);
   const row = JSON.stringify(record);
   const base = Buffer.from('[' + row + ',' + lookupRows + ']');
@@ -147,7 +148,7 @@ async function exercise() {
   await html('/filmes/' + matches[0]);
 
   const path = await posterForm();
-  const uploadTitle = 'Cartaz com arquivo ' + round;
+  const uploadTitle = `Cartaz com arquivo ${run} ${round}`;
   const upload = await (await request('POST', path + '/upload', 200, form({ size: image.length }))).json();
   const target = new URL(upload.url);
   assert.equal(target.origin, config.vars.R2_S3_ENDPOINT);
@@ -189,7 +190,7 @@ async function exercise() {
   await save('/cores/' + reproduction, form({ color_family: 'red' }));
 
   await html('/colecoes');
-  const collectionForm = { title: 'Coleção sintética ' + round, description: 'Texto sintético', poster, action: 'publish' };
+  const collectionForm = { title: `Coleção sintética ${run} ${round}`, description: 'Texto sintético', poster, action: 'publish' };
   const collection = new URL(await edit('/colecoes/nova', collectionForm), origin).pathname;
   await edit(collection, { ...collectionForm, description: 'Texto atualizado' });
   const { ready } = await api('snapshot');
@@ -221,7 +222,7 @@ function summary() {
     const statuses = [...new Set(entries.map(([, entry]) => entry.status))].join(', ');
     const outcomes = [...new Set(received.map(sample => sample.outcome))].join(', ');
     console.log(`| ${route.replaceAll('<', '&lt;')} | ${median} | ${cpu.at(-1) ?? '—'} | ${cpu.length}/${entries.length} | ${statuses} | ${outcomes || '—'} |`);
-    if (cpu.length < 5 || cpu.length !== entries.length || received.some(sample => sample.outcome !== 'ok')) failure = true;
+    if (cpu.length < 5 || received.some(sample => sample.outcome !== 'ok')) failure = true;
   }
 }
 
@@ -241,7 +242,12 @@ try {
   requests.clear();
   samples.clear();
 
-  for (round = 1; round <= 5; round++) {
+  const complete = () => {
+    const groups = Map.groupBy(requests.values(), entry => entry.route);
+    const captured = Map.groupBy(samples.keys(), id => requests.get(id).route);
+    return [...groups.keys()].every(route => (captured.get(route)?.length ?? 0) >= 5);
+  };
+  for (round = 1; round <= 10; round++) {
     try {
       image = await sharp({ create: { width: 1536, height: 2048, channels: 3, background: { r: 230, g: 96 + round, b: 25 } } })
         .tiff({ compression: 'none' }).toBuffer();
@@ -252,6 +258,9 @@ try {
       failure = true;
       console.error(`Rodada ${round}: ${error instanceof assert.AssertionError ? error.message.split('\n')[0] : 'falha no fluxo sintético'}`);
     }
+    // O serviço de tail pode perder eventos. Refaça o fluxo com dados novos até obter cinco por rota.
+    await sleep(1500);
+    if (round >= 5 && complete()) break;
   }
   for (let attempt = 0; attempt < 15 && samples.size !== requests.size; attempt++) await sleep(1000);
   summary();
