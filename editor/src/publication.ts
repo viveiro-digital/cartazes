@@ -204,6 +204,14 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const { method } = request;
   if (method === 'GET' && path === '/status') return respond(await status(db));
   if (method === 'GET' && path === '/snapshot') return respond(await snapshot(db));
+  if (method === 'GET' && path === '/lookup-snapshots') {
+    const { results } = await db.prepare(`
+      SELECT f.id AS film_id, f.title, e.source, e.external_id, e.snapshot
+      FROM external_ids e JOIN films f ON f.id = e.film_id
+      WHERE e.source = 'ancine' ORDER BY e.source, e.external_id
+    `).all();
+    return respond(results);
+  }
   if (method === 'POST' && path === '/complete') {
     const result = publicationResult.safeParse(await jsonBody(request, 4 * 1024 * 1024));
     if (!result.success) return respond({ error: 'Publicação inválida.' }, 400);
