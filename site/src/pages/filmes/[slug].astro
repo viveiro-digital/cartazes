@@ -1,5 +1,5 @@
 ---
-import { designEntries } from '@cartazes/publication/design';
+import { designEntries, readDesign } from '@cartazes/publication/design';
 import Page from '../../layouts/Page.astro';
 import { permanentPath, readFilms } from '../../lib/archive.ts';
 
@@ -8,7 +8,7 @@ export function getStaticPaths() {
 }
 
 const { film } = Astro.props;
-const design = designEntries(film.design);
+const design = designEntries(readDesign(film.design));
 const workTypes: Record<string, string> = { fiction: 'Ficção', documentary: 'Documentário', animation: 'Animação' };
 const rights: Record<string, string> = { copyright_not_evaluated: 'Direitos autorais não avaliados' };
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });

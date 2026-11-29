@@ -87,7 +87,7 @@ export async function listDesignNotes(db: D1Database) {
   return result.results;
 }
 
-export async function updatePosterDesign(db: D1Database, id: string, patch: string) {
-  await db.prepare("UPDATE posters SET design = json_patch(coalesce(design, '{}'), ?) WHERE id = ?")
-    .bind(patch, id).run();
+export async function updatePosterDesign(db: D1Database, id: string, previous: string, patch: string) {
+  return db.prepare('UPDATE posters SET design = json_patch(design, ?) WHERE id = ? AND design = ? RETURNING id')
+    .bind(patch, id, previous).first();
 }

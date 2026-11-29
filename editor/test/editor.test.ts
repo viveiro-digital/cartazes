@@ -180,8 +180,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const designNote = 'Mistura de técnicas <teste>';
   const designPath = (await (await get()).text()).match(/href="(\/design\/[^"]+)">Editar design de O Farol da Serra/)?.[1];
   assert.ok(designPath);
-  const designForm = await worker.fetch(new Request(origin + designPath, { headers: { Cookie: cookie } }), env);
-  const designHtml = await designForm.text();
+  const getDesign = async () => (await worker.fetch(new Request(origin + designPath, { headers: { Cookie: cookie } }), env)).text();
+  const designHtml = await getDesign();
   const designToken = designHtml.match(/name="token" value="([^"]+)"/)?.[1];
   assert.ok(designToken);
   assert.match(designHtml, /<option value="serifada">Serifada<\/option>/);
@@ -195,6 +195,13 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   design.set('title_type_class', 'serifada');
   design.set('has_tagline', 'present');
   assert.equal((await post(designPath, design)).status, 303);
+  const stale = new FormData();
+  stale.set('token', designToken);
+  stale.set('technique', 'other');
+  stale.set('technique_note', 'Nota ainda não salva da outra aba.');
+  const conflict = await post(designPath, stale);
+  assert.equal(conflict.status, 409);
+  assert.match(await conflict.text(), /outra aba[\s\S]*Nota ainda não salva da outra aba\./);
   const review = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
   assert.match(await review.text(), /O Farol da Serra[\s\S]*Mistura de técnicas &lt;teste&gt;/);
 
@@ -288,6 +295,26 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     ['o-farol-da-serra-2024', { title_type_class: 'serifada', technique: 'other', has_tagline: 'present' }],
   ]);
 
+  const freshHtml = await getDesign();
+  const allNotes = new URLSearchParams();
+  allNotes.set('token', freshHtml.match(/name="token" value="([^"]+)"/)![1]);
+  const noteFields = [...freshHtml.matchAll(/name="([a-z_]+)_note"/g)].map(match => match[1]);
+  assert.equal(noteFields.length, 16);
+  const unicodeNote = '漢'.repeat(350);
+  for (const name of noteFields) {
+    allNotes.set(name, 'other');
+    allNotes.set(name + '_note', unicodeNote);
+  }
+  const postEncoded = (body: URLSearchParams) => worker.fetch(new Request(origin + designPath, {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie }, body,
+  }), env);
+  assert.equal((await postEncoded(allNotes)).status, 303);
+  allNotes.set('extra', 'x'.repeat(64 * 1024));
+  assert.equal((await postEncoded(allNotes)).status, 400);
+  const savedHtml = await getDesign();
+  assert.equal(savedHtml.split(unicodeNote).length - 1, 16);
+
+  design.set('token', savedHtml.match(/name="token" value="([^"]+)"/)![1]);
   design.set('technique', 'gravura');
   design.delete('title_type_class');
   design.delete('has_tagline');

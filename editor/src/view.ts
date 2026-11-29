@@ -53,7 +53,12 @@ export function page(content: string, loggedIn = false) {
   .design { margin-block-end: 1.5rem; }
   .design summary { cursor: pointer; font-weight: 700; padding-block: .75rem; }
   .design-note { margin-block-start: .5rem; }
-  .design-field:has(select option:checked:not([value="${other.slug}"])) .design-note { display: none; }
+  .design-field:has(select option:checked:not([value="${other.slug}"]), input[type=radio]:checked:not([value="${other.slug}"])) .design-note { display: none; }
+  .design-presence { margin: 0; }
+  .design-presence legend { font-size: 1rem; font-weight: 600; }
+  .design-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .25rem; }
+  .design-choices label { display: flex; align-items: center; gap: .4rem; min-block-size: 3rem; margin: 0; cursor: pointer; font-weight: 400; }
+  .design-choices input { inline-size: 1rem; min-block-size: 0; margin: 0; accent-color: #000; }
   .design-edit { max-inline-size: 36rem; }
   .design-edit h1 { overflow-wrap: anywhere; }
   .design-edit form { margin-block-start: 1.5rem; }
@@ -113,12 +118,24 @@ type FormErrors = Record<string, string[] | undefined>;
 
 function formField(data: Record<string, unknown>, errors: FormErrors, message: string) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
-  return function field(name: string, label: string, attributes: string, hint = '', textarea = false, choices?: { slug: string; label: string }[]) {
+  return function field(name: string, label: string, attributes: string, hint = '', textarea = false, choices?: { slug: string; label: string }[], radios = false) {
     const error = errors[name]?.[0];
     const description = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ');
     const common = `id="${name}" name="${name}" ${attributes}
       ${description ? `aria-describedby="${description}"` : ''}
       ${error ? 'aria-invalid="true"' : ''} ${!message && firstError === name ? 'autofocus' : ''}`;
+    if (radios && choices) {
+      const selection = choices.some(choice => choice.slug === data[name]) ? data[name] : '';
+      return `<fieldset class="design-presence"><legend>${label}</legend><div class="design-choices">
+        ${choices.map(({ slug, label: optionLabel }, index) => `<label for="${name}-${index}">
+          <input type="radio" id="${name}-${index}" name="${name}" value="${escape(slug)}"
+            ${selection === slug ? 'checked' : ''}
+            ${error ? `aria-invalid="true" aria-describedby="${name}-error"` : ''}
+            ${!message && firstError === name && selection === slug ? 'autofocus' : ''}>
+          ${escape(optionLabel)}
+        </label>`).join('')}
+      </div>${error ? `<span class="error" id="${name}-error">${escape(error)}</span>` : ''}</fieldset>`;
+    }
     return `<div class="field"><label for="${name}">${label}</label>
       ${hint ? `<small class="hint" id="${name}-hint">${hint}</small>` : ''}
       ${choices ? `<select ${common}>${choices.map(({ slug, label }) =>
@@ -134,7 +151,7 @@ function designControls(field: ReturnType<typeof formField>) {
   return `<p class="hint">Todos os campos são opcionais. Use “Outro” para sugerir um valor e deixar uma nota para revisão.</p>
   ${designGroups.map(group => `<fieldset><legend>${escape(group.label)}</legend><div class="fields">
     ${group.fields.map(config => `<div class="design-field">
-      ${field(config.key, escape(config.label), '', '', false, designOptions(config))}
+      ${field(config.key, escape(config.label), '', '', false, designOptions(config), !config.values)}
       <div class="design-note">${field(config.key + '_note', `Nota para “Outro” · ${escape(config.label)}`,
         `maxlength="${designNoteLimit}" rows="2"`, '', true)}</div>
     </div>`).join('')}
@@ -146,12 +163,13 @@ export function designEditorPage(poster: { id: string; title: string }, token: s
   return page(`<div class="design-edit">
     <p><a href="/">Voltar ao editor</a> · <a href="/notas-de-design">Notas de design</a></p>
     <h1 id="edit-design">Editar design de ${escape(poster.title)}</h1>
-    ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
+    ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)} Suas alterações continuam abaixo.
+      <a href="/design/${escape(poster.id)}" target="_blank" rel="noopener">Abrir a versão atual em outra aba</a> e copiar a nota para lá.</p>` : ''}
     ${saved ? '<p class="notice" role="status" tabindex="-1" autofocus>Metadados de design salvos.</p>' : ''}
     <form action="/design/${escape(poster.id)}" method="post" aria-labelledby="edit-design">
       <input type="hidden" name="token" value="${escape(token)}">
       ${designControls(formField(data, errors, message))}
-      <button type="submit">Salvar metadados</button>
+      ${message ? '' : '<button type="submit">Salvar metadados</button>'}
     </form>
   </div>`, true);
 }
