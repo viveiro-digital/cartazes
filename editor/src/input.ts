@@ -14,9 +14,15 @@ function optionalUrl(message: string) {
   }, message);
 }
 
+export const altTitlesLimit = 2000;
+export const altTitlesSchema = z.string().max(altTitlesLimit)
+  .transform(value => [...new Set(value.split(/\r?\n/).map(title => title.trim()).filter(Boolean))])
+  .refine(titles => titles.every(title => title.length <= 300), 'Use até 300 caracteres por título.');
+
 const posterFields = z.object({
   lookup_reference: z.string().max(100).default(''),
   title: z.string().trim().min(1, 'Informe o título do filme.').max(300),
+  alt_titles: altTitlesSchema.prefault(''),
   year: z.union([z.literal('').transform(() => null),
     z.string().regex(/^\d{4}$/, 'Informe um ano com quatro dígitos.')
       .transform(Number).pipe(z.number().min(1000, 'Informe um ano válido.').max(9999))]),

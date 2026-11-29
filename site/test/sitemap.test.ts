@@ -15,3 +15,15 @@ test('the sitemap gives lastmod only where every listed film has a change date',
   assert.match(xml, /filme-13\/<\/loc><\/url>/);
   assert.match(sitemapXml([], site), /<loc>https:\/\/cartazes\.example\/<\/loc><\/url>/);
 });
+
+test('lista o Derivado principal na URL amigável do Filme e as imagens exibidas pelo designer, sem duplicatas', () => {
+  const site = new URL('https://cartazes.example');
+  const first = { slug: 'filme-1', poster: { path: 'p/principal/960.jpg' } };
+  const additional = { slug: first.slug, poster: { path: 'p/adicional/960.jpg' } };
+  const xml = sitemapXml([first], site, [], [{ slug: 'estudio', films: [first, additional, additional] }]);
+  assert.match(xml, /xmlns:image="http:\/\/www.google.com\/schemas\/sitemap-image\/1.1"/);
+  assert.match(xml, /filmes\/filme-1\/<\/loc><image:image><image:loc>https:\/\/cartazes.example\/p\/principal\/960.jpg<\/image:loc>/);
+  const design = xml.split('\n').find(line => line.includes('/design/estudio/'));
+  assert.equal(design?.match(/<image:image>/g)?.length, 2);
+  assert.ok(design?.includes('/p/adicional/960.jpg'));
+});

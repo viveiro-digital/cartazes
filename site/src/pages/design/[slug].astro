@@ -1,6 +1,7 @@
 ---
 import WithdrawalNotice from '../../components/WithdrawalNotice.astro';
 import PosterImage from '../../components/PosterImage.astro';
+import { creditedImages } from '../../lib/image-metadata.ts';
 import Page from '../../layouts/Page.astro';
 import { agentPath, posterPath, permanentPath, readDesigners, readWithdrawalNotices } from '../../lib/archive.ts';
 
@@ -16,10 +17,12 @@ const { films = [], name = '', name_variants: variants = [] } = designer ?? {};
 const permanent = designer ? permanentPath(designer.public_id) : '';
 const description = `Cartazes com Créditos de ${name} no Acervo de cartazes do cinema brasileiro.`;
 const site = Astro.site;
+const images = creditedImages(films, site);
 const structuredData = site && designer && {
   '@context': 'https://schema.org',
   '@type': 'ProfilePage',
   name,
+  image: images.length ? images : undefined,
   url: new URL(agentPath(designer.slug), site).href,
   identifier: new URL(permanent, site).href,
   mainEntity: {

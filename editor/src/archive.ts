@@ -121,9 +121,9 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
 
     const [posterWrite] = await db.batch([
       ...(!target ? [
-        db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .bind(filmId, newPublicId(), input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors),
+        db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, alt_titles, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .bind(filmId, newPublicId(), input.title, normalizeTitle(input.title), JSON.stringify(input.alt_titles), input.year, JSON.stringify(input.directors),
             input.year !== null && lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
             lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
         ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)

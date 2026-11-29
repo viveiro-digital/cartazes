@@ -53,3 +53,19 @@ test('exige cada cor e cada Família e ordena pela soma das pontuações OKLab',
   assert.deepEqual(ids({ ...both, colors: [] }), ['0000001', '0000002', '0000003']);
   assert.deepEqual(ids({ ...both, families: [] }), ['0000004', '0000002', '0000001']);
 });
+
+test('busca títulos alternativos e encontra numerais romanos ou arábicos com e sem artigo', () => {
+  const entries: GalleryEntry[] = [
+    ['0000001', 'a mare iv', 2026, '', [], [], '', ['o caminho 4', 'mar antiga']],
+    ['0000002', 'uma rua 2', 2026, '', [], [], ''],
+    ['0000003', 'o mix', 2026, '', [], [], ''],
+  ];
+  const search = createGallerySearch(entries);
+  const ids = (query: string) => search({ query, colors: [], families: [] }).map(entry => entry[0]);
+  for (const query of ['Maré IV', 'Maré 4', 'A Maré 4', 'Caminho IV', 'O Caminho IV', 'Mar Antiga']) {
+    assert.deepEqual(ids(query), ['0000001'], query);
+  }
+  assert.deepEqual(ids('Rua II'), ['0000002']);
+  assert.deepEqual(ids('Mix'), ['0000003']);
+  assert.deepEqual(ids('1009'), []);
+});

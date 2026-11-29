@@ -1,4 +1,5 @@
 ---
+import { creditedImages } from '../lib/image-metadata.ts';
 import Page from '../layouts/Page.astro';
 import PosterImage from './PosterImage.astro';
 import { filmPath } from '../lib/archive.ts';
@@ -16,8 +17,15 @@ const title = galleryTitle(page);
 const description = page === 1
   ? 'Explore o acervo de cartazes do cinema brasileiro.'
   : `Explore a página ${page} de ${total} do acervo de cartazes do cinema brasileiro.`;
+const images = creditedImages(films, Astro.site);
+const structuredData = images.length ? {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: title,
+  image: images,
+} : undefined;
 ---
-<Page {title} {description} share={films[0]?.share}>
+<Page {title} {description} share={films[0]?.share} {structuredData}>
   <cartazes-gallery>
     <h1>{title}</h1>
     <form hidden role="search" aria-label="Buscar e filtrar cartazes">

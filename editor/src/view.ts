@@ -2,6 +2,7 @@ import { colorFamilies } from '@cartazes/publication';
 import type { ReproductionColor } from '@cartazes/publication';
 import { designFields, designGroups, designNoteLimit, designOptions, other, readDesign } from '@cartazes/publication/design';
 import type { PosterRow } from './archive.ts';
+import { altTitlesLimit } from './input.ts';
 
 export function escape(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -100,7 +101,7 @@ export function page(content: string, loggedIn = false) {
   .checks input { inline-size: 1.25rem; block-size: 1.25rem; min-block-size: 0; margin: 0; padding: 0; flex: none; accent-color: #000; }
   @media (min-width: 36rem) {
     .film-fields { grid-template-columns: minmax(0, 1fr) 8rem; }
-    .film-fields .field:last-child { grid-column: 1 / -1; }
+    .film-fields .field:nth-child(n+3) { grid-column: 1 / -1; }
   }
   @media (min-width: 52rem) {
     .editor { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
@@ -162,6 +163,10 @@ export function formField(data: Record<string, unknown>, errors: FormErrors, mes
       ${error ? `<span class="error" id="${name}-error">${escape(error)}</span>` : ''}
     </div>`;
   }
+}
+
+function alternateTitlesField(field: ReturnType<typeof formField>) {
+  return field('alt_titles', 'Títulos alternativos', `maxlength="${altTitlesLimit}" rows="3"`, 'Um título por linha. Campo opcional.', true);
 }
 
 function designControls(field: ReturnType<typeof formField>, stored: Record<string, unknown> = {}) {
@@ -289,6 +294,7 @@ ${target ? '' : `<fieldset id="film-fields"><legend>Filme</legend><div class="fi
 ${field('title', 'Título do filme', 'required maxlength="300"')}
 ${field('year', 'Ano', `${form.lookup_reference && !form.year ? '' : 'required'} inputmode="numeric" pattern="[0-9]{4}" maxlength="4"`)}
 ${field('directors', 'Direção', `${form.lookup_reference && !form.directors ? '' : 'required'} maxlength="500" rows="2"`, 'Um nome por linha.', true)}
+${alternateTitlesField(field)}
 </div></fieldset>`}
 <fieldset><legend>Imagem</legend><div class="fields">
 <div class="image-choice">
@@ -351,11 +357,12 @@ ${Object.entries(colorFamilies).map(([key, label]) =>
 </div>`, true);
 }
 
-export function filmPage(film: { id: string; title: string; year: number | null; directors: string; cpb: string | null },
-  posters: { id: string; is_primary: number; caption: string | null; withdrawn_at: string | null }[]) {
+export function filmPage(film: { id: string; title: string; alt_titles: string; year: number | null; directors: string; cpb: string | null },
+  posters: { id: string; is_primary: number; caption: string | null; withdrawn_at: string | null }[],
+  token: string, value: string, errors: FormErrors = {}, saved = false, message = '', draft = '') {
   const directors: string[] = JSON.parse(film.directors);
   return page(`<p><a href="/">Voltar ao editor</a></p>
-<h1>${escape(film.title)}</h1>
+<h1 id="film-title">${escape(film.title)}</h1>
 <p>${escape(film.year ?? 'Ano não registrado')} · ${escape(directors.join(', ') || 'Direção não registrada')}</p>
 ${film.cpb ? `<p>CPB (ANCINE) <code>${escape(film.cpb)}</code></p>` : ''}
 ${posters.some(poster => poster.is_primary) ? `<p><a class="queue-link" href="/filmes/${escape(film.id)}/novo-cartaz">Cadastrar outro Cartaz</a></p>` : ''}
@@ -364,5 +371,15 @@ ${posters.some(poster => poster.is_primary) ? `<p><a class="queue-link" href="/f
 <p>${escape(poster.caption)}</p>
 ${poster.withdrawn_at ? '' : `<a href="/cartazes/editar/${escape(poster.id)}">Editar Cartaz</a>`}
 <a href="/creditos/${escape(poster.id)}">Créditos do Cartaz</a>
-</li>`).join('')}</ul>`, true);
+</li>`).join('')}</ul>
+${saved ? '<p role="status" class="notice" tabindex="-1" autofocus>Títulos alternativos salvos.</p>' : ''}
+${message ? `<p role="alert" class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
+${draft}
+${draft ? '<h2>Versão atual</h2>' : ''}
+<form action="/filmes/${escape(film.id)}" method="post" aria-labelledby="film-title">
+  <input type="hidden" name="token" value="${escape(token)}">
+  ${alternateTitlesField(formField({ alt_titles: value }, errors, message))}
+  <button type="submit">Salvar títulos alternativos</button>
+</form>`, true);
+
 }

@@ -15,6 +15,9 @@ import type { Snapshot } from '@cartazes/publication';
 import { archiveDump, exportArchive } from '../../cli/src/export.ts';
 import { passwordHash, toHex } from '../src/auth.ts';
 import worker from '../src/index.ts';
+import { GET as galleryIndex } from '../../site/src/pages/gallery-index.json.ts';
+import type { GalleryEntry } from '../../site/src/lib/gallery-data.ts';
+import { createGallerySearch } from '../../site/src/lib/gallery-search.ts';
 import { localEditor } from './local-r2.ts';
 import type { Env } from '../src/index.ts';
 
@@ -121,6 +124,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
 
   const upload = new FormData();
   upload.set('title', 'Maré de Papel');
+  upload.set('alt_titles', 'Maré original');
   upload.set('year', '2024');
   upload.set('directors', 'Ana Sobral\nLia Cunha');
   upload.set('image_url', '');
@@ -170,6 +174,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
 
   upload.set('image_file', '');
   upload.set('title', 'O Farol da Serra');
+  upload.delete('alt_titles');
   upload.set('image_url', 'https://example.test/cartaz.png');
   const linkAction = await action();
   upload.set('image_url', 'http://example.test/cartaz.png');
@@ -373,6 +378,55 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.deepEqual(snapshot.archive.sources.map(source => [source.name, source.provenance]), [['Digitalização de teste', 'unknown']]);
   assert.equal((await api('complete', 'POST', JSON.stringify({ digest: masterHash, ready: snapshot.ready, deployed: true }))).status, 200);
   assert.match(await (await get()).text(), /Maré de Papel[\s\S]*?Publicado/);
+  const filmPath = (await (await get()).text()).match(/href="(\/filmes\/[^"]+)">Abrir ficha de Maré de Papel/)?.[1];
+  assert.ok(filmPath);
+  const readFilm = () => worker.fetch(new Request(origin + filmPath, { headers: { Cookie: cookie } }), env);
+  const filmHtml = await (await readFilm()).text();
+  assert.match(filmHtml, /<label for="alt_titles">Títulos alternativos<\/label>/);
+  assert.match(filmHtml, /Maré original<\/textarea>/);
+  const token = filmHtml.match(/name="token" value="([^"]+)"/)?.[1];
+  assert.ok(token);
+  const editTitles = (altTitles: string, revision = token) => {
+    const data = new FormData();
+    data.set('token', revision);
+    data.set('alt_titles', altTitles);
+    return post(filmPath, data);
+  };
+  const invalidTitles = await editTitles('A'.repeat(301));
+  assert.equal(invalidTitles.status, 422);
+  assert.match(await invalidTitles.text(), /aria-invalid="true" autofocus/);
+  const changedTitles = await editTitles('  O Horizonte IV  \r\n\r\nMaré antiga\r\nMaré antiga');
+  assert.equal(changedTitles.status, 303);
+  assert.equal(changedTitles.headers.get('Location'), filmPath + '?salvo=1');
+  const titleConflict = await editTitles('Alteração <da outra aba>');
+  assert.equal(titleConflict.status, 409);
+  const conflictHtml = await titleConflict.text();
+  assert.match(conflictHtml, /Alteração &lt;da outra aba&gt;/);
+  assert.match(conflictHtml, /O Horizonte IV\nMaré antiga<\/textarea>/);
+
+  const updatedTitles = await (await api('snapshot')).json() as Snapshot;
+  const updatedFilm = updatedTitles.archive.films.find(row => row.title === 'Maré de Papel');
+  assert.equal(updatedFilm?.alt_titles, '["O Horizonte IV","Maré antiga"]');
+  const previous = (snapshot.ready as Snapshot['ready']).find(item => item.id === updatedTitles.ready[0]?.id);
+  assert.ok(previous);
+  assert.notEqual(updatedTitles.ready[0].revision, previous.revision);
+  const publicationExport = join(directory, 'titles-archive.sqlite');
+  using titleDatabase = new DatabaseSync(publicationExport);
+  titleDatabase.exec(archiveDump(updatedTitles.archive));
+  const previousArchive = process.env.CARTAZES_ARCHIVE_SQLITE;
+  try {
+    process.env.CARTAZES_ARCHIVE_SQLITE = publicationExport;
+    const search = createGallerySearch(await galleryIndex().json() as GalleryEntry[]);
+    for (const query of ['Horizonte 4', 'Mare antiga']) {
+      assert.deepEqual(search({ query, colors: [], families: [] }).map(entry => entry[0]), [updatedFilm?.public_id]);
+    }
+  } finally {
+    if (previousArchive === undefined) delete process.env.CARTAZES_ARCHIVE_SQLITE;
+    else process.env.CARTAZES_ARCHIVE_SQLITE = previousArchive;
+  }
+  assert.equal((await api('complete', 'POST', JSON.stringify({
+    digest: masterHash, ready: updatedTitles.ready, deployed: true,
+  }))).status, 200);
   await env.DB.prepare("UPDATE sources SET provenance = 'tmdb_api' WHERE reproduction_id = ?").bind(reproduction.id).run();
   const restricted = await (await api('snapshot')).json() as typeof snapshot;
   assert.equal(restricted.archive.films.length, 0);

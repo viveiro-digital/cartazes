@@ -44,6 +44,21 @@ O comando esvazia e remove os três buckets, apaga os Workers e o D1 do prefixo,
 
 A imagem do cadastro por link precisa de uma URL HTTPS pública. Publique `fixtures/link.png` gerado por `fixtures.mjs` na branch de evidências do lote e use o endereço `raw.githubusercontent.com` dela.
 
+## Descoberta em buscadores
+
+No lote que inclui o ticket 25, use exemplos sintéticos de galeria, Filme, designer e Coleção. Confira nos quatro tipos o título e a descrição, o `h1`, o texto alternativo, o canonical e os links com o JavaScript desligado. Compare o `sitemap.xml` às URLs amigáveis e aos Derivados exibidos. Confira que a retirada fica fora do XML e que a página de aviso continua com `noindex` e sem imagem. Mantenha o bloqueio do `robots.txt` e o cabeçalho `X-Robots-Tag: noindex` em toda a homologação.
+
+Cole o HTML sintético de cada página no modo **Código** do [Rich Results Test](https://search.google.com/test/rich-results) e do [validador do Schema.org](https://validator.schema.org/). Registre erros e avisos por página, inclusive se o Google não detectar um tipo elegível. Confira a Declaração de direitos registrada, o crédito e o contato no JSON-LD. Só considere `license` quando houver uma licença documentada para a Reprodução.
+
+Rode o Lighthouse com a configuração móvel padrão em cada uma das quatro URLs e guarde os quatro JSONs com o SHA do lote e a versão da ferramenta. Registre SEO, acessibilidade e desempenho. O teste de indexabilidade deve falhar no Pré-lançamento.
+
+```sh
+pnpx lighthouse@13.6.0 "$SITE_URL/caminho/" --only-categories=seo,accessibility,performance \
+  --output=json --output-path="$HOMOLOG_DIR/out/lighthouse-pagina.json"
+```
+
+Para repetir a evidência local, gere um export sintético com `galeria-fixture.mjs` (100 Cartazes), passe o caminho ao `descoberta-fixture.mjs` e guarde o caminho de Derivado retirado que ele imprime. Faça o build Astro com `CARTAZES_ARCHIVE_SQLITE` apontando para o export e `CARTAZES_SITE_URL` para o Worker local. No ensaio local, sirva os Derivados sintéticos como assets estáticos. Com o Worker rodando, execute `descoberta.mjs` com `SITE_URL`, `OUT`, `REMOVED_IMAGE` e `PLAYWRIGHT_CORE`. O roteiro verifica a navegação e a busca móvel, simula uma falha de rede e salva as capturas.
+
 ## Execução
 
 Use o Node de `.node-version`, `sqlite3`, `unzip` e o Chrome do sistema. Passe o token Cloudflare só no comando:
