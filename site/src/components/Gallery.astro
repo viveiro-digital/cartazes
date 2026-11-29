@@ -4,7 +4,8 @@ import PosterImage from './PosterImage.astro';
 import { filmPath } from '../lib/archive.ts';
 import type { PublishedFilm } from '../lib/archive.ts';
 import { colorFamilies } from '@cartazes/publication';
-import { galleryImageSizes as sizes, galleryPath, galleryTitle, posterAnchor } from '../lib/gallery.ts';
+import { familySlugs, galleryImageSizes as sizes, galleryPath, galleryTitle, posterAnchor } from '../lib/gallery.ts';
+import type { ColorFamily } from '@cartazes/publication';
 
 interface Props {
   films: PublishedFilm[];
@@ -26,14 +27,14 @@ const description = page === 1
         <button type="submit">Buscar</button>
       </div>
       <div class="controls">
-        <label>Escolher cor <input type="color" name="cor" /></label>
+        <label>Escolher cor <input type="color" name="cor" value="#ffffff" /></label>
         <label><input type="checkbox" name="usar-cor" /> Filtrar pela cor escolhida</label>
       </div>
       <fieldset>
         <legend>Família de cor</legend>
         <div class="controls">
           {Object.entries(colorFamilies).map(([value, label]) =>
-            <button type="button" data-family={value} aria-pressed="false">{label}</button>
+            <button type="button" data-family={value} data-family-slug={familySlugs[value as ColorFamily]} aria-pressed="false">{label}</button>
           )}
         </div>
       </fieldset>

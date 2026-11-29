@@ -1,10 +1,20 @@
 /// <reference lib="dom" />
 
-import { createGallerySearch } from './gallery-search.ts';
-import type { GalleryEntry, GalleryFilters } from './gallery-search.ts';
-import { galleryBatchSize, galleryPageSize, galleryTitle, posterAnchor } from './gallery.ts';
+import type { GalleryCard, GalleryEntry, GalleryFilters } from './gallery-data.ts';
+import { galleryBatchSize, galleryColorHex, galleryPageSize, galleryTitle, posterAnchor } from './gallery.ts';
 
-const colorHex = /^#[0-9a-f]{6}$/i;
+const defaultColor = '#ffffff';
+
+async function fetchJson<T>(path: string): Promise<T> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Falha ao carregar ${path}`);
+  return response.json();
+}
+
+function loadSearch() {
+  return Promise.all([import('./gallery-search.ts'), fetchJson<GalleryEntry[]>('/gallery-index.json')])
+    .then(([{ createGallerySearch }, entries]) => createGallerySearch(entries));
+}
 
 function enhance(gallery: HTMLElement) {
   const form = gallery.querySelector('form')!;
@@ -20,22 +30,27 @@ function enhance(gallery: HTMLElement) {
   const fallbackEmpty = gallery.querySelector<HTMLElement>('[data-empty]');
   const template = gallery.querySelector('template')!;
   const heading = gallery.querySelector('h1')!;
-  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]');
   const staticCanonical = canonical?.href;
   const staticCards = new Map(Array.from(list.children, card => [card.querySelector('a')!.id, card]));
-  let search: ReturnType<typeof createGallerySearch>;
-  let results: GalleryEntry[] = [];
+  let cardRequest: Promise<{ cards: GalleryCard[]; byId: Map<string, GalleryCard> }> | undefined;
+  let searchRequest: ReturnType<typeof loadSearch> | undefined;
+  let renderVersion = 0;
+  let active = false;
+  let results: GalleryCard[] = [];
   let shown = 0;
 
   function readFilters(): GalleryFilters {
     const params = new URLSearchParams(location.search);
     const requestedColor = params.get('cor') ?? '';
-    const family = families.find(button => button.dataset.family === params.get('familia'))?.dataset.family ?? '';
-    return { query: (params.get('q') ?? '').trim().slice(0, 200), color: colorHex.test(requestedColor) ? requestedColor.toLowerCase() : '', family };
+    const slug = params.get('familia');
+    const family = families.find(button => button.dataset.familySlug === slug || button.dataset.family === slug)?.dataset.family ?? '';
+    const hex = galleryColorHex.exec(requestedColor)?.[1];
+    return { query: (params.get('q') ?? '').trim().slice(0, 200), color: hex ? `#${hex.toLowerCase()}` : '', family };
   }
 
-  function makeCard(entry: GalleryEntry) {
-    const [id, slug, title, year, , caption, alt, [width, height], variants] = entry;
+  function makeCard(entry: GalleryCard) {
+    const [id, slug, title, year, caption, alt, [width, height], variants] = entry;
     const anchor = posterAnchor(id);
     const existing = staticCards.get(anchor);
     if (existing) return existing;
@@ -47,7 +62,8 @@ function enhance(gallery: HTMLElement) {
     const jpeg: string[] = [];
     const avif: string[] = [];
     let imagePath = '';
-    for (const [path, variantWidth, isAvif] of variants) {
+    for (const [hash, variantWidth, isAvif] of variants) {
+      const path = `p/${hash}/${variantWidth}.${isAvif ? 'avif' : 'jpg'}`;
       (isAvif ? avif : jpeg).push(`/${path} ${variantWidth}w`);
       if (!isAvif) imagePath = path;
     }
@@ -75,11 +91,12 @@ function enhance(gallery: HTMLElement) {
     return cards[0]?.querySelector('a');
   }
 
-  function render(preserveStaticCards = false) {
+  async function render(preserveStaticCards = false, restorePosition = false) {
+    const version = ++renderVersion;
     const filters = readFilters();
     const filtered = Boolean(filters.query || filters.color || filters.family);
     query.value = filters.query;
-    color.value = filters.color || '#000000';
+    color.value = filters.color || defaultColor;
     useColor.checked = Boolean(filters.color);
     for (const button of families) button.setAttribute('aria-pressed', String(button.dataset.family === filters.family));
     if (canonical && staticCanonical) canonical.href = new URL(filtered ? '/' : location.pathname, staticCanonical).href;
@@ -88,25 +105,55 @@ function enhance(gallery: HTMLElement) {
     const title = galleryTitle(filtered ? 1 : page);
     heading.textContent = title;
     document.title = `${title} | Acervo de cartazes`;
-    const start = filtered ? 0 : (page - 1) * galleryPageSize;
-    results = search(filters).slice(start);
-    const saved = history.state?.galleryShown;
-    const limit = Number.isInteger(saved) && saved >= galleryBatchSize ? saved : galleryBatchSize;
-    shown = preserveStaticCards && !filtered ? list.children.length : 0;
-    if (!shown) list.replaceChildren();
-    showThrough(limit);
-    status.textContent = results.length === 0 ? 'Nenhum cartaz encontrado.'
-      : results.length === 1 ? '1 cartaz' : `${results.length.toLocaleString('pt-BR')} cartazes`;
+    try {
+      if (!active) status.textContent = 'Carregando a galeria…';
+      cardRequest ??= fetchJson<GalleryCard[]>('/gallery-cards.json').then(cards => ({
+        cards, byId: new Map(cards.map(card => [card[0], card])),
+      })).catch(error => { cardRequest = undefined; throw error; });
+      if (filtered) searchRequest ??= loadSearch().catch(error => { searchRequest = undefined; throw error; });
+      const [{ cards, byId }, search] = await Promise.all([cardRequest, filtered ? searchRequest : undefined]);
+      if (version !== renderVersion) return;
+
+      const start = filtered ? 0 : (page - 1) * galleryPageSize;
+      const matches = search ? search(filters).flatMap(([id]) => {
+        const card = byId.get(id);
+        return card ? [card] : [];
+      }) : cards;
+      results = matches.slice(start);
+      const saved = history.state?.galleryShown;
+      const limit = Number.isInteger(saved) && saved >= galleryBatchSize ? saved : galleryBatchSize;
+      shown = preserveStaticCards && !active && !filtered ? list.children.length : 0;
+      if (!shown) list.replaceChildren();
+      showThrough(limit);
+      const count = matches.length;
+      status.textContent = count === 0 ? 'Nenhum cartaz encontrado.'
+        : count === 1 ? '1 cartaz' : `${count.toLocaleString('pt-BR')} cartazes`;
+      retry.hidden = true;
+      if (nav) nav.hidden = true;
+      if (fallbackEmpty) fallbackEmpty.hidden = true;
+      active = true;
+      if (restorePosition) {
+        const scroll = history.state?.galleryScroll;
+        if (typeof scroll === 'number') window.scrollTo(0, scroll);
+        else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      }
+    } catch {
+      if (version !== renderVersion) return;
+      status.textContent = 'Não foi possível atualizar a galeria.';
+      retry.hidden = false;
+      if (nav) nav.hidden = false;
+    }
   }
 
   function apply(family = readFilters().family) {
     const params = new URLSearchParams();
     if (query.value.trim()) params.set('q', query.value.trim());
-    if (useColor.checked) params.set('cor', color.value);
-    if (family) params.set('familia', family);
+    if (useColor.checked) params.set('cor', color.value.slice(1));
+    const slug = families.find(button => button.dataset.family === family)?.dataset.familySlug;
+    if (slug) params.set('familia', slug);
     const next = params.size ? `/?${params}` : '/';
     if (next !== location.pathname + location.search + location.hash) history.pushState(null, '', next);
-    render();
+    void render();
   }
 
   function append() {
@@ -139,39 +186,24 @@ function enhance(gallery: HTMLElement) {
     }
   });
   if ('IntersectionObserver' in window) {
-    new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting) && !more.hidden && document.activeElement !== more) append();
-    }, { rootMargin: '250px' }).observe(more);
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.target === more && entry.isIntersecting) && !more.hidden && document.activeElement !== more) append();
+      if (entries.some(entry => entry.target === nav && entry.isIntersecting) && !cardRequest && !location.search && retry.hidden) {
+        observer.unobserve(nav!);
+        void render(true);
+      }
+    }, { rootMargin: '250px' });
+    observer.observe(more);
+    if (nav?.querySelector('[rel=next]')) observer.observe(nav);
   }
 
-  async function load() {
-    const wasRetry = document.activeElement === retry;
-    retry.disabled = true;
-    status.textContent = 'Carregando a busca…';
-    try {
-      const response = await fetch('/gallery-index.json');
-      if (!response.ok) throw new Error('Índice indisponível');
-      search = createGallerySearch(await response.json());
-      render(true);
-      form.hidden = false;
-      retry.hidden = true;
-      if (nav) nav.hidden = true;
-      if (fallbackEmpty) fallbackEmpty.hidden = true;
-      window.addEventListener('popstate', () => render());
-      if (wasRetry) query.focus();
-      // Browser Back can restore scroll before the expanded cards have been rendered.
-      const scroll = history.state?.galleryScroll;
-      if (typeof scroll === 'number') window.scrollTo(0, scroll);
-      else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-    } catch {
-      status.textContent = 'A busca está indisponível. A galeria paginada continua disponível.';
-      retry.hidden = false;
-      retry.disabled = false;
-    }
-  }
-
-  retry.addEventListener('click', load);
-  void load();
+  retry.addEventListener('click', async () => {
+    await render(true);
+    if (retry.hidden) query.focus();
+  });
+  window.addEventListener('popstate', () => { void render(); });
+  form.hidden = false;
+  if (location.search || history.state?.galleryShown) void render(true, true);
 }
 
 const gallery = document.querySelector<HTMLElement>('cartazes-gallery');

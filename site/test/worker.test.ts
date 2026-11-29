@@ -5,11 +5,14 @@ import { siteWorker } from '../worker.ts';
 test('apenas o HTML da galeria permite scripts e conexões da própria origem', async () => {
   const worker = siteWorker({});
   const env = { ASSETS: { fetch: async () => new Response('asset') } };
-  for (const path of ['/', '/pagina/2/', '/?cor=%23ff0000']) {
+  for (const path of ['/', '/pagina/2/', '/?cor=ff0000']) {
     const response = await worker.fetch(new Request(`https://site.test${path}`), env);
     assert.match(response.headers.get('Content-Security-Policy')!, /script-src 'self'; connect-src 'self'/);
   }
-  for (const path of ['/gallery-index.json', '/filmes/cartaz/', '/colecoes/teste/']) {
+  const old = await worker.fetch(new Request('https://site.test/?cor=%23E63B2E&familia=red&q=filme'), env);
+  assert.equal(old.status, 308);
+  assert.equal(old.headers.get('Location'), 'https://site.test/?cor=e63b2e&familia=vermelho&q=filme');
+  for (const path of ['/gallery-cards.json', '/gallery-index.json', '/filmes/cartaz/', '/colecoes/teste/']) {
     const response = await worker.fetch(new Request(`https://site.test${path}`), env);
     assert.doesNotMatch(response.headers.get('Content-Security-Policy')!, /script-src|connect-src/);
     if (path === '/gallery-index.json') assert.equal(response.headers.get('Cache-Control'), 'public, no-cache');

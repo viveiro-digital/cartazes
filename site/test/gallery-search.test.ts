@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { colorScore, createGallerySearch, toOKLab } from '../src/lib/gallery-search.ts';
-import type { GalleryEntry, GalleryFilters } from '../src/lib/gallery-search.ts';
+import type { GalleryEntry, GalleryFilters } from '../src/lib/gallery-data.ts';
 
 const red = toOKLab('#c21825')!;
 const blue = toOKLab('#276ba6')!;
 
 test('busca tolera erros no título e na direção, e combina texto, cor e Família', () => {
   const entries: GalleryEntry[] = [
-    ['0000001', 'cancao', 'Canção Vermelha', 2026, 'Tereza Mendonça', '', '', [320, 480], [], [[...red, .8]], ['red']],
-    ['0000002', 'ilha', 'Ilha', 2026, 'Tereza Mendonça', '', '', [320, 480], [], [[...red, .049], [...blue, .9]], ['blue']],
-    ['0000003', 'ponte', 'Ponte', 2026, 'Júlia Teste', '', '', [320, 480], [], [[...red, .25]], ['red']],
+    ['0000001', 'cancao vermelha', 2026, 'tereza mendonca', [[...red, .8]], ['red']],
+    ['0000002', 'ilha', 2026, 'tereza mendonca', [[...red, .049], [...blue, .9]], ['blue']],
+    ['0000003', 'pixote', 2026, 'julia teste', [[...red, .25]], ['red']],
   ];
   const search = createGallerySearch(entries);
   const filter = (filters: Partial<GalleryFilters>) => search({ query: '', color: '', family: '', ...filters }).map(entry => entry[1]);
-  assert.deepEqual(filter({ query: 'cansao vermehla' }), ['cancao']);
-  assert.deepEqual(filter({ query: 'tereza mendonsa' }).sort(), ['cancao', 'ilha']);
-  assert.deepEqual(filter({ color: '#c21825' }), ['cancao', 'ponte']);
-  assert.deepEqual(filter({ query: 'tereza', color: '#c21825', family: 'red' }), ['cancao']);
+  assert.deepEqual(filter({ query: 'cansao vermehla' }), ['cancao vermelha']);
+  assert.deepEqual(filter({ query: 'tereza mendonsa' }).sort(), ['cancao vermelha', 'ilha']);
+  assert.deepEqual(filter({ color: '#c21825' }), ['cancao vermelha', 'pixote']);
+  assert.deepEqual(filter({ query: 'tereza', color: '#c21825', family: 'red' }), ['cancao vermelha']);
+  assert.deepEqual(filter({ query: 'pixo' }), ['pixote']);
   assert.deepEqual(filter({ family: 'blue' }), ['ilha']);
 });
 

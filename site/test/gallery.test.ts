@@ -101,7 +101,11 @@ test('the static site paginates ready posters and gives each film a way back to 
     const index = JSON.parse(output('gallery-index.json'));
     assert.equal(index.length, 14);
     assert.ok(index.every(([id]: [string]) => id !== '0000015' && id !== '0000016'));
-    assert.deepEqual(index[12][9].map((swatch: number[]) => swatch[3]), [.9998]);
+    assert.deepEqual(index[12][4].map((swatch: number[]) => swatch[3]), [.9998]);
+    assert.equal(index[12][1], 'filme 13');
+    const cards = JSON.parse(output('gallery-cards.json'));
+    assert.deepEqual(cards.map(([id]: [string]) => id), index.map(([id]: [string]) => id));
+    assert.deepEqual(cards[12][7], [['abcdef123456', 320, 0]]);
     const second = output('pagina/2/index.html');
     assert.match(second, /<title>Galeria de cartazes — Página 2 \| Acervo de cartazes<\/title>/);
     assert.match(second, /name="description" content="Explore a página 2 de 2/);
