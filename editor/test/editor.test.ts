@@ -263,6 +263,16 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.equal((await mark()).status, 409);
   derivative.sha256 = jpegHash;
   assert.equal((await mark()).status, 200);
+  const masterRoute = `objects/masters/${masterHash}.png`;
+  const anonymous = await worker.fetch(new Request(`${origin}/api/publication/${masterRoute}`), env);
+  assert.equal(anonymous.status, 401);
+  const privateMaster = await api(masterRoute);
+  assert.equal(privateMaster.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(Buffer.from(await privateMaster.arrayBuffer()), image);
+  assert.equal((await api(`objects/masters/${'0'.repeat(64)}.png`)).status, 404);
+  assert.equal((await api(`objects/${derivative.path}`)).status, 404);
+  assert.equal((await api('objects/uploads/example.png')).status, 404);
+  assert.deepEqual((await (await api('masters')).json() as string[]).map(value => JSON.parse(value)), [report.master]);
   const queued = await (await get()).text();
   assert.match(queued, /Maré de Papel[\s\S]*?Aguardando publicação/);
   const changed = await (await api('status')).json() as { readyItems: { title: string }[] };

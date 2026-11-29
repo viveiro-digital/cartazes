@@ -198,6 +198,19 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const { method } = request;
   if (method === 'GET' && path === '/status') return respond(await status(db));
   if (method === 'GET' && path === '/snapshot') return respond(await snapshot(db));
+  if (method === 'GET' && path === '/masters') {
+    const { results } = await db.prepare('SELECT DISTINCT master FROM reproductions WHERE master IS NOT NULL ORDER BY master')
+      .all<{ master: string }>();
+    return respond(results.map(row => row.master));
+  }
+  if (method === 'GET' && path.startsWith('/objects/') && masterKey.test(path.slice('/objects/'.length))) {
+    const object = await env.MASTERS?.get(path.slice('/objects/'.length));
+    if (!object) return respond({ error: 'Matriz indisponível.' }, 404);
+    return new Response(object.body as unknown as ReadableStream, { headers: {
+      'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff',
+      'Content-Type': 'application/octet-stream', 'Content-Length': String(object.size),
+    } });
+  }
   if (method === 'POST' && path === '/complete') {
     const result = publicationResult.safeParse(await jsonBody(request, 4 * 1024 * 1024));
     if (!result.success) return respond({ error: 'Publicação inválida.' }, 400);

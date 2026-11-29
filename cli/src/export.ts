@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { archiveSchema, columns, schemaVersion, tables } from '@cartazes/publication';
@@ -51,11 +51,12 @@ function archiveCsv(archive: Archive) {
   }).join(',')).join('\n') + '\n';
 }
 
-export async function writeAtomic(path: string, contents: string | Uint8Array) {
+export async function writeAtomic(path: string, contents: string | Uint8Array, { replace = true } = {}) {
   const temp = `${path}.${randomUUID()}.tmp`;
   try {
     await writeFile(temp, contents, { mode: 0o600 });
-    await rename(temp, path);
+    if (replace) await rename(temp, path);
+    else await link(temp, path);
   } finally {
     await rm(temp, { force: true });
   }

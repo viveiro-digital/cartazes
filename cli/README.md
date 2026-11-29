@@ -58,6 +58,51 @@ A Publicação aceita Matrizes JPEG, PNG, TIFF e WebP de uma página, até 10 Mi
 
 O editor permite corrigir as Famílias de cor. A Publicação mantém a correção e preenche as métricas calculadas da Reprodução. A Paleta e as Famílias saem no JSON `color` do SQLite, do dump e do CSV.
 
+## Backup e integridade das Matrizes
+
+Use `cartazes backup` no Mac. O comando usa o token da Publicação para consultar as Matrizes registradas no D1 e baixar as cópias ausentes do R2 privado. Confere o SHA-256 antes de instalar cada arquivo e preserva as cópias existentes. O export do Acervo grava `data/archive.sqlite`, `data/archive.sql` e `data/archive.csv` no checkout configurado. A exportação conserva o escopo da Publicação, com os Cartazes publicados e prontos. O backup roda localmente, sem deploy ou operações Git.
+
+Para acompanhar a terceira cópia, configure opcionalmente no mesmo TOML:
+
+```toml
+external_backup_marker = "/Volumes/HD-Acervo/ultima-copia-confirmada"
+```
+
+Depois de confirmar que o Time Machine terminou de copiar as Matrizes e o dump, atualize o arquivo marcador no volume externo. O backup lê a data de modificação desse arquivo e avisa se passaram mais de 30 dias ou se a data está indisponível, por exemplo quando o HD está desmontado.
+
+Rode `cartazes fixity` mensalmente. O comando calcula o SHA-256 de cada Matriz local com nome canônico e de até dez Matrizes sorteadas entre as registradas no D1. Se uma Matriz está ausente, alterada ou ilegível no Mac, consulta também a sua cópia remota. A conferência usa os bytes baixados. O relatório mais recente do dia fica em `data/reports/fixity-AAAA-MM-DD.md` (UTC) e aponta onde há uma cópia verificada. A CLI sai com código 1 se encontrar divergência, ausência ou falha de leitura. Antes de versionar o relatório, revise as referências a Matrizes privadas.
+
+### Ensaio de recuperação do zero
+
+Use um checkout com a versão original do código e do codificador e um editor com D1 e R2 locais vazios. Copie as Matrizes preservadas para o caminho `masters` da configuração de recuperação. Aponte `CARTAZES_CONFIG` para o TOML desse ambiente e use apenas o token dele. Na raiz do checkout, substitua `backup` pelo diretório que contém o dump preservado:
+
+```sh
+backup="/caminho/para/o/backup"
+recuperacao="$(mktemp -d)"
+sqlite3 "$recuperacao/archive.sqlite" < "$backup/archive.sql"
+{
+  echo 'PRAGMA defer_foreign_keys = ON;'
+  for tabela in films posters reproductions sources; do
+    sqlite3 -header -cmd ".mode insert $tabela" "$recuperacao/archive.sqlite" "SELECT * FROM $tabela ORDER BY id"
+  done
+} > "$recuperacao/d1-insert.sql"
+
+pnpm --filter @cartazes/editor exec wrangler d1 migrations apply DB --local --persist-to "$recuperacao/estado"
+pnpm --filter @cartazes/editor exec wrangler d1 execute DB --local --persist-to "$recuperacao/estado" --file "$recuperacao/d1-insert.sql"
+pnpm --filter @cartazes/editor exec wrangler dev --local --port 8787 --persist-to "$recuperacao/estado"
+```
+
+Com o editor local em execução, rode em outro terminal (use o mesmo caminho absoluto de `recuperacao`):
+
+```sh
+cartazes derivatives --all
+CARTAZES_ARCHIVE_SQLITE="$recuperacao/archive.sqlite" CARTAZES_SITE_URL="http://localhost:8788" \
+  pnpm --filter @cartazes/site build
+pnpm --filter @cartazes/site exec wrangler dev --local --port 8788 --persist-to "$recuperacao/estado"
+```
+
+Confira os caminhos `/filmes/<slug>/`, `/id/<public_id>/` e os Derivados do dump. Preserve a origem pública original ao reconstruir URLs absolutas para produção.
+
 ## Contratos para os próximos tickets
 
 - **04** usa `@cartazes/normalize` para a busca e o ETL. A seleção no editor continua gravando o Filme no batch de `savePoster`; `films.slug` inicia nulo e a Publicação o preenche. Use `films.metadata_origin` para a origem dos metadados e `sources.provenance` para a da fonte. Campos de origem desconhecida ficam como `unknown`. A publicação exclui conteúdo identificado como vindo da API do TMDB até haver um fluxo de autorização. Acrescente os identificadores externos permitidos à projeção explícita de `@cartazes/publication` e ao snapshot D1. Registre alterações nas tabelas novas na fila por Cartaz, caso ocorram fora do batch inicial.
