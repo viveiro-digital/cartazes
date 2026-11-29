@@ -35,7 +35,7 @@ export function archiveDump(archive: Archive) {
     }
   }
   if (archive.withdrawal_notices?.length) {
-    lines.push("CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, kind TEXT CHECK (kind IN ('poster', 'collection', 'agent')), slug TEXT, at TEXT, UNIQUE (kind, slug));");
+    lines.push("CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, kind TEXT CHECK (kind IN ('poster', 'additional_poster', 'collection', 'agent')), slug TEXT, at TEXT, UNIQUE (kind, slug, public_id));");
     for (const { public_id, kind, slug, at } of archive.withdrawal_notices) {
       lines.push(`INSERT INTO withdrawal_notices VALUES (${[public_id, kind, slug, at].map(sqlValue).join(', ')});`);
     }

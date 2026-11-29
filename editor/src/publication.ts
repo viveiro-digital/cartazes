@@ -43,23 +43,36 @@ export async function editorPublicationStatus(db: D1Database) {
 }
 
 const masterInputs = `FROM reproductions r JOIN posters p ON p.id = r.poster_id
-  WHERE r.upload_key IS NOT NULL AND r.upload_cleared_at IS NULL AND p.master_erase_committed_at IS NULL`;
+  WHERE r.upload_key IS NOT NULL AND r.upload_cleared_at IS NULL AND r.discarded = 0 AND p.master_erase_committed_at IS NULL`;
+
+export async function cleanupDiscardedUploads(db: D1Database, masters: R2Bucket, posterId?: string) {
+  const { results } = await db.prepare(`SELECT id, upload_key FROM reproductions
+    WHERE discarded = 1 AND master IS NULL AND upload_key IS NOT NULL AND upload_cleared_at IS NULL
+      ${posterId ? 'AND poster_id = ?' : ''} LIMIT 100`).bind(...(posterId ? [posterId] : [])).all<{ id: string; upload_key: string }>();
+  if (!results.length) return;
+  await masters.delete(results.map(row => row.upload_key));
+  await db.prepare(`UPDATE reproductions SET upload_cleared_at = CURRENT_TIMESTAMP
+    WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(results.map(row => row.id))).run();
+}
 
 async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
   const [state, queue, ready, pending, errors] = await db.batch<ArchiveRow>([
     db.prepare('SELECT published_at, digest FROM publication_state WHERE id = 1'),
     db.prepare(`SELECT (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting,
       EXISTS (SELECT 1 FROM posters WHERE ${pendingMasterErase}) AS master_erasures_pending,
+      EXISTS (SELECT 1 FROM reproductions WHERE discarded = 1 AND master IS NULL AND upload_key IS NOT NULL
+        AND upload_cleared_at IS NULL) AS discarded_uploads_pending,
       EXISTS (SELECT 1 ${masterInputs} AND r.image_status = 'ready') AS master_inputs_pending`),
     db.prepare(`SELECT q.poster_id AS id, (SELECT f.title FROM posters p JOIN films f ON p.film_id = f.id
       WHERE p.id = q.poster_id) AS title ${actionableQueue}
       UNION ALL SELECT id, title ${changedCollections} ORDER BY title, id`),
     db.prepare(`SELECT r.id, f.title, r.input_url, ${restricted} AS restricted FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL
-      AND r.is_displayed = 1 AND r.image_status = 'pending' ORDER BY r.id`),
+      AND (r.is_displayed = 1 OR r.replacement = 1) AND r.image_status = 'pending' ORDER BY r.id`),
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
-      JOIN films f ON f.id = p.film_id WHERE r.is_displayed = 1 AND r.image_status = 'error' ORDER BY r.id`),
+      JOIN films f ON f.id = p.film_id WHERE (r.is_displayed = 1 OR r.replacement = 1) AND p.withdrawn_at IS NULL AND r.image_status = 'error' ORDER BY r.id`),
   ]);
+  if (queue.results[0].discarded_uploads_pending) await cleanupDiscardedUploads(db, MASTERS);
   const masterInputsPending = queue.results[0].master_inputs_pending ||
     (await MASTERS.list({ prefix: 'masters/', limit: 1 })).objects.length > 0;
   return {
@@ -80,7 +93,7 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     films: `id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
     posters: `id IN (${publishable})`,
     reproductions: `poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'`,
-    sources: `NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
+    sources: `superseded_at IS NULL AND NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
     credits: `poster_id IN (${publishable})`,
     agents: `id IN (SELECT agent_id FROM credits WHERE agent_id IS NOT NULL AND poster_id IN (${publishable}))`,
@@ -111,10 +124,14 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     db.prepare(`SELECT f.public_id, 'poster' AS kind, f.slug, coalesce(p.withdrawal_published_at, ?) AS at
       FROM posters p JOIN films f ON f.id = p.film_id
       WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
+      UNION ALL SELECT p.public_id, 'additional_poster', f.slug, coalesce(p.withdrawal_published_at, ?)
+      FROM posters p JOIN films f ON f.id = p.film_id
+      WHERE p.is_primary = 0 AND p.public_id IS NOT NULL AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
+        AND EXISTS (SELECT 1 FROM reproductions WHERE poster_id = p.id AND image_status = 'ready')
       UNION ALL SELECT public_id, 'agent', slug, '' FROM agents WHERE slug IS NOT NULL AND NOT ${scopes.agents}
       UNION ALL SELECT public_id, 'collection', slug, coalesce(unpublish_published_at, ?)
       FROM collections WHERE ever_published = 1 AND unpublished_at IS NOT NULL
-      ORDER BY public_id`).bind(withdrawalDate, withdrawalDate),
+      ORDER BY public_id`).bind(withdrawalDate, withdrawalDate, withdrawalDate),
     db.prepare(`SELECT p.id FROM posters p JOIN publication_queue q ON q.poster_id = p.id
       WHERE p.withdrawn_at IS NOT NULL ORDER BY p.id`),
     db.prepare(`SELECT id, CASE WHEN unpublished_at IS NULL THEN NULL ELSE ? END AS unpublishedOn
@@ -384,7 +401,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const id = image[1];
     if (image[2] && (method === 'GET' || method === 'DELETE')) {
       const row = await db.prepare(`SELECT r.upload_key, r.master, r.image_status FROM reproductions r
-        JOIN posters p ON p.id = r.poster_id WHERE r.id = ? AND r.upload_cleared_at IS NULL
+        JOIN posters p ON p.id = r.poster_id WHERE r.id = ? AND r.upload_cleared_at IS NULL AND r.discarded = 0
         AND p.master_erase_committed_at IS NULL`).bind(id)
         .first<{ upload_key: string | null; master: string | null; image_status: string }>();
       const key = row?.upload_key;

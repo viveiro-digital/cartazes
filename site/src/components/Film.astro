@@ -4,16 +4,18 @@ import PosterImage from './PosterImage.astro';
 import { rightsStatement } from '@cartazes/publication/rights';
 import { designEntries, publicDesign, readDesign } from '@cartazes/publication/design';
 import Page from '../layouts/Page.astro';
-import { agentPath, collectionPath, filmPath, permanentPath, type PublishedFilm, type readCollections } from '../lib/archive.ts';
+import { agentPath, collectionPath, filmPath, posterPath, permanentPath, type PublishedFilm, type readCollections } from '../lib/archive.ts';
 import { imageMetadata, rightsContactPath } from '../lib/image-metadata.ts';
 import { galleryPath, posterAnchor } from '../lib/gallery.ts';
 
 interface Props {
   film: PublishedFilm;
   galleryPage: number;
+  related?: PublishedFilm[];
+  hasFilmPage?: boolean;
   collections: ReturnType<typeof readCollections>;
 }
-const { film, galleryPage, collections } = Astro.props;
+const { film, galleryPage, collections, related = [], hasFilmPage = false } = Astro.props;
 const sizes = '(min-width: 78rem) 41.4rem, (min-width: 46rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 3rem) * .6), calc(100vw - 2 * clamp(1rem, 4vw, 3rem))';
 const zoom = film.derivatives.find(item => item.kind === 'zoom') ?? film.poster;
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
@@ -25,9 +27,11 @@ const { label: rightsLabel, uri } = rightsStatement(film.rights_statement);
 const rightsUrl = uri.replace(/^http:/, 'https:');
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
 const site = Astro.site;
-const title = film.year ? `${film.title} (${film.year})` : film.title;
+const filmTitle = film.year ? `${film.title} (${film.year})` : film.title;
+const title = film.poster_public_id ? `Cartaz adicional de ${filmTitle} · ${film.poster_public_id}` : filmTitle;
+const permanent = permanentPath(film.poster_public_id ?? film.public_id);
 // Captions keep line breaks on the page; meta descriptions are a single line.
-const description = `Cartaz de ${title}. ${film.caption.replace(/\s+/g, ' ').trim()}`;
+const description = `${film.poster_public_id ? 'Cartaz adicional' : 'Cartaz'} de ${filmTitle}. ${film.caption.replace(/\s+/g, ' ').trim()}`;
 const creatorAgents = new Map(film.credits.flatMap(({ agent, role }) =>
   agent && role !== 'printer' ? [[agent.id, agent] as const] : []));
 const creators = [...creatorAgents.values()].map(agent => ({
@@ -39,9 +43,9 @@ const creators = [...creatorAgents.values()].map(agent => ({
 const structuredData = site && {
   '@context': 'https://schema.org',
   '@type': 'VisualArtwork',
-  identifier: new URL(permanentPath(film.public_id), site).href,
-  url: new URL(filmPath(film.slug), site).href,
-  name: `Cartaz de ${film.title}`,
+  identifier: new URL(permanent, site).href,
+  url: new URL(posterPath(film), site).href,
+  name: film.poster_public_id ? title : `Cartaz de ${film.title}`,
   description: film.caption,
   image: imageMetadata(film, site),
   dateCreated: film.poster_year == null ? undefined : String(film.poster_year),
@@ -59,8 +63,14 @@ const structuredData = site && {
 };
 ---
 <Page {title} {description} share={film.share} {structuredData}>
-  <a class="back" href={`${galleryPath(galleryPage)}#${posterAnchor(film.public_id)}`}>Voltar à galeria</a>
-  <h1>{film.title}</h1>
+  {film.poster_public_id
+    ? (hasFilmPage && <a class="back" href={filmPath(film.slug)}>Abrir página do Filme</a>)
+    : <a class="back" href={`${galleryPath(galleryPage)}#${posterAnchor(film.public_id)}`}>Voltar à galeria</a>}
+  <h1>{film.poster_public_id ? title : film.title}</h1>
+  {related.length > 0 && <section aria-label="Cartazes adicionais">
+    <h2>Cartazes adicionais</h2>
+    <ul>{related.map(poster => <li><a href={posterPath(poster)}>{poster.caption}</a></li>)}</ul>
+  </section>}
   <div class="rights">
     <dl>
       <div><dt>Declaração de direitos</dt><dd><a href={rightsUrl}>{rightsLabel}</a></dd></div>
@@ -92,7 +102,7 @@ const structuredData = site && {
           </ul>
         </dd></>}
         {families && families.length > 0 && <><dt>Famílias de cor</dt><dd>{families.map(family => colorFamilies[family]).join(', ')}</dd></>}
-        <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
+        <dt>Link permanente</dt><dd><a href={permanent}>{permanent}</a></dd>
       </dl>
       <section aria-labelledby="poster-credits">
         <h2 id="poster-credits">Créditos do Cartaz</h2>

@@ -4,9 +4,11 @@ import Page from '../layouts/Page.astro';
 
 interface Props { notice: WithdrawalNotice }
 const { notice } = Astro.props;
+const poster = { title: 'Cartaz retirado', message: 'Este cartaz foi retirado do acervo em' };
 const copy = {
   agent: { title: 'Página indisponível', message: 'Esta página está indisponível no acervo.' },
-  poster: { title: 'Cartaz retirado', message: 'Este cartaz foi retirado do acervo em' },
+  poster,
+  additional_poster: poster,
   collection: { title: 'Coleção despublicada', message: 'Esta Coleção foi despublicada em' },
 }[notice.kind];
 const day = notice.at.slice(0, 10);

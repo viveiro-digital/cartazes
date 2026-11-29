@@ -19,7 +19,7 @@ export const altTitlesSchema = z.string().max(altTitlesLimit)
   .transform(value => [...new Set(value.split(/\r?\n/).map(title => title.trim()).filter(Boolean))])
   .refine(titles => titles.every(title => title.length <= 300), 'Use até 300 caracteres por título.');
 
-export const posterSchema = z.object({
+const posterFields = z.object({
   lookup_reference: z.string().max(100).default(''),
   title: z.string().trim().min(1, 'Informe o título do filme.').max(300),
   alt_titles: altTitlesSchema.prefault(''),
@@ -32,25 +32,32 @@ export const posterSchema = z.object({
   image_url: optionalUrl('Informe um endereço HTTPS válido.'),
   image_source_name: z.string().trim().max(300).default(''),
   image_source_url: optionalUrl('Informe um link HTTPS válido para a procedência do arquivo.').default(''),
+  reproduction_credit: z.string().trim().max(300).default(''),
   source_name: z.string().trim().min(1, 'Informe a fonte do cartaz.').max(300),
   source_url: optionalUrl('Informe um link HTTPS válido para a fonte.'),
   caption: z.string().trim().min(1, 'Escreva a legenda para marcar para publicação.').max(1000),
   alt_text: z.string().trim().min(1, 'Escreva a descrição visual para marcar para publicação.').max(1000),
-}).superRefine((input, ctx) => {
-  if (!input.lookup_reference && input.year === null) {
-    ctx.addIssue({ code: 'custom', path: ['year'], message: 'Informe um ano com quatro dígitos.' });
-  }
-  if (!input.lookup_reference && !input.directors.length) {
-    ctx.addIssue({ code: 'custom', path: ['directors'], message: 'Informe a direção do filme.' });
-  }
-  const file = Boolean(input.image_file || input.upload_receipt);
-  if (file === Boolean(input.image_url) || (input.image_file && input.upload_receipt)) {
-    ctx.addIssue({ code: 'custom', path: ['image_url'], message: 'Escolha um arquivo ou informe um link, preenchendo apenas uma opção.' });
-  }
-  if (file && !input.image_source_name) {
-    ctx.addIssue({ code: 'custom', path: ['image_source_name'], message: 'Informe a procedência do arquivo.' });
-  }
 });
+
+export type PosterInput = z.infer<typeof posterFields>;
+
+export function posterSchema(existing: boolean, editing: boolean) {
+  return posterFields.superRefine((input, ctx) => {
+    if (!existing && !input.lookup_reference && input.year === null) {
+      ctx.addIssue({ code: 'custom', path: ['year'], message: 'Informe um ano com quatro dígitos.' });
+    }
+    if (!existing && !input.lookup_reference && !input.directors.length) {
+      ctx.addIssue({ code: 'custom', path: ['directors'], message: 'Informe a direção do filme.' });
+    }
+    const file = Boolean(input.image_file || input.upload_receipt);
+    if ((!editing && !file && !input.image_url) || (file && input.image_url) || (input.image_file && input.upload_receipt)) {
+      ctx.addIssue({ code: 'custom', path: ['image_url'], message: 'Escolha um arquivo ou informe um link, preenchendo apenas uma opção.' });
+    }
+    if (file && !input.image_source_name) {
+      ctx.addIssue({ code: 'custom', path: ['image_source_name'], message: 'Informe a procedência do arquivo.' });
+    }
+  });
+}
 
 export const uploadSizeSchema = z.string().regex(/^\d{1,8}$/).transform(Number)
   .pipe(z.number().min(1).max(maxImageBytes));

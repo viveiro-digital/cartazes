@@ -9,6 +9,8 @@ const submit = form.querySelector('button[type=submit]');
 const status = document.querySelector('#upload-status');
 let busy = false;
 
+fileInput.addEventListener('change', () => { receipt.value = ''; });
+form.elements.image_url.addEventListener('input', () => { receipt.value = ''; });
 form.addEventListener('formdata', event => event.formData.delete('image_file'));
 form.addEventListener('submit', async event => {
   if (busy) { event.preventDefault(); return; }
