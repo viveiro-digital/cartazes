@@ -5,11 +5,16 @@
   "type": "module",
   "dependencies": {
     "@cartazes/publication": "workspace:*",
+    "colorthief": "3.5.0",
+    "culori": "4.0.2",
     "ipaddr.js": "2.5.0",
     "sharp": "0.35.5",
     "smol-toml": "1.9.1"
   },
   "bin": {
     "cartazes": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/culori": "4.0.1"
   }
 }

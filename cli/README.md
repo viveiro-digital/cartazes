@@ -45,13 +45,19 @@ O modo local confirma a Publicação após o build. Para validar o HTTP, sirva o
 
 ## Retomada e export
 
-- As Matrizes ficam em `<masters>/<sha256>.<ext>` no Mac e em `masters/<sha256>.<ext>` no R2 privado, com o hash em metadados do objeto. Os Derivados usam `p/<sha256-12>/<largura>.jpg`. Novas tentativas reutilizam as chaves e verificam o hash antes de aceitar um objeto existente. Erros da imagem ficam visíveis no editor. Falhas de infraestrutura deixam o trabalho na fila.
+- As Matrizes ficam em `<masters>/<sha256>.<ext>` no Mac e em `masters/<sha256>.<ext>` no R2 privado, com o hash em metadados do objeto. Os Derivados usam `p/<sha256-do-derivado>/<largura>.<avif|jpg>` e `p/<sha256-do-derivado>/share.jpg`. Novas tentativas reutilizam as chaves e verificam o hash antes de aceitar um objeto existente. O Worker serve também as URLs legadas da issue 03. Erros da imagem ficam visíveis no editor. Falhas de infraestrutura deixam o trabalho na fila.
 - Uma revisão da fila é confirmada após o build local ou após o deploy e o commit remotos. Alterações feitas durante a Publicação continuam na fila. Use um checkout e um Mac por ambiente.
 - O site lê `data/archive.sqlite` e verifica `archive_metadata.schema_version`. O dump `data/archive.sql` é determinístico e tem um INSERT por registro. Recrie o banco com `sqlite3 novo.sqlite < data/archive.sql`. O CSV derivado tem uma linha por Cartaz. O export inclui apenas Cartazes publicados com imagem pronta e exclui os caminhos de upload, erros, credenciais e dados EXIF.
 - `/id/<public_id>/` redireciona por meio de um mapa gerado no build. Toda resposta do Worker serve `X-Robots-Tag: noindex`, inclusive redirects, erros e Derivados. `/robots.txt` bloqueia todo o site.
 
+## Derivados e cores
+
+`cartazes derivatives --all` restaura os Derivados registrados no Acervo a partir das Matrizes locais. Use a mesma versão do código e do codificador da Publicação original. O comando valida o hash das Matrizes e confere as URLs calculadas antes de gravar os objetos de cada Reprodução.
+
+O editor permite corrigir as Famílias de cor. A Publicação mantém a correção e preenche as métricas calculadas da Reprodução. A Paleta e as Famílias saem no JSON `color` do SQLite, do dump e do CSV.
+
 ## Contratos para os próximos tickets
 
 - **04** usa `@cartazes/normalize` para a busca e o ETL. A seleção no editor continua gravando o Filme no batch de `savePoster`; `films.slug` inicia nulo e a Publicação o preenche. Acrescente os identificadores externos e a proveniência à projeção explícita de `@cartazes/publication` e ao snapshot D1. Registre alterações nas tabelas novas na fila por Cartaz, caso ocorram fora do batch inicial.
-- **05** amplia `prepareImage` em `cli/src/image.ts`, que recebe os bytes originais e entrega a Matriz e o JPEG com dimensões reais. `reproductions.derivatives` exporta um array de `{ path, width, height, format }`. Atualize a validação da rota `POST /api/publication/images/:id` e o leitor SQLite junto com os novos formatos e caminhos. A coluna `reproductions.color` já está no contrato. Ela fica intacta na atualização atual da imagem.
+- **08** calibra larguras, qualidade e limiares de cor com os Cartazes de teste. Os presets da issue 05 e o uso de Color Thief são provisórios. A Paleta exporta o hexadecimal, a proporção e as coordenadas OKLab de cada cor.
 - **11** grava o JSON de design em `posters.design`, que já sai no SQLite/dump e CSV. A publicação reexporta as edições desse campo pelo trigger de `posters`. `readFilms()` fornece o design à página do Filme.

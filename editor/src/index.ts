@@ -1,8 +1,10 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import { colorFamilies } from '@cartazes/publication';
+import type { ColorFamily } from '@cartazes/publication';
 import { ulid } from 'ulid';
 import { authenticate, loginSchema, sessionSeconds, sign, verify } from './auth.ts';
 import type { AuthConfig } from './auth.ts';
-import { listPosters, savePoster } from './archive.ts';
+import { listPosters, saveColorFamilies, savePoster } from './archive.ts';
 import { authorizeUpload, directUploadScript, readStagedImage, uploadOrigin } from './direct-upload.ts';
 import type { UploadConfig } from './direct-upload.ts';
 import { boundedForm, maxImageBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
@@ -116,6 +118,17 @@ async function handle(request: Request, env: Env) {
   };
 
   if (method === 'GET' && path === '/') return editor();
+  const reproductionId = /^\/cores\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (method === 'POST' && reproductionId) {
+    const form = await boundedForm(request, 4096);
+    const families = [...new Set(form?.getAll('color_family'))];
+    if (!form || families.some(value => typeof value !== 'string' || !Object.hasOwn(colorFamilies, value))) {
+      return editor({}, {}, 422, 'Confira as Famílias de cor.');
+    }
+    const result = await saveColorFamilies(env.DB, reproductionId, families as ColorFamily[]);
+    if (!result.meta.changes) return respond('Reprodução não encontrada.', 404);
+    return redirect('/?salvo=1');
+  }
   if (method === 'POST' && path.startsWith('/cartazes/')) {
     const [token, operation, extra] = path.slice('/cartazes/'.length).split('/');
     const id = await verify(env.SESSION_SECRET, `poster:${session}`, token);

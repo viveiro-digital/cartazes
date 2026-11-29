@@ -1,10 +1,13 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
+import type { ReproductionColor } from '@cartazes/publication';
 import { ulid } from 'ulid';
 import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
 
 export interface PosterRow {
+  reproduction_id: string;
+  color: string;
   title: string;
   year: number | null;
   editorial_status: string;
@@ -15,7 +18,7 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT f.title, f.year, p.editorial_status, r.image_status, r.image_error,
+    SELECT r.id AS reproduction_id, r.color, f.title, f.year, p.editorial_status, r.image_status, r.image_error,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
     FROM posters p
     JOIN films f ON f.id = p.film_id
@@ -65,4 +68,10 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
     if (uploadKey && saved?.upload_key !== uploadKey) await masters.delete(uploadKey);
     if (!saved) throw error;
   }
+}
+
+export async function saveColorFamilies(db: D1Database, id: string, families: ReproductionColor['color_families']) {
+  return db.prepare(`UPDATE reproductions SET color = json_patch(color, ?)
+    WHERE id = ? AND is_displayed = 1`)
+    .bind(JSON.stringify({ color_families: families, design_reviewed: true }), id).run();
 }

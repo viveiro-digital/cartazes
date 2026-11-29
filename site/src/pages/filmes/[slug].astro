@@ -1,4 +1,5 @@
 ---
+import { colorFamilies } from '@cartazes/publication';
 import Page from '../../layouts/Page.astro';
 import { permanentPath, readFilms } from '../../lib/archive.ts';
 
@@ -7,16 +8,41 @@ export function getStaticPaths() {
 }
 
 const { film } = Astro.props;
+const srcset = (format: 'jpeg' | 'avif') => film.variants.filter(item => item.format === format)
+  .map(item => `/${item.path} ${item.width}w`).join(', ');
+const avif = srcset('avif');
+const sizes = '(min-width: 78rem) 41.4rem, (min-width: 46rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 3rem) * .6), calc(100vw - 2 * clamp(1rem, 4vw, 3rem))';
+const zoom = film.derivatives.find(item => item.kind === 'zoom') ?? film.poster;
+const share = film.derivatives.find(item => item.kind === 'share');
+const shareUrl = share && Astro.site && new URL(`/${share.path}`, Astro.site);
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const palette = film.color.palette?.filter(item => /^#[a-f0-9]{6}$/i.test(item.hex));
+const families = film.color.color_families?.filter(family => Object.hasOwn(colorFamilies, family));
+
 const workTypes: Record<string, string> = { fiction: 'Ficção', documentary: 'Documentário', animation: 'Animação' };
 const rights: Record<string, string> = { copyright_not_evaluated: 'Direitos autorais não avaliados' };
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
 ---
 <Page title={film.title}>
+  {shareUrl && <Fragment slot="head">
+    <meta property="og:title" content={film.title} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />
+    <meta property="og:image" content={shareUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={film.alt_text} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </Fragment>}
   <h1>{film.title}</h1>
   <div class="film">
     <figure>
-      <img src={`/${film.poster.path}`} alt={film.alt_text} width={film.poster.width} height={film.poster.height} fetchpriority="high" />
-      <figcaption>{film.caption}</figcaption>
+      <picture>
+        {avif && <source type="image/avif" srcset={avif} sizes={sizes} />}
+        <img src={`/${film.poster.path}`} srcset={srcset('jpeg')} sizes={sizes}
+          alt={film.alt_text} width={film.poster.width} height={film.poster.height} fetchpriority="high" />
+      </picture>
+      <figcaption>{film.caption} <a href={`/${zoom.path}`}>Ampliar cartaz</a></figcaption>
     </figure>
     <dl>
       <dt>Ano</dt><dd>{film.year ?? 'Não registrado'}</dd>
@@ -26,6 +52,17 @@ const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
       {film.work_type && workTypes[film.work_type] && <><dt>Tipo de obra</dt><dd>{workTypes[film.work_type]}</dd></>}
       {film.reproduction_credit && <><dt>Crédito da imagem</dt><dd>{film.reproduction_credit}</dd></>}
       <dt>Direitos</dt><dd>{rights[film.rights_statement] ?? film.rights_statement}{film.rights_holder && ` · ${film.rights_holder}`}</dd>
+      {palette && palette.length > 0 && <><dt>Paleta</dt><dd>
+        <ul class="palette" role="list">
+          {palette.map(item => <li>
+            <svg aria-hidden="true" width="56" height="28" viewBox="0 0 56 28">
+              <rect width="56" height="28" fill={item.hex} />
+            </svg>
+            {item.hex} · {percent.format(item.proportion)}
+          </li>)}
+        </ul>
+      </dd></>}
+      {families && families.length > 0 && <><dt>Famílias de cor</dt><dd>{families.map(family => colorFamilies[family]).join(', ')}</dd></>}
       <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
     </dl>
   </div>
@@ -35,6 +72,9 @@ const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
   figure, dl { margin: 0; }
   img { display: block; max-width: 100%; height: auto; }
   figcaption { margin-block-start: .75rem; white-space: pre-line; }
+  .palette { display: flex; flex-wrap: wrap; gap: .75rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+  .palette li { font-size: .8rem; }
+  .palette svg { display: block; border: 1px solid; }
   dt { font-weight: 600; }
   dd { margin: 0 0 1rem; }
   @media (min-width: 46rem) {

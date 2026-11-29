@@ -1,6 +1,6 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
-import { columns, tables } from '@cartazes/publication';
+import { colorFamilies, columns, derivativePath, tables } from '@cartazes/publication';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
 import { boundedBytes, maxImageBytes } from './input.ts';
@@ -72,10 +72,23 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const idPattern = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const imageExtension = z.enum(['jpg', 'png', 'tif', 'webp']);
-const derivativePath = /^p\/[a-f0-9]{12}\/\d+\.(?:jpg|avif)$/;
 const masterKey = /^masters\/([a-f0-9]{64})\.(jpg|png|tif|webp)$/;
 const masterType = { jpg: 'image/jpeg', png: 'image/png', tif: 'image/tiff', webp: 'image/webp' } as const;
 const dimensions = z.number().int().positive();
+const colorResult = z.object({
+  palette: z.array(z.object({
+    hex: z.string().regex(/^#[a-f0-9]{6}$/i), proportion: z.number().positive().max(1),
+    oklab: z.tuple([z.number().min(0).max(1), z.number().min(-1).max(1), z.number().min(-1).max(1)]),
+  })).min(1).max(6),
+  color_families: z.array(z.custom<string>(value => typeof value === 'string' && Object.hasOwn(colorFamilies, value))).max(11),
+  color_count: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal('4+')]),
+  chromatic_mode: z.enum(['black_and_white', 'monochromatic', 'duotone', 'polychromatic']),
+  temperature: z.enum(['warm', 'cool', 'neutral']),
+  hue_order: z.number().min(0).max(360).nullable(),
+  lightness: z.enum(['light', 'medium', 'dark']),
+  contrast: z.enum(['low', 'medium', 'high']),
+  saturation: z.enum(['desaturated', 'moderate', 'saturated']),
+});
 const imageResult = z.discriminatedUnion('image_status', [
   z.object({ image_status: z.literal('error'), image_error: z.string().min(1).max(300) }),
   z.object({
@@ -84,9 +97,14 @@ const imageResult = z.discriminatedUnion('image_status', [
       sha256, format: imageExtension, bytes: dimensions.max(maxImageBytes),
       width: dimensions, height: dimensions, icc_profile: z.boolean(), bit_depth: dimensions.nullable(),
     }),
+    color: colorResult.optional(),
     derivatives: z.array(z.object({
       path: z.string().regex(derivativePath), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']),
-    })).min(1).max(20),
+      kind: z.enum(['zoom', 'share']).optional(),
+    })).min(1).max(20).refine(items => items.some(item => item.format === 'jpeg' && !item.kind) &&
+      items.every(item => item.path.endsWith(item.kind === 'share' ? '/share.jpg' :
+        `/${item.width}.${item.format === 'jpeg' ? 'jpg' : 'avif'}`) &&
+        (!item.kind || item.format === 'jpeg') && (item.kind !== 'share' || (item.width === 1200 && item.height === 630)))),
   }),
 ]);
 const publicationResult = z.object({
@@ -186,10 +204,17 @@ export async function publicationApi(request: Request, env: PublicationEnv, path
           .first<{ id: string; slug: string | null; title_normalized: string; year: number | null; directors: string }>();
         if (film) {
           const slug = film.slug ?? await chooseSlug(db, film);
+          const color = data.color ? JSON.stringify(data.color) : null;
           await db.batch([
             db.prepare('UPDATE films SET slug = ? WHERE id = ? AND slug IS NULL').bind(slug, film.id),
-            db.prepare(`UPDATE reproductions SET image_status = 'ready', image_error = NULL, master = ?, derivatives = ?
-              WHERE id = ? AND image_status = 'pending'`).bind(JSON.stringify(data.master), JSON.stringify(data.derivatives), id),
+            db.prepare(`UPDATE reproductions SET image_status = 'ready', image_error = NULL, master = ?, derivatives = ?,
+              color = CASE
+                WHEN ? IS NULL THEN color
+                WHEN json_extract(color, '$.design_reviewed') = 1 THEN
+                  CASE WHEN json_type(color, '$.palette') = 'array' THEN color ELSE json_patch(?, color) END
+                ELSE ? END
+              WHERE id = ? AND image_status = 'pending'`).bind(JSON.stringify(data.master), JSON.stringify(data.derivatives),
+                color, color, color, id),
           ]);
         }
       }
@@ -205,7 +230,8 @@ export async function publicationApi(request: Request, env: PublicationEnv, path
     const bytes = await boundedBytes(request, maxImageBytes);
     if (!bytes?.byteLength) return respond({ error: 'Arquivo inválido ou maior que 10 MiB.' }, 400);
     const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
-    if (master && sha !== master[1]) return respond({ error: 'SHA-256 divergente.' }, 400);
+    const expectedSha = master?.[1] ?? /^p\/([a-f0-9]{64})\//.exec(key)?.[1];
+    if (expectedSha && sha !== expectedSha) return respond({ error: 'SHA-256 divergente.' }, 400);
     const contentType = master ? masterType[master[2] as keyof typeof masterType] : key.endsWith('.avif') ? 'image/avif' : 'image/jpeg';
     const object = await bucket.put(key, bytes, {
       onlyIf: { etagDoesNotMatch: '*' },

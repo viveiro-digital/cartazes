@@ -35,4 +35,28 @@ export interface Derivative {
   width: number;
   height: number;
   format: 'jpeg' | 'avif';
+  kind?: 'zoom' | 'share';
+}
+
+export const derivativePath = /^p\/(?:[a-f0-9]{12}\/\d+\.(?:jpg|avif)|[a-f0-9]{64}\/(?:\d+\.(?:jpg|avif)|share\.jpg))$/;
+
+export const colorFamilies = {
+  red: 'Vermelho', orange: 'Laranja', yellow: 'Amarelo', green: 'Verde',
+  blue: 'Azul', purple: 'Roxo', pink: 'Rosa', brown: 'Marrom',
+  black: 'Preto', white: 'Branco', gray: 'Cinza',
+} as const;
+
+export type ColorFamily = keyof typeof colorFamilies;
+
+export interface ReproductionColor {
+  palette: { hex: string; proportion: number; oklab: [number, number, number] }[];
+  color_families: ColorFamily[];
+  color_count: 1 | 2 | 3 | '4+';
+  chromatic_mode: 'black_and_white' | 'monochromatic' | 'duotone' | 'polychromatic';
+  temperature: 'warm' | 'cool' | 'neutral';
+  hue_order: number | null;
+  lightness: 'light' | 'medium' | 'dark';
+  contrast: 'low' | 'medium' | 'high';
+  saturation: 'desaturated' | 'moderate' | 'saturated';
+  design_reviewed?: boolean;
 }

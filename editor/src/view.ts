@@ -1,3 +1,5 @@
+import { colorFamilies } from '@cartazes/publication';
+import type { ReproductionColor } from '@cartazes/publication';
 import type { PosterRow } from './archive.ts';
 
 export function escape(value: unknown) {
@@ -164,13 +166,25 @@ ${directUpload ? '<script src="/envio.js" defer></script>' : ''}
 </div>
 <aside class="queue" aria-labelledby="fila">
 <h2 id="fila" tabindex="-1">Fila de publicação</h2>
-${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li>
+${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
+  const color: Partial<ReproductionColor> = JSON.parse(poster.color);
+  return `<li>
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
   poster.image_status === 'ready' ? 'Imagem pronta' : 'Aguardando publicação'}</span>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
-</li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
+<details>
+<summary>Corrigir Famílias de cor</summary>
+<form method="post" action="/cores/${escape(poster.reproduction_id)}">
+<fieldset><legend>Famílias de cor do cartaz</legend>
+${Object.entries(colorFamilies).map(([key, label]) =>
+  `<label><input type="checkbox" name="color_family" value="${key}"${color.color_families?.includes(key as keyof typeof colorFamilies) ? ' checked' : ''}> ${label}</label>`).join(' ')}
+</fieldset>
+<button type="submit">Salvar cores</button>
+</form>
+</details>
+</li>`; }).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>
 </div>`, true);
 }

@@ -197,6 +197,35 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     { uses: '["reproduction"]', total: 2 },
   ]);
 
+  const colorAction = (await (await get()).text()).match(/action="(\/cores\/[^"]+)"/)?.[1];
+  assert.ok(colorAction);
+  const correction = new FormData();
+  correction.append('color_family', 'blue');
+  assert.equal((await post(colorAction, correction)).status, 303);
+  const pendingId = colorAction.split('/').at(-1);
+  const publicationEnv = { ...env, PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests' };
+  const publication = (path: string, method = 'GET', body?: object) =>
+    worker.fetch(new Request(origin + '/api/publication/' + path, {
+      method, headers: { Authorization: `Bearer ${publicationEnv.PUBLICATION_TOKEN}` },
+      body: body && JSON.stringify(body),
+    }), publicationEnv);
+  const processed = await publication(`images/${pendingId}`, 'POST', {
+    image_status: 'ready',
+    master: { sha256: 'b'.repeat(64), format: 'png', bytes: 12, width: 1, height: 1, icc_profile: false, bit_depth: null },
+    derivatives: [{ path: `p/${'a'.repeat(64)}/1.jpg`, format: 'jpeg', width: 1, height: 1 }],
+    color: {
+      palette: [{ hex: '#ffffff', proportion: 1, oklab: [1, 0, 0] }], color_families: ['white'],
+      color_count: 1, chromatic_mode: 'black_and_white', temperature: 'neutral',
+      hue_order: null, lightness: 'light', contrast: 'low', saturation: 'desaturated',
+    },
+  });
+  assert.equal(processed.status, 200);
+  const snapshot = await (await publication('snapshot')).json();
+  const color = JSON.parse(snapshot.archive.reproductions[0].color);
+  assert.deepEqual(color.color_families, ['blue']);
+  assert.equal(color.design_reviewed, true);
+  assert.equal(color.palette[0].hex, '#ffffff');
+
   const before = verification.mock.callCount();
   for (let attempt = 1; attempt <= 20; attempt++) {
     assert.equal((await login('test-accepted', 'wrong password', '192.0.2.2')).status, attempt <= 5 ? 401 : 429);

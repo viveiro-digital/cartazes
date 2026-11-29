@@ -10,6 +10,7 @@ const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
     <meta name="robots" content="noindex" />
     <title>{title} | Acervo de cartazes</title>
     {canonical && <link rel="canonical" href={canonical} />}
+    <slot name="head" />
   </head>
   <body>
     <a class="skip" href="#conteudo">Pular para o conteúdo</a>
