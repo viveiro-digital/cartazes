@@ -1,0 +1,96 @@
+
+> cartazes@ test /Users/luma/orca/workspaces/cartazes/acervo-24
+> node --test '**/*.test.ts'
+
+Acervo exportado.
+Upload já limpo no R2: uploads/00000000000000000000000000. Matriz conferida no Mac e no HD.
+HD: 1 Matrizes copiadas · 0 já presentes · 0 com divergência · marcador: 2026-11-29T22:46:22.023Z.
+Acervo exportado.
+Upload já limpo no R2: uploads/00000000000000000000000000. Matriz conferida no Mac e no HD.
+HD: 0 Matrizes copiadas · 1 já presentes · 0 com divergência · marcador: 2026-11-29T22:46:22.191Z.
+✔ backup copia e recupera Matrizes, preserva o inode e aceita upload já limpo do R2 (423.883042ms)
+Acervo exportado.
+Matriz divergente no HD: 55e9bb774f3dc9f4e6c8092ad7df4ebc1062e072cd4a5122e6052c4eda8caa4c.png. Execute cartazes fixity.
+HD: 0 Matrizes copiadas · 0 já presentes · 1 com divergência · marcador: 2026-11-29T22:46:22.240Z.
+✔ backup conserva a Matriz divergente e o marcador (247.015125ms)
+Acervo exportado.
+HD: 0 Matrizes copiadas · 0 já presentes · 0 com divergência · marcador: 2026-11-29T22:46:22.490Z.
+✔ backup com HD cheio conserva o marcador e não deixa Matriz parcial (73.980584ms)
+Acervo exportado.
+HD: 1 Matrizes copiadas · 0 já presentes · 0 com divergência · marcador: 2026-11-29T22:46:22.560Z.
+✔ backup mantém o marcador e orienta recuperação de um upload realmente pendente (219.345417ms)
+✔ backup com o HD desmontado só exporta o Acervo (516.512959ms)
+✔ backup recusa destino em pasta local (739.729542ms)
+✔ fixity confere a cópia do HD e denuncia divergência no Mac e no R2 (1665.569625ms)
+✔ cleanup-masters simula e remove somente Matrizes legadas verificadas no Mac, no HD e no R2 (1724.605375ms)
+✔ cleanup-masters preserva o R2 com volume de outro UUID ou pasta local (480.363833ms)
+✔ the dump reconstructs SQLite and a multiline caption changes one physical line (1.309416ms)
+✔ o export grava o CPB literal no SQLite e no CSV (39.880416ms)
+✔ publica variantes orientadas, sem EXIF e com URLs baseadas nos bytes (1944.824958ms)
+✔ recusa uma imagem válida acima de 40 megapixels e uma imagem truncada (79.569166ms)
+✔ reproduções pequenas preservam o tamanho e a paleta inclui branco (73.007083ms)
+✔ transient DNS and HTTP failures remain retryable while stable responses are rejected (9.695708ms)
+✔ falhas do codificador mantêm uma entrada válida recuperável (49.926084ms)
+✔ restauração legada exige largura, tamanho e SHA publicados (25.445834ms)
+✔ classifica dimensões acima do limite de AVIF e formatos fora do contrato como entrada inválida (737.575208ms)
+✔ registra as dimensões produzidas pelo Sharp em altura fracionária (850.871958ms)
+✔ lookup upload exige origem de teste e valida o registro antes de conectar (1321.388166ms)
+✔ Publicação com R2 local preserva uploads e links até conferir Mac e HD (6209.992875ms)
+✔ a exclusão local exige o HD para cópias rastreadas e remove só o inventário do Cartaz (165.245958ms)
+✔ publication reconciles uncertain deploys and rolls back a confirmed deploy before pushing only the export (4156.485167ms)
+✔ a Publicação preserva a imagem pendente e a Matriz temporária após falha do codificador (277.474625ms)
+✔ derivatives --all restaura as Reproduções disponíveis e relata as que faltam (364.993167ms)
+✔ recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump e da Matriz (4695.0455ms)
+Configuração do Access inválida. Defina ACCESS_ISSUER e ACCESS_AUD.
+✔ Access fica desligado por padrão e valida JWTs RS256 com a chave da equipe (192.275958ms)
+✔ the upload and lookup scripts share one page without redeclaring globals (2.539416ms)
+✔ Migração de Coleções preserva endereços e conteúdo existentes (14.806041ms)
+✔ editor rejects a cross-origin write before accessing bindings (4.268041ms)
+✔ editor redirects visitors to login and blocks indexing (0.294458ms)
+Editor request failed Error
+▶ editor queues uploads and links with local D1 and R2 bindings
+  ✔ retirada limpa Derivados atuais e substituídos e preserva objetos compartilhados (241.501875ms)
+  ▶ Coleções preservam a ordem, a revisão e a página após retirada
+    ✔ Coleção despublicada antes de aparecer no site permanece privada (142.419334ms)
+    ✔ slugs longos terminam numa palavra inteira, inclusive com colisão (66.468875ms)
+  ✔ Coleções preservam a ordem, a revisão e a página após retirada (636.664625ms)
+✔ editor queues uploads and links with local D1 and R2 bindings (7535.437917ms)
+ℹ Base de apoio: b15e0c699b2191e7e9b5e56b9b392bdbb0e94eac1466cdfcfeb9a142f979e60b
+Nenhuma diferença nos snapshots.
+ℹ Base de apoio: b1c78a33587e103fbc988c4e70e684f19daff569b56f32eb948b8a08853db88f
+"Janela Vazia" (01M8MQT0E9SHDH7AS3CAK4Q3WN) · ancine:B030000320000 · Registro: "Janela Vazia" → ausente na Base de apoio
+"Título corrigido" (01M8MQT09D34N7E8HQ0MAESJYG) · ancine:B0300003200000 · Título: "Sinal de Água" → "Sinal de Fogo"
+"Título corrigido" (01M8MQT09D34N7E8HQ0MAESJYG) · ancine:B0300003200000 · Ano: null → 2020
+"Título corrigido" (01M8MQT09D34N7E8HQ0MAESJYG) · ancine:B0300003200000 · Duração (min): 12.5 → 12
+ℹ Base de apoio ativa: b1c78a33587e103fbc988c4e70e684f19daff569b56f32eb948b8a08853db88f · 3 filmes.
+ℹ D1, snapshots e bytes de archive.csv, archive.sql e archive.sqlite preservados.
+✔ ranking põe o título exato primeiro e tolera um erro no início do título (1.486875ms)
+✔ casos da spec: Macunaíma, Pixote, Dona Flor e Cidade; Campo (1.266291ms)
+✔ títulos de pontuação exigem correspondência literal completa (0.092ms)
+✔ a CLI monta a Base de apoio com coproduções, CPB literal e resultados reproduzíveis (848.666708ms)
+✔ a CLI recusa CPB fora do contrato antes de escrever o gzip (247.629833ms)
+✔ normalizeTitle folds case and accents, replacing punctuation with word boundaries (1.541208ms)
+✔ normalizeTitle treats ampersands as the Portuguese conjunction (0.768ms)
+✔ displayName tira os nomes da caixa alta e mantém partículas em minúsculas (16.117792ms)
+✔ Lançamento seleciona Coleções de teste publicadas e despublicadas (0.772625ms)
+✔ design vocabulary keeps fixed slugs and offers "não avaliado" and "outro" in every field (9.073291ms)
+✔ public design omits notes, "outro", removed values or fields and empty fields and shows current labels (2.9255ms)
+✔ a stored value removed from the vocabulary stays selectable until replaced (1.635708ms)
+✔ busca tolera erros no título e na direção, e combina texto, cor e Família (5.781666ms)
+✔ o seletor soma quantidade × proximidade abaixo do corte e exige pelo menos 5% (0.505167ms)
+✔ exige cada cor e cada Família e ordena pela soma das pontuações OKLab (0.811333ms)
+✔ o endereço público aparece literalmente só na configuração do site (34.562208ms)
+✔ the static site paginates ready posters and gives each film a way back to its card (2684.755334ms)
+✔ the sitemap gives lastmod only where every listed film has a change date (0.733542ms)
+✔ apenas o HTML da galeria permite scripts e conexões da própria origem (28.204542ms)
+✔ HTML revalida com o ETag dos assets e mantém no-store sem validador (1.870167ms)
+✔ permanent URLs and plain HTTP return a noindex 301 and assets and misses inherit the security headers (1.131542ms)
+✔ URLs preservam cores e Famílias e normalizam grafias legadas até o limite conjunto de três (1.102667ms)
+ℹ tests 58
+ℹ suites 0
+ℹ pass 58
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9737.648

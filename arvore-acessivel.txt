@@ -1,0 +1,7 @@
+- list "Cores selecionadas":
+  - listitem:
+    - 'button "Remover #e63b2e"': "#e63b2e ×"
+  - listitem:
+    - 'button "Remover #1f1f1f"': "#1f1f1f ×"
+  - listitem:
+    - button "Remover Vermelho": Vermelho ×
