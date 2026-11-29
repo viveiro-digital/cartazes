@@ -2,7 +2,6 @@ import { normalizeTitle } from '@cartazes/normalize';
 import { minimumSwatch, toOKLab } from '../lib/gallery-search.ts';
 import { readFilms } from '../lib/archive.ts';
 import type { GalleryEntry } from '../lib/gallery-data.ts';
-import { galleryFacetValues } from '../lib/gallery-facets.ts';
 
 export function GET() {
   const entries = readFilms().map(film => {
@@ -19,11 +18,6 @@ export function GET() {
       ]))].join(' ')),
     ];
     if (film.altTitles.length) entry[7] = film.altTitles.map(normalizeTitle);
-    const facets = galleryFacetValues(film);
-    if (Object.keys(facets).length) {
-      entry[7] ??= null;
-      entry[8] = facets;
-    }
     return entry;
   });
   return Response.json(entries);

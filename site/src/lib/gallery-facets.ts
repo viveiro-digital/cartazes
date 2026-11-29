@@ -1,12 +1,9 @@
 import { designEntries, designFields, designOptions, other, readDesign } from '@cartazes/publication/design';
 import type { PublishedFilm } from './archive.ts';
 import type { GalleryFacetValues } from './gallery-data.ts';
+import config from '../../../config/vocabularies.json' with { type: 'json' };
 
-const decades = [
-  { param: 'decada-filme', label: 'Década do Filme', key: 'year' },
-  { param: 'decada-peca', label: 'Década da peça', key: 'poster_year' },
-] as const;
-const designParam = (key: string) => key === 'technique' ? 'tecnica' : key;
+export const decades = config.decades as { param: string; label: string; key: 'year' | 'poster_year' }[];
 
 export function galleryFacetValues(film: Pick<PublishedFilm, 'year' | 'poster_year' | 'design'>): GalleryFacetValues {
   const values: GalleryFacetValues = {};
@@ -15,7 +12,7 @@ export function galleryFacetValues(film: Pick<PublishedFilm, 'year' | 'poster_ye
     if (year !== null) values[param] = String(Math.floor(year / 10) * 10);
   }
   for (const { field, value } of designEntries(readDesign(film.design))) {
-    if (value.slug !== other.slug) values[designParam(field.key)] = value.slug;
+    if (value.slug !== other.slug) values[field.param] = value.url_slug ?? value.slug;
   }
   return values;
 }
@@ -36,10 +33,11 @@ export function galleryFacets(films: Pick<PublishedFilm, 'year' | 'poster_year' 
         .map(slug => ({ slug, label: `Década de ${slug}` })),
     })),
     ...designFields.map(field => {
-      const param = designParam(field.key);
+      const { param } = field;
       return {
         param, label: field.label, radios: !field.values,
-        options: designOptions(field).filter(({ slug }) => available.get(param)?.has(slug)),
+        options: designOptions(field).map(({ slug, url_slug, label }) => ({ slug: url_slug ?? slug, label }))
+          .filter(({ slug }) => available.get(param)?.has(slug)),
       };
     }),
   ].filter(facet => facet.options.length);

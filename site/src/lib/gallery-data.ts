@@ -1,7 +1,11 @@
 import type { ColorFamily } from '@cartazes/publication';
 
 export type Swatch = [l: number, a: number, b: number, proportion: number];
-export type GalleryEntry = [id: string, title: string, year: number | null, directors: string, palette: Swatch[], families: ColorFamily[], credits?: string, altTitles?: string[] | null, facets?: GalleryFacetValues];
+export type GalleryEntry = [id: string, title: string, year: number | null, directors: string, palette: Swatch[], families: ColorFamily[], credits?: string, altTitles?: string[]];
+export interface GalleryFacetIndex {
+  facets: [param: string, slugs: string[]][];
+  posters: Record<string, number[]>;
+}
 export type GalleryFacetValues = Record<string, string>;
 export type GalleryCard = [
   id: string, slug: string, title: string, year: number | null, caption: string, alt: string,

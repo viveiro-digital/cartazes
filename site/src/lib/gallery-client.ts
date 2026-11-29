@@ -2,7 +2,7 @@
 
 import { colorFamilies, type ColorFamily } from '@cartazes/publication';
 import { hexColorFamily } from './gallery-color.ts';
-import type { GalleryCard, GalleryEntry, GalleryFilters } from './gallery-data.ts';
+import type { GalleryCard, GalleryEntry, GalleryFacetIndex, GalleryFilters } from './gallery-data.ts';
 import { galleryBatchSize, galleryPageSize, galleryQuery, galleryTitle, maxGalleryColors, posterAnchor, readGalleryFilters, writeGalleryColors } from './gallery.ts';
 
 const defaultColor = '#ffffff';
@@ -48,6 +48,7 @@ function enhance(gallery: HTMLElement) {
   const staticCanonical = canonical?.href;
   const staticCards = new Map(Array.from(list.children, card => [card.querySelector('a')!.id, card]));
   let cardRequest: Promise<{ cards: GalleryCard[]; byId: Map<string, GalleryCard> }> | undefined;
+  let facetRequest: Promise<GalleryFacetIndex> | undefined;
   let searchRequest: ReturnType<typeof loadSearch> | undefined;
   let renderVersion = 0;
   let active = false;
@@ -55,6 +56,14 @@ function enhance(gallery: HTMLElement) {
   let shown = 0;
 
   const readFilters = () => readGalleryFilters(new URLSearchParams(location.search), facetOptions);
+
+  function loadFacets() {
+    facetRequest ??= fetchJson<GalleryFacetIndex>('/gallery-facets.json').catch(error => {
+      facetRequest = undefined;
+      throw error;
+    });
+    return facetRequest;
+  }
 
   function syncFacetControls(values: GalleryFilters['facets']) {
     for (const control of facetControls) {
@@ -168,14 +177,16 @@ function enhance(gallery: HTMLElement) {
         cards, byId: new Map(cards.map(card => [card[0], card])),
       })).catch(error => { cardRequest = undefined; throw error; });
       if (filtered) searchRequest ??= loadSearch().catch(error => { searchRequest = undefined; throw error; });
-      const [{ cards, byId }, search] = await Promise.all([cardRequest, filtered ? searchRequest : undefined]);
+      const [{ cards, byId }, search, facetIndex] = await Promise.all([
+        cardRequest, filtered ? searchRequest : undefined, hasFacets ? loadFacets() : undefined,
+      ]);
       if (version !== renderVersion) return;
 
       const start = filtered ? 0 : (page - 1) * galleryPageSize;
       let matches = cards;
       if (search) {
         matches = [];
-        for (const [id] of search(filters)) {
+        for (const [id] of search(filters, facetIndex)) {
           const card = byId.get(id);
           if (card) matches.push(card);
         }
@@ -250,6 +261,11 @@ function enhance(gallery: HTMLElement) {
     const next = filters.families.includes(family)
       ? filters.families.filter(value => value !== family) : [...filters.families, family];
     apply({ ...filters, families: next });
+  });
+  facets?.addEventListener('toggle', () => {
+    if (facets.open) void loadFacets().catch(() => {
+      // Selecting a Recorte retries the request and shows the recovery control if it fails.
+    });
   });
   facets?.addEventListener('change', () => {
     const data = new FormData(form);

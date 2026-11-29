@@ -155,14 +155,19 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.doesNotMatch(home, /<script[^>]* src="https?:\/\//i);
     assert.match(home, /<form hidden/);
     const index = JSON.parse(output('gallery-index.json'));
+    const { facets, posters } = JSON.parse(output('gallery-facets.json'));
     assert.equal(index.length, 14);
     assert.ok(index.every(([id]: [string]) => id !== '0000015' && id !== '0000016'));
     assert.deepEqual(index[12][4].map((swatch: number[]) => swatch[3]), [.9998]);
     assert.equal(index[12][1], 'filme 13');
-    assert.deepEqual(index[12][8], {
-      'decada-filme': '2000', 'decada-peca': '2000', title_lettering: 'mao', tecnica: 'colagem', has_tagline: 'absent',
-    });
-    assert.doesNotMatch(output('gallery-index.json'), /Nota reservada|retirado|other/);
+    assert.deepEqual(facets, [
+      ['decada', ['2000']], ['decada-peca', ['2000']], ['letreiro', ['mao']], ['tecnica', ['colagem']], ['slogan', ['nao']],
+    ]);
+    assert.deepEqual(posters['0000013'], [1, 1, 1, 1, 1]);
+    assert.deepEqual(posters['0000001'], [1, 1, 0, 0, 0]);
+    assert.doesNotMatch(output('gallery-facets.json'), /Nota reservada|retirado|other/);
+    assert.equal(posters['0000015'], undefined);
+    assert.equal(posters['0000016'], undefined);
     const find = createGallerySearch(index);
     assert.deepEqual(find({ query: 'orbita grafica', colors: [], families: [] }).map(entry => entry[0]).sort(), ['0000001', '0000013']);
     assert.equal(find({ query: 'agente pendente', colors: [], families: [] }).length, 0);
@@ -172,8 +177,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     const second = output('pagina/2/index.html');
     for (const page of [home, second]) {
       assert.match(page, /<select[^>]*name="tecnica"[\s\S]*<option value="colagem"[^>]*>Colagem/);
-      assert.match(page, /type="radio" name="has_tagline" value="absent"/);
-      assert.doesNotMatch(page, /name="(?:layout|photo_treatment)"|value="(?:retirado|other|pintura|gravura|present)"/);
+      assert.match(page, /type="radio" name="slogan" value="nao"/);
+      assert.doesNotMatch(page, /name="(?:composicao|tratamento-foto|layout|photo_treatment)"|value="(?:retirado|other|pintura|gravura|sim|present)"/);
     }
     assert.match(second, /<title>Galeria de cartazes — Página 2 \| Acervo de cartazes<\/title>/);
     assert.match(second, /name="description" content="Explore a página 2 de 2/);

@@ -12,10 +12,10 @@ test('apenas o HTML da galeria permite scripts e conexões da própria origem', 
   const old = await worker.fetch(new Request('https://site.test/?cor=%23E63B2E&familia=red&q=filme'), env);
   assert.equal(old.status, 308);
   assert.equal(old.headers.get('Location'), 'https://site.test/?cor=e63b2e&familia=vermelho&q=filme');
-  for (const path of ['/gallery-cards.json', '/gallery-index.json', '/filmes/cartaz/', '/colecoes/teste/']) {
+  for (const path of ['/gallery-cards.json', '/gallery-index.json', '/gallery-facets.json', '/filmes/cartaz/', '/colecoes/teste/']) {
     const response = await worker.fetch(new Request(`https://site.test${path}`), env);
     assert.doesNotMatch(response.headers.get('Content-Security-Policy')!, /script-src|connect-src/);
-    if (path === '/gallery-index.json') assert.equal(response.headers.get('Cache-Control'), 'public, no-cache');
+    if (path.endsWith('.json')) assert.equal(response.headers.get('Cache-Control'), 'public, no-cache');
   }
 });
 

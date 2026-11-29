@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { colorScore, createGallerySearch, toOKLab } from '../src/lib/gallery-search.ts';
-import type { GalleryEntry, GalleryFilters, Swatch } from '../src/lib/gallery-data.ts';
+import type { GalleryEntry, GalleryFacetIndex, GalleryFilters, Swatch } from '../src/lib/gallery-data.ts';
 
 const red = toOKLab('#c21825')!;
 const blue = toOKLab('#276ba6')!;
@@ -74,18 +74,23 @@ test('intersecta cor, busca, técnica e década mantendo a ordenação da galeri
   const red: Swatch = [...toOKLab('#e63b2e')!, .8];
   const blue: Swatch = [...toOKLab('#164299')!, .8];
   const entries: GalleryEntry[] = [
-    ['1', 'filme certo', 1976, '', [red], ['red'], '', null, { tecnica: 'colagem', 'decada-filme': '1970' }],
-    ['2', 'filme azul', 1976, '', [blue], ['blue'], '', null, { tecnica: 'colagem', 'decada-filme': '1970' }],
-    ['3', 'filme antigo', 1966, '', [red], ['red'], '', null, { tecnica: 'colagem', 'decada-filme': '1960' }],
-    ['4', 'filme pintado', 1976, '', [red], ['red'], '', null, { tecnica: 'pintura', 'decada-filme': '1970' }],
-    ['5', 'outro titulo', 1976, '', [red], ['red'], '', null, { tecnica: 'colagem', 'decada-filme': '1970' }],
+    ['1', 'filme certo', 1976, '', [red], ['red']],
+    ['2', 'filme azul', 1976, '', [blue], ['blue']],
+    ['3', 'filme antigo', 1966, '', [red], ['red']],
+    ['4', 'filme pintado', 1976, '', [red], ['red']],
+    ['5', 'outro titulo', 1976, '', [red], ['red']],
     ['6', 'filme sem recortes', null, '', [red], ['red']],
   ];
   const find = createGallerySearch(entries);
-  const filters: GalleryFilters = {
-    query: '', colors: ['#e63b2e'], families: [], facets: { tecnica: 'colagem', 'decada-filme': '1970' },
+  const index: GalleryFacetIndex = {
+    facets: [['tecnica', ['colagem', 'pintura']], ['decada', ['1960', '1970']]],
+    posters: { '1': [1, 2], '2': [1, 2], '3': [1, 1], '4': [2, 2], '5': [1, 2] },
   };
-  assert.deepEqual(find(filters).map(([id]) => id), ['1', '5']);
-  assert.deepEqual(find({ ...filters, query: 'film' }).map(([id]) => id), ['1']);
-  assert.deepEqual(find({ ...filters, colors: [], families: ['blue'] }).map(([id]) => id), ['2']);
+  const filters: GalleryFilters = {
+    query: '', colors: ['#e63b2e'], families: [], facets: { tecnica: 'colagem', 'decada': '1970' },
+  };
+  assert.deepEqual(find(filters, index).map(([id]) => id), ['1', '5']);
+  assert.deepEqual(find({ ...filters, facets: { tecnica: 'retirado' } }, index), []);
+  assert.deepEqual(find({ ...filters, query: 'film' }, index).map(([id]) => id), ['1']);
+  assert.deepEqual(find({ ...filters, colors: [], families: ['blue'] }, index).map(([id]) => id), ['2']);
 });
