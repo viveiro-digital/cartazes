@@ -253,9 +253,9 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const lookupEnv = { ...env, LOOKUP_WRITE_ENV: 'test', LOOKUP_UPLOAD_TOKEN: 'synthetic-lookup-token-for-testing',
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-testing' };
   const lookupRecord = {
-    key: 'ancine:B000123456789', title: 'Sinal de Água', title_normalized: 'sinal de agua',
+    key: 'ancine:B0300003200000', title: 'Sinal de Água', title_normalized: 'sinal de agua',
     title_source: 'ancine', year: null, directors: [], countries: ['AR', 'BR'],
-    work_type: 'fiction', runtime_min: 12.5, ids: { ancine: 'B000123456789' }, poster_suggestions: [],
+    work_type: 'fiction', runtime_min: 12.5, ids: { ancine: 'B0300003200000' }, poster_suggestions: [],
   };
   const records = JSON.stringify([lookupRecord]);
   const gzip = gzipSync(records);
@@ -313,7 +313,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const ficha = `/filmes/${linkage!.film_id}`;
   assert.equal((await post(await action(), upload, lookupEnv)).headers.get('Location'), ficha);
   const fichaResponse = await worker.fetch(new Request(origin + ficha, { headers: { Cookie: cookie } }), lookupEnv);
-  assert.match(await fichaResponse.text(), /CPB \(ANCINE\) <code>B000123456789<\/code>/);
+  assert.match(await fichaResponse.text(), /CPB \(ANCINE\) <code>B0300003200000<\/code>/);
   assert.equal((await putLookup(gzip)).status, 204);
   const alternateGzip = Buffer.from(gzip);
   alternateGzip[9] ^= 1; // Identical JSON with a different gzip header.
