@@ -1,0 +1,51 @@
+import type { Env } from './env.ts';
+import { redirect, respond } from './http.ts';
+import { authorizePosterUpload, showEditor, submitPoster } from './posters.ts';
+import { login, logout, readSession, showLogin } from './session.ts';
+import { directUploadScript } from './upload-client.ts';
+
+export type { Env } from './env.ts';
+
+async function handle(request: Request, env: Env) {
+  const { origin, pathname: path } = new URL(request.url);
+  const { method } = request;
+
+  if (method !== 'GET' && request.headers.get('Origin') !== origin) {
+    return respond('Origem da requisição recusada.', 403);
+  }
+  if (method === 'GET') {
+    switch (path) {
+      case '/robots.txt':
+        return respond('User-agent: *\nDisallow: /\n', 200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      case '/entrar':
+        return showLogin(env);
+      case '/envio.js':
+        return respond(directUploadScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+    }
+  }
+  if (method === 'POST' && path === '/entrar') return login(request, env);
+
+  const session = await readSession(request, env);
+  if (!session) return redirect('/entrar');
+
+  if (method === 'GET' && path === '/') return showEditor(request, env, session);
+  if (method === 'POST' && path === '/sair') return logout(env, session);
+  if (method === 'POST' && path.startsWith('/cartazes/')) {
+    const [token, action, extra] = path.slice('/cartazes/'.length).split('/');
+    if (action === undefined) return submitPoster(request, env, session, token);
+    if (action === 'upload' && extra === undefined) return authorizePosterUpload(request, env, session, token);
+  }
+
+  return respond('Página não encontrada.', 404);
+}
+
+export default {
+  async fetch(request: Request, env: Env) {
+    try {
+      return await handle(request, env);
+    } catch (error) {
+      console.error('Editor request failed', error instanceof Error ? error.name : 'Unknown error');
+      return respond('O editor não conseguiu concluir a operação. Tente novamente.', 500);
+    }
+  },
+};
