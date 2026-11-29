@@ -1,3 +1,4 @@
+import { tmdbImageOrigin } from '@cartazes/lookup';
 import { colorFamilies } from '@cartazes/publication';
 import type { ColorFamily } from '@cartazes/publication';
 import { ulid } from 'ulid';
@@ -34,7 +35,7 @@ async function editorResponse(request: Request, env: Env, session: string, origi
 
   const saved = new URL(request.url).searchParams.get('salvo');
   const connect = origin ? `'self' ${origin}` : "'self'";
-  const headers = { 'Content-Security-Policy': `${pagePolicy}; connect-src ${connect}` };
+  const headers = { 'Content-Security-Policy': `${pagePolicy}; connect-src ${connect}${env.LOOKUP ? "; img-src 'self' " + tmdbImageOrigin : ''}` };
   const render = async (
     data: Record<string, unknown> = initial,
     errors: Record<string, string[]> = {},

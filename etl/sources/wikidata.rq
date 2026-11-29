@@ -1,0 +1,12 @@
+SELECT ?film ?title ?date ?director ?directorLabel ?tmdb ?documentary ?animation WHERE {
+  ?film wdt:P495 wd:Q155; wdt:P31/wdt:P279* wd:Q11424; rdfs:label ?title.
+  FILTER(LANG(?title) IN ("pt", "pt-br"))
+  OPTIONAL { ?film wdt:P577 ?date. }
+  OPTIONAL {
+    ?film wdt:P57 ?director. ?director rdfs:label ?directorLabel.
+    FILTER(LANG(?directorLabel) IN ("pt", "en"))
+  }
+  OPTIONAL { ?film wdt:P4947 ?tmdb. }
+  BIND(EXISTS { ?film wdt:P31/wdt:P279* wd:Q93204 } AS ?documentary)
+  BIND(EXISTS { ?film wdt:P31/wdt:P279* wd:Q202866 } AS ?animation)
+}

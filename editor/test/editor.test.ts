@@ -15,6 +15,7 @@ import type { Snapshot } from '@cartazes/publication';
 import { archiveDump, exportArchive } from '../../cli/src/export.ts';
 import { passwordHash, toHex } from '../src/auth.ts';
 import worker from '../src/index.ts';
+import { readLookup } from '../src/lookup.ts';
 import { GET as galleryIndex } from '../../site/src/pages/gallery-index.json.ts';
 import type { GalleryEntry } from '../../site/src/lib/gallery-data.ts';
 import { createGallerySearch } from '../../site/src/lib/gallery-search.ts';
@@ -249,7 +250,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.match(html, /2 cartazes aguardando publicação/);
   assert.match(html, /Maré de Papel/);
   assert.match(html, /O Farol da Serra/);
-  assert.doesNotMatch(html, /Reprodução/);
+  assert.doesNotMatch(html, /Editar Reprodução/);
 
   const queue = await env.DB.prepare(`
     SELECT f.title_normalized, p.is_test, r.is_displayed, r.upload_key, r.input_url
@@ -764,6 +765,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
           'Content-Type': req.headers['content-type'] ?? '',
           'Content-Length': req.headers['content-length'] ?? '',
           'X-Gzip-SHA256': String(req.headers['x-gzip-sha256'] ?? ''),
+          ...(req.headers['x-lookup-tmdb-fetched-at'] ? { 'X-Lookup-TMDB-Fetched-At': String(req.headers['x-lookup-tmdb-fetched-at']) } : {}),
         },
         body: chunks.length ? new Uint8Array(Buffer.concat(chunks)) : undefined,
       }), lookupEnv);
@@ -859,6 +861,55 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.delete('lookup_reference');
   upload.set('year', '2024');
   upload.set('directors', 'ANA LUZ');
+
+  const wiki = {
+    ...lookupRecord, key: 'wikidata:Q9001', ids: { wikidata: 'Q9001', tmdb: '70001' },
+    title: 'Cais da Gaveta', title_normalized: 'cais da gaveta', title_source: 'wikidata',
+    year: 1985, directors: ['Ana da Luz'], poster_suggestions: ['/sintetico.jpg'],
+    tmdb_fetched_at: new Date().toISOString(),
+  };
+  const wikiJson = JSON.stringify([wiki]);
+  const wikiVersion = createHash('sha256').update(wikiJson).digest('hex');
+  await writeFile(lookupPath, gzipSync(wikiJson));
+  await runLookup('upload', editorOrigin, lookupPath);
+  const lookupUrl = origin + '/base-de-apoio';
+  const fromBase = () => worker.fetch(new Request(lookupUrl, { headers: { Cookie: cookie } }), lookupEnv);
+  assert.equal((await fromBase()).headers.get('X-Lookup-TMDB-Fetched-At'), wiki.tmdb_fetched_at);
+  const wikiForm = new FormData();
+  for (const [name, value] of upload) wikiForm.append(name, value);
+  wikiForm.set('lookup_reference', `tmdb:${wikiVersion}:1:${Buffer.byteLength(JSON.stringify(wiki))}`);
+  wikiForm.set('title', wiki.title);
+  wikiForm.set('year', String(wiki.year));
+  wikiForm.set('directors', 'Ana da Luz');
+  wikiForm.set('image_url', 'https://media.themoviedb.org/t/p/original/sintetico.jpg');
+  assert.equal((await post(await action(), wikiForm, lookupEnv)).status, 303);
+  const wikiLink = await env.DB.prepare("SELECT film_id, snapshot FROM external_ids WHERE source = 'wikidata' AND external_id = 'Q9001'")
+    .first<{ film_id: string; snapshot: string }>();
+  assert.ok(wikiLink);
+  const { tmdb_fetched_at: _fetched, ...snapshotWiki } = wiki;
+  assert.deepEqual(JSON.parse(wikiLink.snapshot), { ...snapshotWiki, poster_suggestions: [] });
+  assert.deepEqual((await env.DB.prepare("SELECT name, provenance FROM sources WHERE name = 'tmdb'").all()).results,
+    [{ name: 'tmdb', provenance: 'tmdb_api' }]);
+  assert.equal((await (await api('status')).json() as { pending: { title: string; restricted: number }[] })
+    .pending.find(item => item.title === wiki.title)?.restricted, 1);
+  const matchWiki = await worker.fetch(new Request(origin + '/base-de-apoio/vinculos', {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie },
+    body: JSON.stringify([{ ids: wiki.ids, title_normalized: 'grafia alterada', year: wiki.year }]),
+  }), lookupEnv);
+  assert.deepEqual(await matchWiki.json(), [wikiLink.film_id]);
+  await writeFile(lookupPath, gzipSync(JSON.stringify([{ ...wiki, year: 1986 }])));
+  assert.match((await diff()).stdout, /wikidata:Q9001 · Ano: 1985 → 1986/);
+  const lookupClock = t.mock.method(Date, 'now', () => Date.parse(wiki.tmdb_fetched_at) + 185 * 86_400_000);
+  try {
+    assert.equal((await readLookup(lookupEnv)).status, 410);
+    await worker.scheduled(undefined, lookupEnv);
+    assert.equal((await readLookup(lookupEnv)).status, 410);
+    assert.equal(await env.LOOKUP!.head(`tmdb-lookup-${wikiVersion}.json.gz`), null);
+    assert.equal(await env.LOOKUP!.head(`tmdb-lookup-${wikiVersion}.json`), null);
+    assert.ok(await env.LOOKUP!.head(`lookup-${nextVersion}.json.gz`));
+  } finally {
+    lookupClock.mock.restore();
+  }
 
   const before = verification.mock.callCount();
   for (let attempt = 1; attempt <= 20; attempt++) {
@@ -1440,6 +1491,24 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal(new Set(siblings.slice(1).map(row => row.public_id)).size, 2);
     assert.deepEqual(await env.DB.prepare('SELECT id, public_id, title FROM films WHERE id = ?').bind(film.id).first(),
       { id: film.id, public_id: film.public_id, title: 'Espelho de Papel' });
+
+    const tmdbUrl = 'https://media.themoviedb.org/t/p/original/adicional-sintetico.jpg';
+    const tmdbAdditional = newForm({ ...fields, source_url: '', caption: 'Adicional TMDB', image_url: tmdbUrl });
+    assert.equal((await post(await formAction(additionalPath), tmdbAdditional)).status, 303);
+    const tmdbRow = await env.DB.prepare(`SELECT p.id AS poster_id, r.id AS reproduction_id, s.name, s.provenance
+      FROM posters p JOIN reproductions r ON r.poster_id = p.id JOIN sources s ON s.reproduction_id = r.id
+      WHERE p.film_id = ? AND p.is_primary = 0 AND r.input_url = ?`)
+      .bind(film.id, tmdbUrl).first<{ poster_id: string; reproduction_id: string; name: string; provenance: string }>();
+    assert.ok(tmdbRow);
+    assert.equal(tmdbRow.name, 'tmdb');
+    assert.equal(tmdbRow.provenance, 'tmdb_api');
+    const publicationStatus = await (await api('status')).json() as { pending: { id: string; restricted: number }[] };
+    assert.equal(publicationStatus.pending.find(item => item.id === tmdbRow.reproduction_id)?.restricted, 1);
+    assert.equal((await ready(tmdbRow.reproduction_id)).status, 409);
+    const published = (await snapshotNow()).archive.posters;
+    assert.ok(published.some(item => item.id === poster.id));
+    assert.ok(!published.some(item => item.id === tmdbRow.poster_id));
+    assert.equal((await post(await formAction(additionalPath), tmdbAdditional)).status, 409);
   });
 
   const logout = await worker.fetch(new Request(origin + '/sair', {

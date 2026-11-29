@@ -37,3 +37,11 @@ shasum -a 256 -c /caminho/para/cartazes/etl/sources/ancine.sha256
 ```
 
 A [política de segurança](SECURITY.md) descreve como relatar problemas. O [guia de configuração do GitHub](docs/github-security.md) lista as etapas administrativas.
+
+## Atribuição do TMDB
+
+<a href="https://www.themoviedb.org/"><img src="editor/brand/tmdb.svg" alt="The Movie Database (TMDB)" width="77" height="10"></a>
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+O SVG é a variante oficial [Alt short (blue)](https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg), publicada na [página de logos e atribuição](https://www.themoviedb.org/about/logos-attribution). O TMDB detém os direitos da marca. O uso do logo neste projeto segue os [termos da API](https://www.themoviedb.org/api-terms-of-use) e as [orientações da marca](https://developer.themoviedb.org/docs/faq).

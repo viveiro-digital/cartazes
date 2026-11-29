@@ -222,6 +222,7 @@ jq --arg name "$editor" --arg account "$account" --arg repo "$checkout" \
   --arg prefix "$prefix" --arg db "$db" --arg email "$email" '
   del(."$schema") | .name=$name | .account_id=$account | .workers_dev=true |
   .observability.enabled=true | .main=($repo+"/editor/"+.main) |
+  (if .assets.directory then .assets.directory=($repo+"/editor/"+.assets.directory) else . end) |
   .d1_databases[0] += {database_name:$name,database_id:$db,migrations_dir:($repo+"/editor/migrations")} |
   .r2_buckets |= map(.bucket_name=($prefix+"-"+(.binding | ascii_downcase))) |
   .vars={TURNSTILE_SITE_KEY:"1x00000000000000000000AA",LOOKUP_WRITE_ENV:"test",EDITOR_EMAIL:$email,

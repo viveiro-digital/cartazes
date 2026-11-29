@@ -6,7 +6,7 @@ import { editPosterDesign, showDesignNotes } from './design.ts';
 import { editFilm } from './films.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
-import { lookupMatches, lookupUpload, readLookup } from './lookup.ts';
+import { expireLookupCache, lookupMatches, lookupUpload, readLookup } from './lookup.ts';
 import { lookupScript } from './lookup-client.ts';
 import { authorizePosterUpload, showEditor, submitColorFamilies, submitPoster } from './posters.ts';
 import { editRights } from './rights.ts';
@@ -88,6 +88,9 @@ async function handle(request: Request, env: Env) {
 }
 
 export default {
+  async scheduled(_event: unknown, env: Env) {
+    if (env.LOOKUP) await expireLookupCache(env.LOOKUP);
+  },
   async fetch(request: Request, env: Env) {
     if (accessMode(env) === 'invalid') {
       console.error('Configuração do Access inválida. Defina ACCESS_ISSUER e ACCESS_AUD.');

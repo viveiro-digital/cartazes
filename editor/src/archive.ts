@@ -1,4 +1,5 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import { tmdbImageOrigin } from '@cartazes/lookup';
 import type { LookupRecord } from '@cartazes/lookup';
 import { normalizeTitle } from '@cartazes/normalize';
 import { defaultRightsStatement } from '@cartazes/publication/rights';
@@ -79,7 +80,8 @@ export async function repeatedSources(db: D1Database, input: PosterInput, edited
   const { results } = await db.prepare(`SELECT DISTINCT p.id, f.title, p.caption
     FROM sources s LEFT JOIN reproductions r ON r.id = s.reproduction_id
     JOIN posters p ON p.id = coalesce(s.poster_id, r.poster_id) JOIN films f ON f.id = p.film_id
-    WHERE s.url IN (SELECT value FROM json_each(?)) AND p.id IS NOT ?
+    WHERE (s.url IN (SELECT value FROM json_each(?1)) OR r.input_url IN (SELECT value FROM json_each(?1)))
+      AND p.id IS NOT ?2
     ORDER BY p.id`).bind(JSON.stringify(urls), editedId).all<{ id: string; title: string; caption: string | null }>();
   return results;
 }
@@ -107,6 +109,11 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
   const uploadKey = staged || bytes ? `uploads/${replacement ? ulid() : reproductionId}` : null;
+  const hostname = URL.parse(input.image_url)?.hostname ?? '';
+  const fromTmdb = /(?:^|\.)(?:tmdb|themoviedb)\.org$/.test(hostname);
+  const snapshot = lookup && JSON.stringify({
+    ...lookup, poster_suggestions: [], tmdb_fetched_at: undefined,
+  });
   const draft = input.year === null || !input.directors.length;
   const active = 'EXISTS (SELECT 1 FROM posters WHERE id = ? AND withdrawn_at IS NULL)';
   const sourceUrl = input.source_url || null;
@@ -128,10 +135,13 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, alt_titles, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .bind(filmId, newPublicId(), input.title, normalizeTitle(input.title), JSON.stringify(input.alt_titles), input.year, JSON.stringify(input.directors),
-            input.year !== null && lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
-            lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
-        ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
-          VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
+            input.year !== null && lookup?.year === input.year ? (lookup.ids.ancine ? 'production' : 'release') : 'unknown', JSON.stringify(lookup?.countries ?? []),
+            lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? lookup.ids.ancine ? 'ancine' : 'wikidata' : 'unknown'),
+        ...(['ancine', 'wikidata'] as const).flatMap(source => {
+          const externalId = lookup?.ids[source];
+          return externalId ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
+            VALUES (?, ?, ?, ?, ?)`).bind(ulid(), filmId, source, externalId, snapshot)] : [];
+        }),
       ] : []),
       ...(editing ? [
         db.prepare('UPDATE posters SET caption = ?, alt_text = ? WHERE id = ? AND withdrawn_at IS NULL')
@@ -155,10 +165,11 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url, is_displayed, replacement, reproduction_credit)
           SELECT ?, ?, 'pending', ?, ?, ?, ?, ? WHERE ${active}`)
           .bind(reproductionId, posterId, uploadKey, input.image_url || null, editing ? 0 : 1, editing ? 1 : 0, input.reproduction_credit || null, posterId),
-        db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
-          SELECT ?, id, 'other', ?, ?, '["reproduction"]' FROM reproductions WHERE id = ? AND ${active}`)
-          .bind(ulid(), input.image_url ? 'Procedência não identificada' : input.image_source_name,
-            input.image_url || input.image_source_url || null, reproductionId, posterId),
+        db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses, provenance)
+          SELECT ?, id, 'other', ?, ?, '["reproduction"]', ? FROM reproductions WHERE id = ? AND ${active}`)
+          .bind(ulid(), fromTmdb ? 'tmdb' : input.image_url ? 'Procedência não identificada' : input.image_source_name,
+            fromTmdb ? tmdbImageOrigin : input.image_url || input.image_source_url || null,
+            fromTmdb ? 'tmdb_api' : 'unknown', reproductionId, posterId),
         ...(staged ? [db.prepare(`INSERT INTO reproduction_objects (poster_id, kind, path)
           SELECT poster_id, 'upload', ? FROM reproductions WHERE id = ? AND ${active}`).bind(`staging/${staged.id}`, reproductionId, posterId)] : []),
       ] : []),

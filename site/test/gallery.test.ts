@@ -68,7 +68,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
       'indisponivel', '0000022', 'cartazes-indisponiveis', 'Cartazes indisponíveis', 'Texto preservado.', '["0000015"]');
     db.exec(`INSERT INTO agents VALUES
-      ('studio', '0000025', 'estudio-orbita', 'Estúdio Órbita', '["Órbita Gráfica"]', 'studio', '[]'),
+      ('studio', '0000025', 'estudio-orbita', 'Estúdio Órbita', '["Órbita Gráfica"]', 'studio', '[{"source":"wikidata","external_id":"Q9002"}]'),
       ('pending', '0000026', 'agente-pendente', 'Agente Pendente', '[]', 'person', '[]');
       INSERT INTO credits VALUES
       ('1', '0000013', NULL, 'A', 'design', 'Fonte sintética', 'recorded'),
@@ -87,6 +87,10 @@ test('the static site paginates ready posters and gives each film a way back to 
       VALUES ('adicional', 'adicional', 1, 'ready', ?1, '{}'),
              ('adicional-com-credito', 'adicional-com-credito', 1, 'ready', ?2, '{}'),
              ('adicional-sem-principal-pronto', 'adicional-sem-principal-pronto', 1, 'ready', ?2, '{}')`).run(additionalDerivatives, derivatives);
+    db.exec(`INSERT INTO external_ids VALUES
+      ('wiki', '0000013', 'wikidata', 'Q9001', '{"ids":{"wikidata":"Q9001","tmdb":"70001"}}', ''),
+      ('wiki-only', '0000001', 'wikidata', 'Q9003', '{}', ''),
+      ('tmdb-api', '0000014', 'tmdb', '70002', '{}', '');`);
     db.close();
     process.env.CARTAZES_ARCHIVE_SQLITE = archive;
     const worker = siteWorker(permanentLinks());
@@ -146,6 +150,12 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.doesNotMatch(output('sitemap.xml'), /retirado/);
     assert.doesNotMatch(output('index.html'), /filmes\/retirado/);
     assert.ok(output('sobre/index.html').includes(`href="mailto:${contactEmail}">${contactEmail}</a>`));
+    const about = output('sobre/index.html');
+    assert.match(about, /This product uses the TMDB API but is not endorsed or certified by TMDB\./);
+    const attributionLogo = about.match(/src="(\/_astro\/tmdb[^"]+\.svg)"/)?.[1];
+    assert.ok(attributionLogo);
+    assert.ok(output(attributionLogo.slice(1)).startsWith('<svg'));
+    assert.match(about, /Agência Nacional do Cinema.*Wikidata/s);
     const home = output('index.html');
     assert.match(home, /href="\/pagina\/2\/"/);
     assert.match(home, /rel="canonical" href="https:\/\/cartazes\.example\/"/);
@@ -196,6 +206,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.equal(artwork.dateCreated, '2002');
     assert.equal(artwork.image.description, '</script><svg onload=x>');
     assert.equal(artwork.about.dateCreated, '2001');
+    assert.deepEqual(artwork.about.sameAs, ['https://www.wikidata.org/wiki/Q9001', 'https://www.themoviedb.org/movie/70001']);
+    assert.deepEqual(additionalArtwork.about.sameAs, artwork.about.sameAs);
     assert.match(film, /name="robots" content="noindex"/);
     assert.match(film, />A<\/span>/);
     assert.match(film, /Gráfica<\/dt>[\s\S]*href="\/design\/estudio-orbita\/"[^>]*>Estúdio Órbita<\/a>/);
@@ -209,6 +221,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     const profile = JSON.parse(designer.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
     assert.equal(profile['@type'], 'ProfilePage');
     assert.equal(profile.mainEntity['@type'], 'Organization');
+    assert.deepEqual(profile.mainEntity.sameAs, ['https://www.wikidata.org/wiki/Q9002']);
     assert.deepEqual(profile.mainEntity.alternateName, ['Órbita Gráfica']);
     assert.equal(permanentLinks()['0000025'], '/design/estudio-orbita/');
     assert.equal(permanentLinks()['0000026'], undefined);
@@ -221,8 +234,10 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.doesNotMatch(dormant, /<img|rel="canonical"|application\/ld\+json/);
     const creditedFilm = output('filmes/filme-1/index.html');
     const creditedArt = JSON.parse(creditedFilm.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    assert.deepEqual(creditedArt.about.sameAs, ['https://www.wikidata.org/wiki/Q9003']);
     assert.deepEqual(creditedArt.creator, [{
       '@type': 'Organization', '@id': 'https://cartazes.example/id/0000025/', name: 'Estúdio Órbita',
+      sameAs: ['https://www.wikidata.org/wiki/Q9002'],
     }]);
     assert.throws(() => output('design/agente-pendente/index.html'), { code: 'ENOENT' });
     const unrecorded = output('filmes/filme-14/index.html');
@@ -232,6 +247,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.equal(sparse.image.description, '</script><svg onload=x>');
     assert.equal(sparse.image.creditText, undefined);
     assert.equal(sparse.about.director, undefined);
+    assert.equal(sparse.about.sameAs, undefined);
     assert.equal(sparse.about.countryOfOrigin, undefined);
     assert.deepEqual(artwork.about.countryOfOrigin, [{ '@type': 'Country', name: 'Brasil' }]);
     assert.match(film, /href="\/colecoes\/ordem-curada\/"[^>]*>Ordem curada/);

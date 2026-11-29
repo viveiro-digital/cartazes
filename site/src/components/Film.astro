@@ -38,6 +38,7 @@ const creators = [...creatorAgents.values()].map(agent => ({
     '@type': agent.kind === 'studio' ? 'Organization' : 'Person',
     '@id': site && new URL(permanentPath(agent.public_id), site).href,
     name: agent.name,
+    sameAs: agent.sameAs,
   }));
 const structuredData = site && {
   '@context': 'https://schema.org',
@@ -52,6 +53,7 @@ const structuredData = site && {
   about: {
     '@type': 'Movie',
     name: film.title,
+    sameAs: film.sameAs,
     alternateName: film.altTitles.length ? film.altTitles : undefined,
     // Unrecorded lists are omitted rather than published as empty.
     director: film.directors.length ? film.directors.map(name => ({ '@type': 'Person', name })) : undefined,

@@ -50,6 +50,10 @@ export function page(content: string, loggedIn = false) {
   .lookup { margin-block-end: 1rem; }
   .lookup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
   .lookup-results li { margin-block: .65rem; overflow-wrap: anywhere; }
+  .lookup-results img { display: block; width: 3rem; height: 4.5rem; object-fit: contain; }
+  .lookup-results button:has(img) { margin: .25rem .25rem .25rem 0; }
+  .tmdb-credit { margin-block: .65rem; }
+  .tmdb-credit img { display: block; }
   .lookup-results .meta { display: block; }
   .lookup-results button { background: #fff; color: #000; text-align: start; }
   [hidden] { display: none !important; }
@@ -279,8 +283,13 @@ ${lookupEnabled ? `<div class="lookup">
 <div class="lookup-actions"><button type="submit">Buscar</button>
 <button type="button" id="lookup-manual">Não encontrei</button></div>
 </form>
-<p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da ANCINE.' : ''}</p>
+<p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da Base de apoio.' : ''}</p>
+<p id="lookup-warning" role="status"></p>
 <ol id="lookup-results" class="lookup-results"></ol>
+<div id="tmdb-credit" class="tmdb-credit meta" hidden>
+  <a href="https://www.themoviedb.org/"><img src="/tmdb.svg" alt="The Movie Database (TMDB)" width="77" height="10" loading="lazy"></a>
+  <p lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+</div>
 </div>` : ''}
 <form id="poster-form" aria-labelledby="new" action="${escape(action)}" method="post" enctype="multipart/form-data" autocomplete="off">
 ${directUpload ? `<input type="hidden" name="upload_receipt" value="${escape(keptReceipt)}">` : ''}
@@ -300,6 +309,7 @@ ${alternateTitlesField(field)}
 <div class="image-choice">
 <p>${editing ? 'Preencha uma opção para trocar a imagem da mesma peça. A imagem atual continua em uso até a nova ficar pronta.' : 'Preencha uma das opções abaixo.'}</p>
 ${keptReceipt ? '<p role="status">Arquivo enviado. Você pode confirmar a Fonte ou selecionar outro arquivo.</p>' : ''}
+${lookupEnabled ? '<p class="meta">Se reconheceu o Cartaz no TMDB, procure a mesma peça na fonte original (imprensa, site oficial, distribuidora ou acervo). Uma Reprodução do TMDB exige autorização antes da Publicação.</p>' : ''}
 ${field('image_file', 'Arquivo da imagem', 'type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,image/jpeg,image/png,image/tiff,image/webp"',
   reselectFile ? 'Selecione o arquivo novamente. Use JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.' : 'JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.')}
 ${field('image_source_name', 'Procedência do arquivo', 'maxlength="300"', 'Para arquivo, indique de quem ou de onde veio a imagem.')}

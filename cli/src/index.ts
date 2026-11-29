@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
 import { backup } from './backup.ts';
@@ -16,6 +17,13 @@ import { diffLookup, uploadLookup } from './lookup.ts';
 async function main() {
   const args = process.argv.slice(2);
   if (args[0] === 'lookup') {
+    if (args[1] === 'build') {
+      const build = fileURLToPath(new URL('../../etl/src/build-lookup.ts', import.meta.url));
+      const result = spawnSync(process.execPath, [build, ...args.slice(2)], { stdio: 'inherit' });
+      if (result.error) throw result.error;
+      process.exitCode = result.status ?? 1;
+      return;
+    }
     if (args[1] === 'diff') return diffLookup(args.slice(2));
     return uploadLookup(args.slice(1));
   }
@@ -25,7 +33,7 @@ async function main() {
   const positionals = args.filter(arg => arg !== '--dry-run');
   if (!restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
       !['publish', 'status', 'cleanup-masters'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
-    throw new Error('Uso: cartazes [publish [--dry-run] | status | cleanup-masters [--dry-run] | backup | fixity | derivatives --all | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
+    throw new Error('Uso: cartazes [publish [--dry-run] | status | cleanup-masters [--dry-run] | backup | fixity | derivatives --all | lookup build <diretório ANCINE> | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
   }
 
   const config = await loadConfig();

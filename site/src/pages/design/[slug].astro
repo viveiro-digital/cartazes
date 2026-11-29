@@ -29,6 +29,7 @@ const structuredData = site && designer && {
     '@type': designer.kind === 'studio' ? 'Organization' : 'Person',
     '@id': new URL(permanent, site).href,
     name,
+    sameAs: designer.sameAs,
     alternateName: variants.length ? variants : undefined,
   },
 };
