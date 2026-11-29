@@ -12,7 +12,7 @@ pnpm test
 pnpm typecheck
 ```
 
-O lockfile fica na raiz. A configuração do pnpm exige sete dias para resolver versões novas e autoriza scripts de compilação de dependências somente para `sharp`, `esbuild` e `workerd`. Cada pacote é privado e usa módulos ES.
+Ao resolver ou atualizar dependências do registro, o pnpm exige sete dias desde a publicação da versão. A instalação congelada reproduz as versões do lockfile revisado na raiz. O pnpm autoriza scripts de compilação de dependências somente para `sharp`, `esbuild` e `workerd`. Cada pacote é privado e usa módulos ES.
 
 | Diretório | Pacote | Responsabilidade |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ O lockfile fica na raiz. A configuração do pnpm exige sete dias para resolver 
 | `packages/normalize/` | `@cartazes/normalize` | Normalização compartilhada de títulos |
 
 Editor e ETL já declaram `@cartazes/normalize` como dependência `workspace:*`. Importe `normalizeTitle` pelo nome do pacote. O editor pode declarar as próprias dependências em `editor/package.json` ou via `pnpm --filter @cartazes/editor add`. Coloque testes de Node em arquivos `*.test.ts` dentro do pacote. O TypeScript da raiz verifica todos os pacotes. A configuração do Cloudflare e as migrações do editor pertencem a `editor/`.
+
+O workflow do repositório roda testes e tipos. O GitHub gerencia o CodeQL pelo setup padrão após a ativação administrativa.
 
 ## Dados e licenças
 

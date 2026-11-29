@@ -9,7 +9,6 @@ engineStrict: true
 packageManagerStrictVersion: true
 strictDepBuilds: true
 minimumReleaseAge: 10080
-minimumReleaseAgeIgnoreMissingTime: false
 allowBuilds:
   sharp: true
   esbuild: true
