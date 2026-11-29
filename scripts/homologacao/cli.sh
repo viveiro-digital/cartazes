@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Passos de CLI e HTTP da homologação depois da Publicação.
+# Variáveis: CHECKOUT (repositório usado pela CLI), CARTAZES_CONFIG, CARTAZES_PUBLICATION_TOKEN,
+# SITE_URL, EDITOR_URL, MASTERS (diretório de Matrizes da configuração), LOOKUP_GZ,
+# OUT, CPB (CPB literal esperado), FILM_TITLE, ANCINE_DIR (CSVs originais, opcional),
+# CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN e BUCKET_PREFIX (para conferir o r2.dev),
+# OBSERVATORY=1 para enviar o host do site ao MDN HTTP Observatory.
+set -uo pipefail
+: "${CHECKOUT:?}" "${CARTAZES_CONFIG:?}" "${CARTAZES_PUBLICATION_TOKEN:?}" "${SITE_URL:?}" "${EDITOR_URL:?}"
+: "${MASTERS:?}" "${LOOKUP_GZ:?}" "${OUT:?}" "${CPB:?}" "${FILM_TITLE:?}"
+cli() { node "$CHECKOUT/cli/src/index.ts" "$@"; }
+sqlite="$CHECKOUT/data/archive.sqlite"
+failures=0
+pass() { echo "ok   $1${2:+ · $2}" | tee -a "$OUT/cli.log"; }
+fail() { echo "FAIL $1${2:+ · $2}" | tee -a "$OUT/cli.log"; failures=$((failures + 1)); }
+: > "$OUT/cli.log"
+
+# CPB literal no CSV da ANCINE, na Base de apoio, no Acervo e no export.
+places=()
+if [ -n "${ANCINE_DIR:-}" ]; then
+  # grep -q fecha o pipe cedo; o bloco evita que o SIGPIPE do unzip conte como falha.
+  { unzip -p "$ANCINE_DIR"/obras-nao-pub-brasileiras-csv.zip; true; } | LC_ALL=C grep -a -q ";$CPB;" && places+=(CSV)
+fi
+{ gunzip -c "$LOOKUP_GZ"; true; } | grep -q "\"ancine\":\"$CPB\"" && places+=(Base)
+[ "$(sqlite3 "$sqlite" "SELECT e.external_id FROM external_ids e JOIN films f ON f.id = e.film_id WHERE f.title = '$FILM_TITLE' AND e.source = 'ancine'")" = "$CPB" ] && places+=(SQLite)
+grep -q "'$CPB'" "$CHECKOUT/data/archive.sql" && places+=(dump)
+grep -q ",\"$CPB\"\$" "$CHECKOUT/data/archive.csv" && places+=(CSV-export)
+if [ "${#places[@]}" -ge $(( ${ANCINE_DIR:+1} + 4 )) ]; then pass "CPB literal $CPB" "${places[*]}"; else fail "CPB literal $CPB" "${places[*]:-nenhum}"; fi
+
+# Matriz intacta (EXIF/GPS preservados) e Derivados sem EXIF.
+master=$(sqlite3 "$sqlite" "SELECT json_extract(r.master, '$.sha256') || '.' || json_extract(r.master, '$.format') FROM reproductions r JOIN posters p ON p.id = r.poster_id JOIN films f ON f.id = p.film_id WHERE f.title = '$FILM_TITLE'")
+if [ -f "$MASTERS/$master" ] && [ "$(shasum -a 256 "$MASTERS/$master" | cut -d' ' -f1).${master##*.}" = "$master" ] &&
+   LC_ALL=C grep -a -q 'Exif' "$MASTERS/$master"; then
+  pass "Matriz intacta com EXIF" "${master:0:12}…"
+else
+  fail "Matriz intacta com EXIF" "$master"
+fi
+
+# derivatives --all mantém URLs e ETags.
+etags() {
+  sqlite3 "$sqlite" "SELECT value FROM reproductions, json_each(reproductions.derivatives)" |
+    node -e 'for (const line of require("fs").readFileSync(0, "utf8").trim().split("\n")) console.log(JSON.parse(line).path)' |
+    sort | while read -r path; do
+      printf '%s %s\n' "$path" "$(curl -sI "$SITE_URL/$path" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag"{print $2}')"
+    done
+}
+etags > "$OUT/etags-antes.txt"
+if cli derivatives --all > "$OUT/derivatives.log" 2>&1; then
+  etags > "$OUT/etags-depois.txt"
+  if cmp -s "$OUT/etags-antes.txt" "$OUT/etags-depois.txt" && ! grep -q ' $' "$OUT/etags-antes.txt"; then
+    pass "derivatives --all" "$(head -1 "$OUT/derivatives.log"); $(wc -l < "$OUT/etags-antes.txt" | tr -d ' ') URLs e ETags iguais"
+  else
+    fail "derivatives --all" "URLs ou ETags mudaram"
+  fi
+else
+  fail "derivatives --all" "$(tail -1 "$OUT/derivatives.log")"
+fi
+
+# backup restaura uma Matriz ausente e confere o SHA-256.
+victim=$(ls "$MASTERS" | head -1)
+mv "$MASTERS/$victim" "$OUT/.victim"
+if cli backup > "$OUT/backup.log" 2>&1 && [ -f "$MASTERS/$victim" ] &&
+   [ "$(shasum -a 256 "$MASTERS/$victim" | cut -d' ' -f1)" = "${victim%.*}" ]; then
+  pass "backup contra o R2" "$(tr '\n' ' ' < "$OUT/backup.log" | cut -c1-160)"
+else
+  fail "backup contra o R2" "$(tail -2 "$OUT/backup.log" | tr '\n' ' ')"
+  [ -f "$MASTERS/$victim" ] || mv "$OUT/.victim" "$MASTERS/$victim"
+fi
+rm -f "$OUT/.victim"
+
+# fixity limpo sai com 0; uma Matriz local alterada sai com 1 e aponta a cópia remota.
+if cli fixity > "$OUT/fixity.log" 2>&1; then
+  pass "fixity" "$(tail -1 "$OUT/fixity.log")"
+else
+  fail "fixity" "$(tail -2 "$OUT/fixity.log" | tr '\n' ' ')"
+fi
+cp "$MASTERS/$victim" "$OUT/.original"
+printf 'x' >> "$MASTERS/$victim"
+cli fixity > "$OUT/fixity-alterada.log" 2>&1
+code=$?
+mv "$OUT/.original" "$MASTERS/$victim"
+if [ "$code" = 1 ]; then pass "fixity detecta Matriz alterada" "saída 1"; else fail "fixity detecta Matriz alterada" "saída $code"; fi
+cp "$CHECKOUT"/data/reports/fixity-*.md "$OUT/" 2>/dev/null
+cli fixity > /dev/null 2>&1 || fail "fixity após restaurar" ""
+
+# lookup diff não altera o Acervo nem a Base ativa.
+before_status=$(curl -s -H "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" "$EDITOR_URL/api/publication/snapshot" | shasum -a 256)
+before_lookup=$(curl -s -o /dev/null -D - -H "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" "$EDITOR_URL/api/publication/lookup-snapshots" | tr -d '\r' | grep -i '^content-length')
+if cli lookup diff "$LOOKUP_GZ" > "$OUT/lookup-diff.log" 2>&1; then
+  after_status=$(curl -s -H "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" "$EDITOR_URL/api/publication/snapshot" | shasum -a 256)
+  after_lookup=$(curl -s -o /dev/null -D - -H "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" "$EDITOR_URL/api/publication/lookup-snapshots" | tr -d '\r' | grep -i '^content-length')
+  if [ "$before_status" = "$after_status" ] && [ "$before_lookup" = "$after_lookup" ] && git -C "$CHECKOUT" diff --quiet -- data; then
+    pass "lookup diff sem efeitos" "$(head -1 "$OUT/lookup-diff.log")"
+  else
+    fail "lookup diff sem efeitos" "snapshot ou export mudou"
+  fi
+else
+  fail "lookup diff" "$(tail -2 "$OUT/lookup-diff.log" | tr '\n' ' ')"
+fi
+
+# Buckets sem r2.dev nem domínio público.
+if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${BUCKET_PREFIX:-}" ]; then
+  public=""
+  for bucket in "$BUCKET_PREFIX"-masters "$BUCKET_PREFIX"-derivatives "$BUCKET_PREFIX"-lookup; do
+    api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$bucket/domains"
+    managed=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/managed" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).result?.enabled)')
+    custom=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/custom" | node -e 'console.log((JSON.parse(require("fs").readFileSync(0)).result?.domains ?? []).length)')
+    [ "$managed" = false ] && [ "$custom" = 0 ] || public+="$bucket "
+  done
+  if [ -z "$public" ]; then pass "buckets sem acesso público" "r2.dev desligado, sem domínio"; else fail "buckets sem acesso público" "$public"; fi
+fi
+
+# MDN HTTP Observatory (envia o host do site a um serviço externo).
+if [ "${OBSERVATORY:-0}" = 1 ]; then
+  for origin in "$SITE_URL" "$EDITOR_URL"; do
+    host=${origin#https://}
+    curl -s -X POST "https://observatory-api.mdn.mozilla.net/api/v2/scan?host=$host" > "$OUT/observatory-$host.json"
+    grade=$(node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(j.grade ?? j.error, j.score ?? "", j.tests_failed ?? "")' "$OUT/observatory-$host.json")
+    case "$grade" in A*) pass "Observatory $host" "$grade";; *) fail "Observatory $host" "$grade";; esac
+  done
+fi
+
+exit $((failures > 0))
