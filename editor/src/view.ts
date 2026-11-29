@@ -101,10 +101,20 @@ ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}<
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`);
 }
 
-export function editorPage(posters: PosterRow[], publication: { lastPublishedAt?: string; awaiting: number }, token: string, data: Record<string, unknown> = {},
-  errors: Record<string, string[] | undefined> = {}, saved = false, message = '', directUpload = false) {
+interface EditorPageModel {
+  posters: PosterRow[];
+  publication: { lastPublishedAt?: string; awaiting: number };
+  token: string;
+  form: Record<string, unknown>;
+  errors: Record<string, string[] | undefined>;
+  saved: boolean;
+  message: string;
+  directUpload: boolean;
+}
+
+export function editorPage({ posters, publication, token, form, errors, saved, message, directUpload }: EditorPageModel) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
-  const reselectFile = Boolean((firstError || message) && (data.image_file instanceof File || data.upload_receipt));
+  const reselectFile = Boolean((firstError || message) && (form.image_file instanceof File || form.upload_receipt));
   function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
     const error = errors[name]?.[0];
     const description = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ');
@@ -113,8 +123,8 @@ export function editorPage(posters: PosterRow[], publication: { lastPublishedAt?
       ${error ? 'aria-invalid="true"' : ''} ${!message && firstError === name ? 'autofocus' : ''}`;
     return `<div class="field"><label for="${name}">${label}</label>
       ${hint ? `<small class="hint" id="${name}-hint">${hint}</small>` : ''}
-      ${textarea ? `<textarea ${common}>\n${escape(data[name])}</textarea>`
-        : `<input ${common} ${name === 'image_file' ? '' : `value="${escape(data[name])}"`}>`}
+      ${textarea ? `<textarea ${common}>\n${escape(form[name])}</textarea>`
+        : `<input ${common} ${name === 'image_file' ? '' : `value="${escape(form[name])}"`}>`}
       ${error ? `<span class="error" id="${name}-error">${escape(error)}</span>` : ''}
     </div>`;
   }
@@ -172,7 +182,8 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
-  poster.image_status === 'ready' ? 'Imagem pronta' : 'Aguardando publicação'}</span>
+  poster.publication_blocked ? 'Publicação bloqueada pela origem' :
+  poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação'}</span>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 <details>
 <summary>Corrigir Famílias de cor</summary>

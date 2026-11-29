@@ -7,7 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
-import { collect, downloadImage, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, sha256 } from './image.ts';
+import { pushExport } from './git-export.ts';
+import { collect, downloadImage, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from './image.ts';
 
 async function readOptional(path: string, limit?: number) {
   try {
@@ -84,22 +85,26 @@ async function main() {
     return;
   }
 
+  const dataDir = join(config.repo, 'data');
+  const journal = join(dataDir, 'archive.sqlite.deployed');
   const status = await json<PublicationStatus>('status');
+  const recovery = await readOptional(journal, 1024);
   if (positionals[0] === 'status' || dryRun) {
     console.log(`Última publicação: ${status.lastPublishedAt ?? 'nenhuma'} · ${status.awaiting} aguardando`);
     for (const item of status.pending) console.log(`Imagem a processar: ${item.title}`);
+    for (const item of status.readyItems) console.log(`Alteração pronta: ${item.title ?? item.id}`);
+    if (recovery) console.log('Há uma publicação interrompida para retomar.');
     for (const item of status.errors) console.log(`Erro na imagem: ${item.title} · ${item.image_error}`);
-    if (dryRun && (status.pending.length || status.readyChanges)) {
-      console.log(`Simulação: ${status.readyChanges} alterações prontas. Se o acervo mudar, exportaria o SQLite e o dump, geraria o site${config.local ? ' para validação local' : ', faria deploy e commit do export'}.`);
+    if (dryRun && (status.pending.length || status.readyChanges || recovery)) {
+      console.log(`Simulação: ${status.readyChanges} ${status.readyChanges === 1 ? 'alteração pronta' : 'alterações prontas'}. Se o acervo mudar, exportaria o SQLite e o dump, geraria o site${config.local ? ' para validação local' : ', faria deploy, commit e push do export'}.`);
     }
     return;
   }
-  if (!status.pending.length && !status.readyChanges) {
+  if (!status.pending.length && !status.readyChanges && !recovery) {
     console.log('Nenhuma alteração aguardando publicação.');
     return;
   }
 
-  const dataDir = join(config.repo, 'data');
   await mkdir(dataDir, { recursive: true });
   const lock = new DatabaseSync(join(dataDir, 'archive.sqlite.lock'), { timeout: 0 });
   try {
@@ -107,49 +112,52 @@ async function main() {
     const current = await json<PublicationStatus>('status');
     let ready = 0;
     let rejected = 0;
+    let deferred = 0;
     for (const item of current.pending) {
-      if (await processImage(item)) ready++;
-      else rejected++;
+      const result = await processImage(item);
+      if (result === 'ready') ready++;
+      else if (result === 'error') rejected++;
+      else deferred++;
     }
 
     const { archive, ready: revisions } = await json<Snapshot>('snapshot');
-    if (!revisions.length) {
-      console.log(rejected ? `Nenhum Filme publicado · ${rejected} imagens com erro.` : 'Nenhuma alteração aguardando publicação.');
+    const recorded = (await readOptional(journal, 1024))?.toString().trim();
+    if (!recorded && !revisions.length) {
+      console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
       return;
     }
     const dump = archiveDump(archive);
     const digest = sha256(dump);
-    const journal = join(dataDir, 'archive.sqlite.deployed');
-    if (!current.publishedDigest && !archive.posters.length) {
+    const confirmedDigest = recorded?.startsWith('confirmed ') ? recorded.slice(10)
+      : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
+    if (!recorded && !current.publishedDigest && !archive.posters.length) {
       await post('complete', { digest, ready: revisions, deployed: false });
       return;
     }
-    if (digest !== current.publishedDigest) {
+
+    const deploy = recorded ? confirmedDigest !== digest : digest !== current.publishedDigest;
+    if (deploy || recorded) {
       await exportArchive(config.repo, archive, dump);
-      const alreadyDeployed = (await readOptional(journal))?.toString() === digest;
       const run = (command: string, parameters: string[]) => execFileSync(command, parameters, {
         cwd: config.repo, stdio: 'inherit', env: {
           ...process.env, ASTRO_TELEMETRY_DISABLED: '1', CARTAZES_SITE_URL: config.siteUrl ?? '',
+          CARTAZES_ARCHIVE_SQLITE: join(dataDir, 'archive.sqlite'),
         },
       });
-      if (!alreadyDeployed) {
+      if (deploy) {
         run('pnpm', ['--filter', '@cartazes/site', 'build']);
         if (!config.local) {
+          // A lost deploy response is ambiguous. Replay the desired snapshot until Wrangler confirms it.
+          await writeAtomic(journal, `intent ${digest}`);
           run('pnpm', ['--filter', '@cartazes/site', 'exec', 'wrangler', 'deploy', '--config', config.siteWranglerConfig!]);
-          await writeAtomic(journal, digest);
+          await writeAtomic(journal, `confirmed ${digest}`);
         }
       }
-      if (!config.local) {
-        const files = ['data/archive.sql', 'data/archive.csv'];
-        run('git', ['add', '--', ...files]);
-        const changed = execFileSync('git', ['diff', '--cached', '--name-only', '--', ...files],
-          { cwd: config.repo, encoding: 'utf8' });
-        if (changed.trim()) run('git', ['commit', '-m', 'Atualizar export do Acervo', '--', ...files]);
-      }
+      if (!config.local) pushExport(config.repo, config.gitRemote, config.gitBranch);
     }
-    await post('complete', { digest, ready: revisions, deployed: digest !== current.publishedDigest });
+    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded) });
     await rm(journal, { force: true });
-    console.log(`Publicação concluída · ${ready} imagens prontas · ${rejected} com erro.`);
+    console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
   } finally {
     lock.close();
   }
@@ -162,6 +170,7 @@ async function main() {
     let bytes = await readOptional(staged, maxBytes);
     let prepared;
     try {
+      if (item.restricted) throw new ImageError('A origem registrada requer revisão antes da publicação. Use uma Reprodução de fonte autorizada.');
       if (!bytes) {
         if (item.input_url) {
           bytes = await downloadImage(item.input_url);
@@ -173,11 +182,18 @@ async function main() {
       }
       prepared = await prepareImage(bytes);
     } catch (error) {
+      if (error instanceof RetryableImageError) {
+        console.log(`Imagem ainda pendente: ${item.title} · ${error.message}`);
+        return 'retry';
+      }
       if (!(error instanceof ImageError)) throw error;
-      await post(`images/${item.id}`, { image_status: 'error', image_error: error.message });
+      const message = item.input_url && error.message.startsWith('O arquivo não é uma imagem')
+        ? 'O link não retornou uma imagem válida. Baixe a imagem de uma fonte autorizada e anexe o arquivo no editor.'
+        : error.message;
+      await post(`images/${item.id}`, { image_status: 'error', image_error: message });
       await rm(staged, { force: true });
-      console.log(`Erro na imagem: ${item.title} · ${error.message}`);
-      return false;
+      console.log(`Erro na imagem: ${item.title} · ${message}`);
+      return 'error';
     }
 
     await writeAtomic(staged, bytes);
@@ -191,7 +207,7 @@ async function main() {
     for (const { derivative, data } of derivatives) await put(derivative.path, data);
     await post(`images/${item.id}`, { image_status: 'ready', master, derivatives: derivatives.map(item => item.derivative), color });
     await rm(staged, { force: true });
-    return true;
+    return 'ready';
   }
 }
 

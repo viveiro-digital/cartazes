@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import dns from 'node:dns/promises';
+import { EventEmitter } from 'node:events';
+import https from 'node:https';
+import { syncBuiltinESMExports } from 'node:module';
+import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { ImageError, prepareImage, sha256 } from '../src/image.ts';
+import { downloadImage, ImageError, prepareImage, RetryableImageError, sha256 } from '../src/image.ts';
 
 test('publica variantes orientadas, sem EXIF e com URLs baseadas nos bytes', async () => {
   const input = await sharp({ create: { width: 1000, height: 1500, channels: 3, background: '#d41f20' } })
@@ -28,7 +33,9 @@ test('publica variantes orientadas, sem EXIF e com URLs baseadas nos bytes', asy
     assert.ok(metadata.icc);
     assert.equal(metadata.space, 'srgb');
     assert.equal(metadata.exif, undefined);
-    assert.ok(derivative.path.startsWith(`p/${sha256(data)}/`));
+    assert.equal(derivative.bytes, data.length);
+    assert.equal(derivative.sha256, sha256(data));
+    assert.ok(derivative.path.startsWith(`p/${derivative.sha256}/`));
   }
   assert.equal(first.derivatives.at(-1)?.derivative.height, 630);
   assert.deepEqual(first.color.color_families, ['red']);
@@ -52,4 +59,43 @@ test('reproduções pequenas preservam o tamanho e a paleta inclui branco', asyn
   assert.deepEqual(color.color_families, ['white']);
   assert.equal(color.chromatic_mode, 'black_and_white');
   assert.equal(color.hue_order, null);
+});
+
+test('transient DNS and HTTP failures remain retryable while stable responses are rejected', async t => {
+  let attempts = 0;
+  const lookup = t.mock.method(dns, 'lookup', async (host: string) => {
+    if (host === 'dns.example.test') {
+      attempts++;
+      throw Object.assign(new Error('DNS unavailable'), { code: 'EAI_AGAIN' });
+    }
+    return [{ address: '8.8.8.8', family: 4 }];
+  });
+  const get = t.mock.method(https, 'get', (url: URL, _options: unknown, callback: (body: unknown) => void) => {
+    attempts++;
+    const req = new EventEmitter();
+    queueMicrotask(() => {
+      if (url.hostname === 'timeout.example.test') {
+        req.emit('error', Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' }));
+      } else {
+        const response = Object.assign(Readable.from([]), { statusCode: Number(url.pathname.slice(1)), headers: {} });
+        callback(response);
+      }
+    });
+    return req;
+  });
+  syncBuiltinESMExports();
+  try {
+    for (const url of ['https://dns.example.test/image', 'https://timeout.example.test/image', 'https://example.test/429', 'https://example.test/503']) {
+      attempts = 0;
+      await assert.rejects(downloadImage(url), RetryableImageError);
+      assert.equal(attempts, 3);
+    }
+    attempts = 0;
+    await assert.rejects(downloadImage('https://example.test/404'), ImageError);
+    assert.equal(attempts, 1);
+  } finally {
+    lookup.mock.restore();
+    get.mock.restore();
+    syncBuiltinESMExports();
+  }
 });

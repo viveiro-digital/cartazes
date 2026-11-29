@@ -13,6 +13,7 @@ import { measureColor } from './color.ts';
 export const maxBytes = 10 * 1024 * 1024;
 const maxPixels = 40_000_000;
 export class ImageError extends Error {}
+export class RetryableImageError extends Error {}
 export const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 export async function collect(body: AsyncIterable<Uint8Array>, length?: string | null) {
@@ -86,8 +87,8 @@ async function readLink(raw: string, signal: AbortSignal, redirects = 0): Promis
       return await readLink(next.href, signal, redirects + 1);
     }
     if (status !== 200) {
-      if (status >= 500 || status === 429) throw new Error('Resposta temporária da origem.');
-      throw new ImageError('O endereço não retornou uma imagem disponível.');
+      if (status >= 500 || status === 429 || status === 408) throw new Error('Resposta temporária da origem.');
+      throw new ImageError('O link não retornou uma imagem disponível. Baixe a imagem de uma fonte autorizada e anexe o arquivo no editor.');
     }
     return await collect(response, response.headers['content-length']);
   } finally {
@@ -102,7 +103,7 @@ export async function downloadImage(url: string) {
       return await readLink(url, signal);
     } catch (error) {
       if (error instanceof ImageError) throw error;
-      if (attempt === 3) throw new ImageError('Não foi possível baixar a imagem após três tentativas.');
+      if (attempt === 3) throw new RetryableImageError('Não foi possível baixar a imagem agora. Continua na fila para a próxima publicação.');
     }
   }
 }
@@ -125,7 +126,10 @@ export async function prepareImage(bytes: Buffer) {
       const encoded = format === 'jpeg' ? pipeline.jpeg({ quality: 85 }) : pipeline.avif({ quality: 50 });
       const { data, info: { width, height } } = await encoded.toBuffer({ resolveWithObject: true });
       const filename = kind === 'share' ? 'share.jpg' : `${width}.${format === 'jpeg' ? 'jpg' : 'avif'}`;
-      variants.push({ data, derivative: { path: `p/${sha256(data)}/${filename}`, format, width, height, ...(kind && { kind }) } });
+      const hash = sha256(data);
+      variants.push({ data, derivative: {
+        path: `p/${hash}/${filename}`, format, width, height, bytes: data.length, sha256: hash, ...(kind && { kind }),
+      } });
     };
 
     const widths = new Set([320, 480, 640, 960, 1440].map(width => Math.min(width, orientedWidth)));

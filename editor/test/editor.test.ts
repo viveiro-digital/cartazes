@@ -57,8 +57,9 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     SESSION_SECRET: 'synthetic-session-secret-for-tests',
     TURNSTILE_SITE_KEY: 'synthetic-site-key',
     TURNSTILE_SECRET_KEY: 'synthetic-secret-key',
+    PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
-  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql', '0004_publication.sql']) {
+  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql', '0004_publication.sql', '0005_publication_provenance.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -197,34 +198,68 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     { uses: '["reproduction"]', total: 2 },
   ]);
 
-  const colorAction = (await (await get()).text()).match(/action="(\/cores\/[^"]+)"/)?.[1];
-  assert.ok(colorAction);
+  const api = (path: string, method = 'GET', body?: BodyInit) => worker.fetch(new Request(
+    origin + '/api/publication/' + path, { method, body, headers: { Authorization: `Bearer ${env.PUBLICATION_TOKEN}` } },
+  ), env);
+  const initial = await (await api('status')).json() as { pending: { id: string; title: string }[] };
+  const reproduction = initial.pending.find(item => item.title === 'Maré de Papel')!;
+  const colorAction = `/cores/${reproduction.id}`;
+  assert.ok((await (await get()).text()).includes(`action="${colorAction}"`));
   const correction = new FormData();
   correction.append('color_family', 'blue');
   assert.equal((await post(colorAction, correction)).status, 303);
-  const pendingId = colorAction.split('/').at(-1);
-  const publicationEnv = { ...env, PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests' };
-  const publication = (path: string, method = 'GET', body?: object) =>
-    worker.fetch(new Request(origin + '/api/publication/' + path, {
-      method, headers: { Authorization: `Bearer ${publicationEnv.PUBLICATION_TOKEN}` },
-      body: body && JSON.stringify(body),
-    }), publicationEnv);
-  const processed = await publication(`images/${pendingId}`, 'POST', {
+  const masterHash = createHash('sha256').update(image).digest('hex');
+  const jpeg = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');
+  const jpegHash = createHash('sha256').update(jpeg).digest('hex');
+  const derivative = { path: `p/${jpegHash}/1.jpg`, width: 1, height: 1, format: 'jpeg', bytes: jpeg.length, sha256: jpegHash };
+  const report = {
     image_status: 'ready',
-    master: { sha256: 'b'.repeat(64), format: 'png', bytes: 12, width: 1, height: 1, icc_profile: false, bit_depth: null },
-    derivatives: [{ path: `p/${'a'.repeat(64)}/1.jpg`, format: 'jpeg', width: 1, height: 1 }],
+    master: { sha256: masterHash, format: 'png', bytes: image.length, width: 1, height: 1, icc_profile: false, bit_depth: 8 },
+    derivatives: [derivative],
     color: {
       palette: [{ hex: '#ffffff', proportion: 1, oklab: [1, 0, 0] }], color_families: ['white'],
       color_count: 1, chromatic_mode: 'black_and_white', temperature: 'neutral',
       hue_order: null, lightness: 'light', contrast: 'low', saturation: 'desaturated',
     },
+  };
+  const mark = () => api(`images/${reproduction.id}`, 'POST', JSON.stringify(report));
+  assert.equal((await mark()).status, 409);
+  assert.equal((await api(`objects/masters/${masterHash}.png`, 'PUT', new Uint8Array(image))).status, 200);
+  assert.equal((await mark()).status, 409);
+  assert.equal((await api(`objects/${derivative.path}`, 'PUT', new Uint8Array(image))).status, 400);
+  assert.equal((await api(`objects/${derivative.path}`, 'PUT', new Uint8Array(jpeg))).status, 200);
+  derivative.bytes++;
+  assert.equal((await mark()).status, 409);
+  derivative.bytes--;
+  derivative.sha256 = '0'.repeat(64);
+  assert.equal((await mark()).status, 400);
+  derivative.sha256 = jpegHash;
+  assert.equal((await mark()).status, 200);
+  const queued = await (await get()).text();
+  assert.match(queued, /Maré de Papel[\s\S]*?Aguardando publicação/);
+  const changed = await (await api('status')).json() as { readyItems: { title: string }[] };
+  assert.deepEqual(changed.readyItems.map(item => item.title), ['Maré de Papel']);
+
+  await env.DB.prepare(`UPDATE sources SET provenance = 'tmdb_api', name = 'Campos copiados da API'
+    WHERE poster_id = (SELECT poster_id FROM reproductions WHERE id = ?)`).bind(reproduction.id).run();
+  const snapshot = await (await api('snapshot')).json() as {
+    archive: { reproductions: { color: string }[]; films: { title: string }[]; sources: { name: string; provenance: string }[] }; ready: unknown[];
+  };
+  assert.deepEqual(JSON.parse(snapshot.archive.reproductions[0].color), {
+    ...report.color, color_families: ['blue'], design_reviewed: true,
   });
-  assert.equal(processed.status, 200);
-  const snapshot = await (await publication('snapshot')).json();
-  const color = JSON.parse(snapshot.archive.reproductions[0].color);
-  assert.deepEqual(color.color_families, ['blue']);
-  assert.equal(color.design_reviewed, true);
-  assert.equal(color.palette[0].hex, '#ffffff');
+  assert.equal(snapshot.archive.films[0].title, 'Maré de Papel');
+  assert.deepEqual(snapshot.archive.sources.map(source => [source.name, source.provenance]), [['Digitalização de teste', 'unknown']]);
+  assert.equal((await api('complete', 'POST', JSON.stringify({ digest: masterHash, ready: snapshot.ready, deployed: true }))).status, 200);
+  assert.match(await (await get()).text(), /Maré de Papel[\s\S]*?Publicado/);
+  await env.DB.prepare("UPDATE sources SET provenance = 'tmdb_api' WHERE reproduction_id = ?").bind(reproduction.id).run();
+  const restricted = await (await api('snapshot')).json() as typeof snapshot;
+  assert.equal(restricted.archive.films.length, 0);
+  assert.equal(restricted.ready.length, 1);
+  await env.DB.prepare("UPDATE sources SET provenance = 'unknown' WHERE reproduction_id = ?").bind(reproduction.id).run();
+  await env.DB.prepare("UPDATE films SET metadata_origin = 'tmdb_api' WHERE title = 'Maré de Papel'").run();
+  const restrictedMetadata = await (await api('snapshot')).json() as typeof snapshot;
+  assert.equal(restrictedMetadata.archive.films.length, 0);
 
   const before = verification.mock.callCount();
   for (let attempt = 1; attempt <= 20; attempt++) {
