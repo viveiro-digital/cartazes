@@ -50,6 +50,16 @@ O modo local confirma a Publicação após o build. Para validar o HTTP, sirva o
 - O site lê `data/archive.sqlite` e verifica `archive_metadata.schema_version`. O dump `data/archive.sql` é determinístico e tem um INSERT por registro. Recrie o banco com `sqlite3 novo.sqlite < data/archive.sql`. O CSV derivado tem uma linha por Cartaz. O export inclui apenas Cartazes publicados com imagem pronta e exclui os caminhos de upload, erros, credenciais e dados EXIF.
 - `/id/<public_id>/` redireciona por meio de um mapa gerado no build. Toda resposta do Worker serve `X-Robots-Tag: noindex`, inclusive redirects, erros e Derivados. `/robots.txt` bloqueia todo o site.
 
+## Comparar a Base de apoio
+
+Use o gzip do [ETL](../etl/README.md) e a mesma configuração de acesso da Publicação:
+
+```sh
+cartazes lookup diff /caminho/para/lookup-ancine.json.gz
+```
+
+O relatório mostra a versão da Base e compara os campos da ANCINE pelo CPB literal de cada vínculo, inclusive em rascunhos. O título atual identifica o Filme no relatório. Os valores anteriores vêm do snapshot preservado na seleção. A comparação pode ser feita antes do upload e consulta o Acervo em modo de leitura.
+
 ## Derivados e cores
 
 A Publicação aceita Matrizes JPEG, PNG, TIFF e WebP de uma página, até 10 MiB e 40 megapixels. As proporções precisam caber no limite de 16.384 pixels por lado das variantes AVIF.
