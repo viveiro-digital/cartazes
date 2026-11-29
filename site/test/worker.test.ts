@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { siteWorker } from '../worker.ts';
 
+test('HTML revalida com o ETag dos assets e mantém no-store sem validador', async () => {
+  const worker = siteWorker({});
+  const request = new Request('https://site.test/filmes/cartaz/');
+  const asset = async (etag: string | null) => worker.fetch(request, { ASSETS: { fetch: async () =>
+    new Response('<h1>Cartaz</h1>', { headers: { 'Content-Type': 'text/html', ...(etag ? { ETag: etag } : {}) } }),
+  } });
+  const tagged = await asset('"cartaz"');
+  assert.equal(tagged.headers.get('etag'), '"cartaz"');
+  assert.equal(tagged.headers.get('cache-control'), 'public, no-cache');
+  assert.equal((await asset(null)).headers.get('cache-control'), 'no-store');
+});
+
 test('permanent URLs and plain HTTP return a noindex 301 and assets and misses inherit the security headers', async () => {
   const worker = siteWorker({ abc1234: '/filmes/filme-2026/' });
   const env = { ASSETS: { fetch: async () => new Response('Não encontrado', { status: 404 }) } };

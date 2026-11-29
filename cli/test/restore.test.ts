@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { columns, tables, type Archive } from '@cartazes/publication';
+import { editorialColumns, tables, type Archive } from '@cartazes/publication';
 import sharp from 'sharp';
 import worker from '../../editor/src/index.ts';
 import type { Env } from '../../editor/src/index.ts';
@@ -74,7 +74,7 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
   assert.equal((await env.DB.prepare('SELECT count(*) AS total FROM reproductions').first())?.total, 0);
   assert.equal((await env.DERIVATIVES!.list()).objects.length, 0);
   await env.DB.batch(tables.flatMap(table => {
-    const fields = columns(table);
+    const fields = editorialColumns(table);
     const query = `INSERT INTO ${table} (${fields.join(', ')}) VALUES (${fields.map(() => '?').join(', ')})`;
     return restoredRows[table].map(row => env.DB.prepare(query).bind(...fields.map(field => row[field])));
   }));

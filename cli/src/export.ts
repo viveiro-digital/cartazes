@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { archiveSchema, columns, schemaVersion, tables } from '@cartazes/publication';
 import type { Archive } from '@cartazes/publication';
+import { rightsStatement } from '@cartazes/publication/rights';
 
 function sqlValue(value: string | number | null) {
   if (value === null) return 'NULL';
@@ -28,13 +29,15 @@ export function archiveDump(archive: Archive) {
     lines.push(`CREATE TABLE ${table} (${archiveSchema[table]});`);
     const fields = columns(table);
     for (const row of archive[table] ?? []) {
-      lines.push(`INSERT INTO ${table} VALUES (${fields.map(field => sqlValue(row[field] ?? null)).join(', ')});`);
+      const rights = table === 'posters' && rightsStatement(row.rights_statement);
+      const exported = rights ? { ...row, rights_statement: rights.code, rights_statement_uri: rights.uri } : row;
+      lines.push(`INSERT INTO ${table} VALUES (${fields.map(field => sqlValue(exported[field] ?? null)).join(', ')});`);
     }
   }
   if (archive.withdrawal_notices?.length) {
-    lines.push('CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, slug TEXT UNIQUE, withdrawn_at TEXT);');
-    for (const { public_id, slug, withdrawn_at } of archive.withdrawal_notices) {
-      lines.push(`INSERT INTO withdrawal_notices VALUES (${[public_id, slug, withdrawn_at].map(sqlValue).join(', ')});`);
+    lines.push("CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, kind TEXT CHECK (kind IN ('poster', 'collection')), slug TEXT, at TEXT, UNIQUE (kind, slug));");
+    for (const { public_id, kind, slug, at } of archive.withdrawal_notices) {
+      lines.push(`INSERT INTO withdrawal_notices VALUES (${[public_id, kind, slug, at].map(sqlValue).join(', ')});`);
     }
   }
 
@@ -46,11 +49,12 @@ function archiveCsv(archive: Archive) {
   const reproductions = new Map(archive.reproductions.map(reproduction => [reproduction.poster_id, reproduction]));
   const cpbs = new Map(archive.external_ids.filter(row => row.source === 'ancine')
     .map(row => [row.film_id, row.external_id]));
-  const headings = ['public_id', 'permanent_path', 'title', 'year', 'caption', 'alt_text', 'rights_statement', 'rights_holder', 'reproduction_credit', 'design', 'color', 'ancine_cpb'];
+  const headings = ['public_id', 'permanent_path', 'title', 'year', 'caption', 'alt_text', 'rights_statement', 'rights_statement_uri', 'rights_holder', 'reproduction_credit', 'design', 'color', 'ancine_cpb'];
   const rows = archive.posters.map(poster => {
     const film = films.get(poster.film_id)!;
+    const rights = rightsStatement(poster.rights_statement);
     return [film.public_id, `/id/${film.public_id}/`, film.title, film.year, poster.caption,
-      poster.alt_text, poster.rights_statement, poster.rights_holder, reproductions.get(poster.id)?.reproduction_credit,
+      poster.alt_text, rights.code, rights.uri, poster.rights_holder, reproductions.get(poster.id)?.reproduction_credit,
       poster.design, reproductions.get(poster.id)?.color, cpbs.get(film.id)];
   });
   return [headings, ...rows].map(row => row.map(value => {

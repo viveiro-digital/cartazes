@@ -97,6 +97,7 @@ async function main() {
     console.log(`Última publicação: ${status.lastPublishedAt ?? 'nenhuma'} · ${status.awaiting} aguardando`);
     for (const item of status.pending) console.log(`Imagem a processar: ${item.title}`);
     for (const item of status.readyItems) console.log(`Alteração pronta: ${item.title ?? item.id}`);
+    if (status.masterErasuresPending) console.log('Há exclusões de Matrizes aguardando a limpeza do armazenamento.');
     if (recovery) console.log('Há uma publicação interrompida para retomar.');
     for (const item of status.errors) console.log(`Erro na imagem: ${item.title} · ${item.image_error}`);
     if (dryRun && (status.pending.length || status.readyChanges || recovery)) {
@@ -104,7 +105,7 @@ async function main() {
     }
     return;
   }
-  if (!status.pending.length && !status.readyChanges && !recovery) {
+  if (!status.pending.length && !status.readyChanges && !recovery && !status.masterErasuresPending) {
     console.log('Nenhuma alteração aguardando publicação.');
     return;
   }
@@ -124,18 +125,28 @@ async function main() {
       else deferred++;
     }
 
-    const { archive, ready: revisions, withdrawalsPending } = await json<Snapshot>('snapshot');
     const recorded = (await readOptional(journal, 1024))?.toString().trim();
+    const journalEntry = /^(intent|confirmed) ([a-f0-9]{64})(?: (\d{4}-\d{2}-\d{2}))?$/.exec(recorded ?? '');
+    const snapshotPath = journalEntry?.[3] ? `snapshot?withdrawalDate=${journalEntry[3]}` : 'snapshot';
+    let snapshot = await json<Snapshot>(snapshotPath);
+    let dump = archiveDump(snapshot.archive);
+    let digest = sha256(dump);
+    if (journalEntry?.[3] && digest !== journalEntry[2]) {
+      // A different snapshot needs a new deployment and its own publication date.
+      snapshot = await json<Snapshot>('snapshot');
+      dump = archiveDump(snapshot.archive);
+      digest = sha256(dump);
+    }
+    const { archive, ready: revisions, withdrawalIds, withdrawalDate } = snapshot;
     if (!recorded && !revisions.length) {
+      if (current.masterErasuresPending) await eraseMasters();
       console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
       return;
     }
-    const dump = archiveDump(archive);
-    const digest = sha256(dump);
-    const confirmedDigest = recorded?.startsWith('confirmed ') ? recorded.slice(10)
+    const confirmedDigest = journalEntry?.[1] === 'confirmed' ? journalEntry[2]
       : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
     if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
-        !archive.withdrawal_notices?.length && !withdrawalsPending) {
+        !archive.withdrawal_notices?.length && !withdrawalIds?.length) {
       await post('complete', { digest, ready: revisions, deployed: false });
       return;
     }
@@ -153,23 +164,35 @@ async function main() {
         run('pnpm', ['--filter', '@cartazes/site', 'build']);
         if (!config.local) {
           // A lost deploy response is ambiguous. Replay the desired snapshot until Wrangler confirms it.
-          await writeAtomic(journal, `intent ${digest}`);
+          const entry = withdrawalDate ? `${digest} ${withdrawalDate}` : digest;
+          await writeAtomic(journal, `intent ${entry}`);
           run('pnpm', ['--filter', '@cartazes/site', 'exec', 'wrangler', 'deploy', '--config', config.siteWranglerConfig!]);
-          await writeAtomic(journal, `confirmed ${digest}`);
+          await writeAtomic(journal, `confirmed ${entry}`);
         }
       }
     }
-    if (withdrawalsPending) {
-      const res = await api('withdrawals', 'POST', JSON.stringify({ ready: revisions, phase: 'public' }));
-      await removeMasterCopies(config, await res.json() as WithdrawalCleanup);
-      await post('withdrawals', { ready: revisions, phase: 'private' });
-    }
+    if (withdrawalIds?.length) await post('withdrawals', { withdrawalIds });
     if ((deploy || recorded) && !config.local) pushExport(config.repo, config.gitRemote, config.gitBranch);
-    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded) });
+    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded), withdrawalIds, withdrawalDate });
     await rm(journal, { force: true });
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
+    if (withdrawalIds?.length || current.masterErasuresPending) await eraseMasters();
   } finally {
     lock.close();
+  }
+
+  async function eraseMasters() {
+    const items = await json<{ id: string; title: string }[]>('master-erasures');
+    for (const { id, title } of items) {
+      try {
+        const path = `master-erasures/${id}`;
+        await removeMasterCopies(config, await json<WithdrawalCleanup>(path));
+        await post(path, {});
+        console.log(`Exclusão da Matriz concluída · ${title}`);
+      } catch (error) {
+        console.warn(`Exclusão da Matriz pendente · ${title} · ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
   }
 
   async function restoreDerivatives(reproduction: ArchiveRow) {

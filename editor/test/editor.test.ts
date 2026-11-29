@@ -68,7 +68,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql']) {
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -811,7 +811,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     }
     const url = `${origin}/direitos/${firstId}`;
     const form = await (await worker.fetch(new Request(url, { headers: { Cookie: cookie } }), env)).text();
-    assert.match(form, /value="copyright_not_evaluated" selected/);
+    assert.match(form, /value="CNE" selected/);
     const token = form.match(/name="token" value="([^"]+)"/)![1];
     const send = (fields: Record<string, string>) => worker.fetch(new Request(url, {
       method: 'POST', headers: { Cookie: cookie, Origin: origin }, body: new URLSearchParams({ token, ...fields }),
@@ -827,29 +827,53 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal(before.archive.posters.find(row => row.id === firstId)?.rights_statement, 'UND');
     assert.equal(before.archive.reproductions.find(row => row.id === firstId)?.reproduction_credit, 'Crédito sintético');
     const note = 'NOTA-PRIVADA-DA-RETIRADA';
-    assert.equal((await send({ action: 'withdraw', withdrawal_note: note })).status, 303);
+    const requestErase = { action: 'withdraw', withdrawal_note: note, erase_master: '1' };
+    assert.equal((await send(requestErase)).status, 422);
+    assert.equal((await env.DB.prepare('SELECT withdrawn_at FROM posters WHERE id = ?').bind(firstId).first())?.withdrawn_at, null);
+    assert.equal((await send({ ...requestErase, confirm_erase: '1' })).status, 303);
+    await env.DB.prepare("UPDATE posters SET withdrawn_at = '2020-01-01' WHERE id = ?").bind(firstId).run();
+    const stale = await snapshot();
+    assert.equal((await send({ action: 'cancel_erase' })).status, 303);
+    const complete = (state: Snapshot) => api('complete', 'POST', JSON.stringify({
+      ready: state.ready, withdrawalIds: state.withdrawalIds, withdrawalDate: state.withdrawalDate, digest: masterHash, deployed: true,
+    }));
+    await complete(stale);
+    assert.deepEqual(await (await api('master-erasures')).json(), []);
     const after = await snapshot();
-    const cleanup = (state: Snapshot, phase: 'public' | 'private') => api('withdrawals', 'POST', JSON.stringify({ ready: state.ready, phase }));
-    assert.ok(after.withdrawalsPending);
+    const cleanup = (state: Snapshot) => api('withdrawals', 'POST', JSON.stringify({ withdrawalIds: state.withdrawalIds }));
+    assert.ok(after.withdrawalIds?.includes(firstId));
     assert.ok(!after.archive.posters.some(row => row.id === firstId));
     assert.ok(after.archive.posters.some(row => row.id === otherId));
     assert.ok(!JSON.stringify(after).includes(note));
     assert.ok(!archiveDump(after.archive).includes(note));
     const notice = after.archive.withdrawal_notices?.find(row => row.public_id === '0000400');
-    assert.deepEqual(Object.keys(notice!).sort(), ['public_id', 'slug', 'withdrawn_at']);
-    assert.equal((await cleanup(after, 'public')).status, 200);
+    assert.deepEqual(notice, { public_id: '0000400', kind: 'poster', slug: 'retirada-0', at: after.withdrawalDate });
+    assert.notEqual(notice!.at, '2020-01-01');
+    assert.equal((await cleanup(after)).status, 200);
+    await complete(after);
+    assert.deepEqual(await (await api('master-erasures')).json(), []);
+    assert.equal((await (await api('snapshot?withdrawalDate=2030-01-01')).json() as Snapshot)
+      .archive.withdrawal_notices?.find(row => row.public_id === '0000400')?.at, notice!.at);
     assert.equal(await env.DERIVATIVES!.head(old), null);
     assert.equal(await env.DERIVATIVES!.head(latest), null);
     assert.ok(await env.DERIVATIVES!.head(shared));
     assert.ok(await env.MASTERS.head(`masters/${uniqueMaster}`));
     assert.ok(await env.MASTERS.head(`uploads/${firstId}`));
-    assert.equal((await send({ action: 'withdraw', withdrawal_note: note, erase_master: '1' })).status, 303);
+    assert.equal((await send({ ...requestErase, confirm_erase: '1' })).status, 303);
     const erase = await snapshot();
-    assert.deepEqual(await (await cleanup(erase, 'public')).json(), {
+    await complete(erase);
+    const masterErasePath = `master-erasures/${firstId}`;
+    assert.equal((await send({ action: 'cancel_erase' })).status, 409);
+    assert.ok((await (await api('status')).json() as { masterErasuresPending: boolean }).masterErasuresPending);
+    assert.deepEqual(await (await api(masterErasePath)).json(), {
       masters: [uniqueMaster], uploads: [`uploads/${firstId}`], incoming: [firstId],
     });
-    assert.equal((await cleanup(erase, 'private')).status, 200);
-    assert.equal((await cleanup(erase, 'private')).status, 200);
+    assert.equal((await api(masterErasePath, 'POST')).status, 200);
+    const erasedAt = (await env.DB.prepare('SELECT master_erased_at FROM posters WHERE id = ?').bind(firstId).first())?.master_erased_at;
+    assert.match(String(erasedAt), /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal((await api(masterErasePath, 'POST')).status, 200);
+    assert.deepEqual(await (await api('master-erasures')).json(), []);
+    assert.equal((await env.DB.prepare('SELECT master_erased_at FROM posters WHERE id = ?').bind(firstId).first())?.master_erased_at, erasedAt);
     assert.equal(await env.MASTERS.head(`masters/${uniqueMaster}`), null);
     assert.equal(await env.MASTERS.head(`uploads/${firstId}`), null);
     assert.ok(await env.MASTERS.head(`masters/${sharedMaster}`));

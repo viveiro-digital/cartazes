@@ -1,6 +1,6 @@
 ---
 import Film from '../../components/Film.astro';
-import Page from '../../layouts/Page.astro';
+import WithdrawalNotice from '../../components/WithdrawalNotice.astro';
 import { readCollections, readFilms, readWithdrawalNotices } from '../../lib/archive.ts';
 import { galleryPageNumber } from '../../lib/gallery.ts';
 
@@ -15,16 +15,11 @@ export function getStaticPaths() {
         notice: null,
       },
     })),
-    ...readWithdrawalNotices().map(notice => ({ params: { slug: notice.slug }, props: { notice } })),
+    ...readWithdrawalNotices('poster').map(notice => ({ params: { slug: notice.slug }, props: { notice } })),
   ];
 }
 
 const props = Astro.props;
-const day = props.notice?.withdrawn_at.slice(0, 10);
-const date = day && new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(day));
 ---
-{props.notice ? <Page title="Cartaz retirado" indexable={false}>
-  <h1>Cartaz retirado</h1>
-  <p>Este cartaz foi retirado do acervo em <time datetime={day}>{date}</time>.</p>
-  <a href="/">Voltar à galeria</a>
-</Page> : <Film film={props.film} galleryPage={props.galleryPage} collections={props.collections} />}
+{props.notice ? <WithdrawalNotice notice={props.notice} />
+  : <Film film={props.film} galleryPage={props.galleryPage} collections={props.collections} />}

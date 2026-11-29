@@ -20,8 +20,8 @@ const palette = film.color.palette?.filter(item => /^#[a-f0-9]{6}$/i.test(item.h
 const families = film.color.color_families?.filter(family => Object.hasOwn(colorFamilies, family));
 const design = designEntries(readDesign(publicDesign(film.design)));
 const workTypes: Record<string, string> = { fiction: 'Ficção', documentary: 'Documentário', animation: 'Animação' };
-const [rightsCode, rightsLabel] = rightsStatement(film.rights_statement);
-const rightsUrl = `https://rightsstatements.org/vocab/${rightsCode}/1.0/`;
+const { label: rightsLabel, uri } = rightsStatement(film.rights_statement);
+const rightsUrl = uri.replace(/^http:/, 'https:');
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
 const site = Astro.site;
 const title = film.year ? `${film.title} (${film.year})` : film.title;

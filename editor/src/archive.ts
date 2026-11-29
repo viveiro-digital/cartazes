@@ -1,6 +1,7 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import type { LookupRecord } from '@cartazes/lookup';
 import { normalizeTitle } from '@cartazes/normalize';
+import { defaultRightsStatement } from '@cartazes/publication/rights';
 import type { ReproductionColor } from '@cartazes/publication';
 import { ulid } from 'ulid';
 import type { z } from 'zod';
@@ -69,8 +70,8 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
           lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
       ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
         VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
-      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, design, editorial_status, is_test)
-        VALUES (?, ?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, design, draft ? 'in_review' : 'published'),
+      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, design, editorial_status, rights_statement, is_test)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, design, draft ? 'in_review' : 'published', defaultRightsStatement),
       db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
         VALUES (?, ?, 'pending', ?, ?)`).bind(reproductionId, id, uploadKey, input.image_url || null),
       ...(staged ? [db.prepare(`INSERT INTO reproduction_objects (poster_id, kind, path) VALUES (?, 'upload', ?)`)

@@ -50,7 +50,9 @@ export function siteWorker(permanentLinks: Record<string, string>) {
         response = await env.ASSETS.fetch(request);
       }
       const result = new Response(response.body, response);
-      if (result.headers.get('Content-Type')?.startsWith('text/html')) result.headers.set('Cache-Control', 'no-store');
+      if (result.headers.get('Content-Type')?.startsWith('text/html')) {
+        result.headers.set('Cache-Control', result.headers.has('ETag') ? 'public, no-cache' : 'no-store');
+      }
       for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
       if (url.protocol === 'https:') result.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return result;

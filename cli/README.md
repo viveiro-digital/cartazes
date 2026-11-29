@@ -54,7 +54,7 @@ No editor, abra **Direitos e retirada** na ficha do Cartaz. A declaração usa o
 
 Na Publicação seguinte, o aviso ocupa o endereço do Cartaz, e a CLI remove do R2 os Derivados sem outro Cartaz que precise deles. A planilha CSV exclui o Cartaz. O SQLite e o dump operacional preservam só o identificador público, o slug e a data necessários para servir o aviso. O motivo fica no D1 privado.
 
-Para atender um pedido autorizado de apagar também a Matriz, monte o HD externo e aponte `external_masters` para o diretório das Matrizes da cópia, por exemplo `/Volumes/HD-Acervo/backup/masters`. Mantenha as cópias de uploads sob `uploads/` ao lado de `masters/`, seguindo as chaves do R2. A CLI apaga as cópias rastreadas e mantém a Retirada na fila se a operação falhar. Monte o HD ou corrija a falha e rode `cartazes publish` novamente. Confira separadamente outras cópias que a operação mantém fora desses caminhos, incluindo snapshots e backups antigos, antes de confirmar o atendimento.
+Para solicitar a exclusão da Matriz, marque o pedido e a confirmação no editor. O pedido pode ser cancelado até a Publicação que o confirmar. Monte o HD externo e aponte `external_masters` para o diretório das Matrizes da cópia, por exemplo `/Volumes/HD-Acervo/backup/masters`. Mantenha as cópias de uploads sob `uploads/` ao lado de `masters/`, seguindo as chaves do R2. Se o HD estiver indisponível, a CLI confirma a Publicação e mantém pendente apenas a exclusão da Matriz. Monte o HD e rode `cartazes publish` novamente. O editor mostra a data da Retirada publicada e, depois da limpeza, a data da exclusão da Matriz. Confira separadamente outras cópias que a operação mantém fora desses caminhos, incluindo snapshots e backups antigos, antes de confirmar o atendimento.
 
 A migração registra os objetos dos manifestos existentes e preserva o histórico a partir da instalação. Se a operação tiver substituído manifestos fora da CLI antes da migração, confira o histórico privado dessas URLs e vincule os objetos aos Cartazes antes de processar pedidos. Confirme a indisponibilidade dos Derivados na URL pública após cada Retirada.
 - O site lê `data/archive.sqlite` e verifica `archive_metadata.schema_version`. O dump `data/archive.sql` é determinístico e tem um INSERT por registro. Recrie o banco com `sqlite3 novo.sqlite < data/archive.sql`. O CSV derivado tem uma linha por Cartaz. O export inclui apenas Cartazes publicados com imagem pronta e exclui os caminhos de upload, erros, credenciais e dados EXIF.
@@ -105,7 +105,9 @@ sqlite3 "$recuperacao/archive.sqlite" < "$backup/archive.sql"
 {
   echo 'PRAGMA defer_foreign_keys = ON;'
   for tabela in films posters reproductions sources external_ids; do
-    sqlite3 -header -cmd ".mode insert $tabela" "$recuperacao/archive.sqlite" "SELECT * FROM $tabela ORDER BY id"
+    colunas=$(sqlite3 "$recuperacao/archive.sqlite" \
+      "SELECT group_concat(name, ',' ORDER BY cid) FROM pragma_table_info('$tabela') WHERE name <> 'rights_statement_uri'")
+    sqlite3 -header -cmd ".mode insert $tabela" "$recuperacao/archive.sqlite" "SELECT $colunas FROM $tabela ORDER BY id"
   done
 } > "$recuperacao/d1-insert.sql"
 

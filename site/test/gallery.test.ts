@@ -30,8 +30,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     const db = new DatabaseSync(archive);
     db.exec(`CREATE TABLE archive_metadata (schema_version INTEGER); INSERT INTO archive_metadata VALUES (${schemaVersion});`);
     for (const [table, schema] of Object.entries(archiveSchema)) db.exec(`CREATE TABLE ${table} (${schema});`);
-    db.exec(`CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, slug TEXT, withdrawn_at TEXT);
-      INSERT INTO withdrawal_notices VALUES ('0000023', 'retirado', '2026-11-29T19:00:00.000Z');`);
+    db.exec(`CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, kind TEXT, slug TEXT, at TEXT);
+      INSERT INTO withdrawal_notices VALUES ('0000023', 'poster', 'retirado', '2026-11-29'), ('0000024', 'collection', 'retirada', '2026-11-29');`);
     const derivatives = JSON.stringify([
       { path: 'p/abcdef123456/320.jpg', width: 320, height: 480, format: 'jpeg' },
       { path: `p/${'a'.repeat(64)}/share.jpg`, width: 1200, height: 630, format: 'jpeg', kind: 'share' },
@@ -61,6 +61,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     const env = { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } };
     const noticeLink = await worker.fetch(new Request('https://cartazes.example/id/0000023/'), env);
     assert.equal(noticeLink.headers.get('location'), '/filmes/retirado/');
+    const collectionNotice = await worker.fetch(new Request('https://cartazes.example/id/0000024/'), env);
+    assert.equal(collectionNotice.headers.get('location'), '/colecoes/retirada/');
     for (const [id, slug] of [['0000020', 'ordem-curada'], ['0000021', 'sem-cartazes']]) {
       const response = await worker.fetch(new Request(`https://cartazes.example/id/${id}/`), env);
       assert.equal(response.status, 301);
