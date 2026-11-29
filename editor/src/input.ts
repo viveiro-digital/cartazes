@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const maxImageBytes = 10 * 1024 * 1024;
+// Covers multipart metadata and the URL-encoded design form, including all 16 notes.
+export const maxMetadataBytes = 64 * 1024;
 
 export const validationPortuguese = { error: z.locales.pt().localeError };
 

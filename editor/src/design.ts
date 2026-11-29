@@ -3,7 +3,7 @@ import { listDesignNotes, readPosterDesign, updatePosterDesign } from './archive
 import { sessionSeconds, sign, toHex, verify } from './auth.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
-import { boundedForm } from './input.ts';
+import { boundedForm, maxMetadataBytes } from './input.ts';
 import { designEditorPage, designNotesPage } from './view.ts';
 
 export function designInput(data: Record<string, unknown>) {
@@ -61,7 +61,7 @@ export async function editPosterDesign(request: Request, env: Env, session: stri
   }
 
   // URL encoding can use 9 bytes per UTF-16 unit: 16 × 350 × 9 = 50,400 bytes, plus controls and token.
-  const form = await boundedForm(request, 64 * 1024);
+  const form = await boundedForm(request, maxMetadataBytes);
   if (!form) return respond('Confira os campos do formulário.', 400);
   const data = Object.fromEntries(form);
   const token = typeof data.token === 'string' ? data.token : '';

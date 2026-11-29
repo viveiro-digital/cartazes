@@ -417,19 +417,40 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('image_source_name', '');
   assert.match(await (await finalize()).text(), /id="image_source_name-error"/);
   upload.set('image_source_name', 'Arquivo pessoal sintético');
+  const longSourceUrl = 'https://example.test/' + '界'.repeat(2000);
+  const longCaption = '字'.repeat(1000);
+  upload.set('source_url', longSourceUrl);
+  upload.set('caption', longCaption);
+  upload.set('alt_text', '画'.repeat(1000));
+  for (const name of noteFields) {
+    upload.set(name, 'other');
+    upload.set(name + '_note', unicodeNote);
+  }
+  upload.set('extra', 'x'.repeat(64 * 1024));
+  assert.equal((await finalize()).status, 400);
+  upload.delete('extra');
   assert.equal((await finalize()).status, 303);
   await env.MASTERS.put(key, 'Objeto temporário substituído');
   const saved = await env.DB.prepare(`
-    SELECT r.upload_key, s.name, s.url
+    SELECT r.upload_key, s.name, s.url, p.design, p.caption, p.alt_text
     FROM films f JOIN posters p ON p.film_id = f.id
     JOIN reproductions r ON r.poster_id = p.id
     JOIN sources s ON s.reproduction_id = r.id
     WHERE f.title = 'Cartaz enviado diretamente'
-  `).first<{ upload_key: string; name: string; url: string }>();
+  `).first<{ upload_key: string; name: string; url: string; design: string; caption: string; alt_text: string }>();
   assert.ok(saved);
   assert.match(saved.upload_key, /^uploads\//);
   assert.equal(saved.name, 'Arquivo pessoal sintético');
   assert.equal(saved.url, 'https://example.test/origem');
+  assert.equal(saved.caption, longCaption);
+  assert.equal(saved.alt_text, '画'.repeat(1000));
+  assert.deepEqual(JSON.parse(saved.design), {
+    ...Object.fromEntries(noteFields.map(name => [name, 'other'])),
+    manual_notes: Object.fromEntries(noteFields.map(name => [name, unicodeNote])),
+  });
+  const identification = await env.DB.prepare(`SELECT s.url FROM sources s JOIN posters p ON p.id = s.poster_id
+    JOIN films f ON f.id = p.film_id WHERE f.title = 'Cartaz enviado diretamente'`).first<{ url: string }>();
+  assert.equal(identification?.url, longSourceUrl);
   const finalObject = await env.MASTERS.get(saved.upload_key);
   assert.ok(finalObject);
   assert.deepEqual(Buffer.from(await finalObject.arrayBuffer()), image);
