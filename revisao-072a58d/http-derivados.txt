@@ -1,0 +1,24 @@
+HTTP/1.1 200 OK Content-Type: image/jpeg Cache-Control: public, max-age=31536000, immutable ETag: "04db7f5c1d60787bc8e686e483c7fe33" X-Robots-Tag: noindex 
+   jpeg 320x480 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/avif Cache-Control: public, max-age=31536000, immutable ETag: "8d740c66289d88836f1669ae9db41b42" X-Robots-Tag: noindex 
+   heif 320x480 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/jpeg Cache-Control: public, max-age=31536000, immutable ETag: "1c1cc63d358c4ddadc3d83cc5a161254" X-Robots-Tag: noindex 
+   jpeg 480x720 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/avif Cache-Control: public, max-age=31536000, immutable ETag: "6fc98d774325bbc2431e00a77c6e2e15" X-Robots-Tag: noindex 
+   heif 480x720 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/jpeg Cache-Control: public, max-age=31536000, immutable ETag: "bb21c4c86ea95c96b4b502107e005c72" X-Robots-Tag: noindex 
+   jpeg 640x960 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/avif Cache-Control: public, max-age=31536000, immutable ETag: "27cf6e9c684fb80c19797510ad430cd4" X-Robots-Tag: noindex 
+   heif 640x960 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/jpeg Cache-Control: public, max-age=31536000, immutable ETag: "5ad1a33ab5004958e313190ff170d224" X-Robots-Tag: noindex 
+   jpeg 960x1440 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/avif Cache-Control: public, max-age=31536000, immutable ETag: "2f26392b6a62eb0c8f33022f5db1021e" X-Robots-Tag: noindex 
+   heif 960x1440 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/jpeg Cache-Control: public, max-age=31536000, immutable ETag: "01dbb5286beb41f475652df6962fc54a" X-Robots-Tag: noindex 
+   jpeg 1440x2160 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/avif Cache-Control: public, max-age=31536000, immutable ETag: "f6b72bfac4a26b73421d25ee890b1893" X-Robots-Tag: noindex 
+   heif 1440x2160 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/jpeg Cache-Control: public, max-age=31536000, immutable ETag: "4b2377c7d48f382c664eff9ac5af36fa" X-Robots-Tag: noindex 
+   jpeg 1800x2700 exif: nenhum icc: true
+HTTP/1.1 200 OK Content-Type: image/jpeg Cache-Control: public, max-age=31536000, immutable ETag: "2aaa421e10661a20c34837380a26612e" X-Robots-Tag: noindex 
+   jpeg 1200x630 exif: nenhum icc: true
