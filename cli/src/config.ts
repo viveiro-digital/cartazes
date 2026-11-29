@@ -46,6 +46,9 @@ export async function loadConfig() {
     masters: configuredPath(config.masters, join(homedir(), 'Acervo/masters')),
     externalMasters: typeof config.external_masters === 'string' && config.external_masters.trim()
       ? configuredPath(config.external_masters) : undefined,
+    externalVolumeUuid: typeof config.external_volume_uuid === 'string' ? config.external_volume_uuid.toUpperCase() : undefined,
+    editorWranglerConfig: typeof config.editor_wrangler_config === 'string' && config.editor_wrangler_config.trim()
+      ? configuredPath(config.editor_wrangler_config) : undefined,
     externalBackupMarker: typeof config.external_backup_marker === 'string' && config.external_backup_marker.trim()
       ? configuredPath(config.external_backup_marker) : undefined,
     origin: editor.origin,

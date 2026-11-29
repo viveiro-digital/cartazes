@@ -59,17 +59,36 @@ else
   fail "derivatives --all" "$(tail -1 "$OUT/derivatives.log")"
 fi
 
-# O HD sintético permite verificar a recuperação sem depender de uma Matriz no R2.
-hd="$(dirname "$CARTAZES_CONFIG")/hd"
-mkdir -p "$hd/masters"
+# A recuperação e o fixity usam apenas um volume APFS descartável.
+config_dir=$(dirname "$CARTAZES_CONFIG")
+scratch=$(mktemp -d "$config_dir/hd-sintetico.XXXXXX") || exit 1
+hd="/Volumes/cartazes-homolog-${scratch##*.}"
+mounted=0
+trap 'if [ "$mounted" = 0 ] || hdiutil detach "$hd" > /dev/null; then rm -rf -- "$scratch"; fi' EXIT
+if [ -e "$hd" ] || [ ! -f "$config_dir/editor.json" ] ||
+   ! hdiutil create -size 512m -fs APFS -volname "${hd##*/}" "$scratch/hd.dmg" > "$OUT/hd.log" 2>&1 ||
+   ! hdiutil attach "$scratch/hd.dmg" -mountpoint "$hd" -nobrowse >> "$OUT/hd.log" 2>&1; then
+  fail "volume APFS sintético" "confira $OUT/hd.log e a configuração do Editor"
+  exit 1
+fi
+mounted=1
+uuid=$(diskutil info -plist "$hd" | plutil -extract VolumeUUID raw -o - -) || exit 1
+maintenance_config=$(mktemp "$config_dir/cli-hd.XXXXXX") || exit 1
+trap 'rm -f -- "$maintenance_config"; if hdiutil detach "$hd" > /dev/null; then rm -rf -- "$scratch"; fi' EXIT
+{
+  sed -E '/^(external_masters|external_volume_uuid|external_backup_marker|editor_wrangler_config)[[:space:]]*=/d' "$CARTAZES_CONFIG"
+  printf '\nexternal_masters = "%s/masters"\nexternal_backup_marker = "%s/ultima-copia"\nexternal_volume_uuid = "%s"\neditor_wrangler_config = "editor.json"\n' "$hd" "$hd" "$uuid"
+} > "$maintenance_config" || exit 1
+export CARTAZES_CONFIG=$maintenance_config
+mkdir -p "$hd/masters" || exit 1
 for path in "$MASTERS"/*; do
   [ -f "$path" ] || continue
-  cp "$path" "$hd/masters/"
+  cp "$path" "$hd/masters/" || exit 1
 done
-touch "$hd/ultima-copia"
 victim=$master
-mv "$MASTERS/$victim" "$OUT/.victim"
+mv "$MASTERS/$victim" "$OUT/.victim" || exit 1
 if cli backup > "$OUT/backup.log" 2>&1 && [ -f "$MASTERS/$victim" ] &&
+   [ -s "$hd/ultima-copia" ] && [ -s "$hd/editor.sql" ] &&
    [ "$(shasum -a 256 "$MASTERS/$victim" | cut -d" " -f1)" = "${victim%.*}" ]; then
   pass "backup a partir do HD" "$(tail -1 "$OUT/backup.log")"
 else

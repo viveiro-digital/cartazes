@@ -283,11 +283,12 @@ export async function publicationApi(request: Request, env: Env, path: string) {
       .all<{ master: string }>();
     return respond(results.map(row => row.master));
   }
-  function privateInput(object: R2ObjectBody | null) {
+  function privateInput(object: R2ObjectBody | null, key?: string) {
     if (!object) return respond({ error: 'Matriz indisponível.' }, 404);
     return new Response(object.body as unknown as ReadableStream, { headers: {
       'Content-Length': String(object.size), 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
       'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', ETag: object.httpEtag,
+      ...(key ? { 'X-Upload-Key': key } : {}),
       ...(object.customMetadata?.sha256 ? { 'X-Master-SHA256': object.customMetadata.sha256 } : {}),
     } });
   }
@@ -362,7 +363,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
         AND p.master_erase_committed_at IS NULL`).bind(id)
         .first<{ upload_key: string | null; master: string | null; image_status: string }>();
       const key = row?.upload_key;
-      if (method === 'GET') return privateInput(key ? await env.MASTERS.get(key) : null);
+      if (method === 'GET') return privateInput(key ? await env.MASTERS.get(key) : null, key ?? undefined);
       if (!key) return respond({ ok: true });
       if (row.image_status !== 'ready' || !row.master) return respond({ error: 'A entrada ainda está pendente.' }, 409);
       const hash = JSON.parse(row.master).sha256;

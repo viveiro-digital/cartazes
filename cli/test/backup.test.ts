@@ -1,24 +1,24 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, external = 'hd') {
   const root = mkdtempSync(join(tmpdir(), 'cartazes-backup-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const masters = join(root, 'masters');
   const remote = join(root, 'remote');
   const config = join(root, 'config.toml');
   mkdirSync(remote);
-  writeFileSync(config, 'repo = "."\nmasters = "masters"\neditor_url = "http://localhost:8787"\nexternal_masters = "hd"\nexternal_backup_marker = "external"\n');
+  writeFileSync(config, `repo = "."\nmasters = "masters"\neditor_url = "http://localhost:8787"\nexternal_masters = "${external === 'desmontado' ? `/Volumes/${basename(root)}/backup/masters` : external}"\nexternal_backup_marker = "external"\n`);
   const preload = join(root, 'preload.mjs');
   writeFileSync(preload, `
-    import { readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
-    import { join } from 'node:path';
+    import { readFileSync, readdirSync, rmSync } from 'node:fs';
+    import { basename, join } from 'node:path';
     globalThis.fetch = async (url, options) => {
       const path = new URL(url).pathname.replace('/api/publication/', '');
       const remote = ${JSON.stringify(remote)};
@@ -29,7 +29,7 @@ function fixture(t: TestContext) {
         rmSync(join(remote, path.split('/').at(-1)));
         return Response.json({ ok: true });
       }
-      if (path === 'masters') return Response.json((existsSync(join(remote, '..', 'erasing')) ? [] : readdirSync(remote)).map(filename => {
+      if (path === 'masters') return Response.json(readdirSync(remote).map(filename => {
         const [sha256, format] = filename.split('.');
         return JSON.stringify({sha256, format});
       }));
@@ -53,34 +53,26 @@ function fixture(t: TestContext) {
   return { root, masters, remote, run };
 }
 
-test('backup baixa a Matriz ausente, exporta o Acervo e avisa sobre a cópia externa antiga', t => {
-  const { root, masters, remote, run } = fixture(t);
+test('backup com o HD desmontado só exporta o Acervo', t => {
+  const { root, masters, remote, run } = fixture(t, 'desmontado');
   const bytes = Buffer.from('Matriz sintética');
   const name = createHash('sha256').update(bytes).digest('hex') + '.png';
   writeFileSync(join(remote, name), bytes);
-  const external = join(root, 'external');
-  writeFileSync(external, '');
-  const old = new Date(Date.now() - 31 * 86400_000);
-  utimesSync(external, old, old);
 
   const result = run('backup');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stderr, /cópia externa.*mais de 30 dias/i);
-  assert.deepEqual(readFileSync(join(masters, name)), bytes);
+  assert.match(result.stderr, /cópia externa pendente/i);
+  assert.throws(() => readdirSync(masters), { code: 'ENOENT' });
   assert.match(readFileSync(join(root, 'data/archive.sql'), 'utf8'), /CREATE TABLE archive_metadata/);
+});
 
-  writeFileSync(external, '');
-  const repeated = run('backup');
-  assert.equal(repeated.status, 0, repeated.stderr);
-  assert.match(repeated.stdout, /0 Matrizes baixadas/);
-  assert.doesNotMatch(repeated.stderr, /cópia externa/i);
-
-  rmSync(join(masters, name));
-  writeFileSync(join(remote, name), 'Arquivo diferente sob a mesma chave');
-  const corrupted = run('backup');
-  assert.equal(corrupted.status, 1);
-  assert.ok(corrupted.stderr.includes(name));
-  assert.throws(() => readFileSync(join(masters, name)), { code: 'ENOENT' });
+test('backup recusa destino em pasta local', t => {
+  const { root, run } = fixture(t);
+  mkdirSync(join(root, 'hd'));
+  const result = run('backup');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /HD externo sob \/Volumes/);
+  assert.deepEqual(readdirSync(join(root, 'hd')), []);
 });
 
 test('fixity confere a cópia do HD e denuncia divergência no Mac e no R2', t => {
@@ -100,9 +92,7 @@ test('fixity confere a cópia do HD e denuncia divergência no Mac e no R2', t =
   const report = readdirSync(reports).find(name => /^fixity-\d{4}-\d{2}-\d{2}\.md$/.test(name))!;
   assert.match(readFileSync(join(reports, report), 'utf8'), /1 entradas conferidas no R2 privado/);
 
-  rmSync(join(masters, name));
-  assert.equal(run('backup').status, 0);
-  assert.deepEqual(readFileSync(join(masters, name)), bytes);
+  writeFileSync(join(masters, name), bytes);
   assert.equal(run('fixity').status, 1);
   writeFileSync(join(remote, name), bytes);
   assert.equal(run('fixity').status, 0);
@@ -142,16 +132,4 @@ test('cleanup-masters simula e remove somente Matrizes legadas verificadas no Ma
   assert.match(result.stderr, /HD: Matriz alterada \(1\)/);
   assert.equal(readdirSync(remote).length, 5);
   assert.doesNotMatch(run('cleanup-masters').stdout, /Entrada processada:/);
-});
-
-test('backup não recupera Matriz fora do inventário durante a exclusão', t => {
-  const { root, masters, remote, run } = fixture(t);
-  const bytes = Buffer.from('Matriz em exclusão');
-  const name = createHash('sha256').update(bytes).digest('hex') + '.png';
-  writeFileSync(join(remote, name), bytes);
-  writeFileSync(join(root, 'erasing'), '');
-  const result = run('backup');
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(readdirSync(masters), []);
-  assert.deepEqual(readdirSync(remote), [name]);
 });

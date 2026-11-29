@@ -138,8 +138,6 @@ test('Publicação com R2 local preserva uploads e links até conferir Mac e HD'
   assert.deepEqual(deletes, []);
   assert.deepEqual(Buffer.from(await (await env.MASTERS.get(linkKey))!.arrayBuffer()), link);
 
-  await rm(join(root, 'masters', uploadName));
-  await run(['backup']);
   assert.deepEqual(await readFile(join(root, 'masters', uploadName)), upload);
   assert.match((await run(['cleanup-masters', '--dry-run'])).stderr, /HD desmontado \(2\)/);
   await mkdir(join(root, 'hd'));

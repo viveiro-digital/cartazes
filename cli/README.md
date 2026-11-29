@@ -80,18 +80,21 @@ O editor permite corrigir as Famílias de cor. A Publicação mantém a correç�
 
 ## Backup e integridade das Matrizes
 
-As cópias permanentes ficam no Mac e no HD externo, guardado em outro endereço. Rode `cartazes backup` para exportar o Acervo em `data/archive.sqlite`, `data/archive.sql` e `data/archive.csv`. Se uma Matriz registrada estiver ausente no Mac, o comando tenta recuperá-la do HD ou de uma entrada ainda presente no R2. O comando confere o SHA-256, preserva os arquivos locais existentes e exclui do inventário as Matrizes com pedido ativo de apagar. Configure os caminhos no mesmo TOML.
+As cópias permanentes ficam no Mac e em uma pasta comum do HD criptografado `HD-Acervo` (APFS), guardado em outro endereço. Com o HD montado, consulte o **Volume UUID** com `diskutil info /Volumes/HD-Acervo` e configure o mesmo TOML da CLI.
 
 ```toml
 external_masters = "/Volumes/HD-Acervo/backup/masters"
+external_volume_uuid = "UUID-DO-VOLUME-APFS"
 external_backup_marker = "/Volumes/HD-Acervo/ultima-copia-confirmada"
+editor_wrangler_config = "/caminho/para/wrangler-do-editor.jsonc"
 ```
 
-Antes de limpar os objetos legados, conecte e confira a cópia externa. Rode `cartazes cleanup-masters --dry-run` para listar as entradas elegíveis e `cartazes cleanup-masters` para removê-las. O comando exige cópias íntegras e distintas no Mac e no HD e confere o SHA-256 em relação ao objeto. A simulação e a limpeza mostram quantas Matrizes ficam no R2 e os motivos. Ele preserva uploads que ainda dependem de processamento e objetos sem uma cópia local íntegra.
+1. Conecte e desbloqueie o HD. Pause as edições e as Publicações durante a cópia.
+2. Rode `cartazes backup`. O comando exporta o Acervo em `data/archive.sqlite`, `data/archive.sql` e `data/archive.csv`. No HD, copia esses arquivos, o D1 completo em `backup/editor.sql` e os uploads ainda registrados e disponíveis no R2 em `backup/uploads/` ou `backup/staging/`, com suas chaves originais. O dump inclui rascunhos e dados privados do Editor. O Wrangler precisa ter acesso ao D1 da configuração, usando o estado local junto ao arquivo de configuração ou as credenciais do Cloudflare para um editor remoto.
+3. Confira o resumo. As Matrizes do inventário são copiadas para `backup/masters/` e verificadas por SHA-256. Uma Matriz ausente no Mac pode ser recuperada do HD ou do R2 enquanto o HD está montado. O comando atualiza o marcador só após a cópia e as conferências. Com o HD desmontado, só gera o export local e avisa que a cópia externa ficou pendente.
+4. Rode `cartazes fixity` com o HD ainda montado. Ejete o HD e guarde-o em outro endereço depois que os dois comandos terminarem com sucesso.
 
-Depois de confirmar que o Time Machine terminou de copiar as Matrizes, o dump e a cópia operacional, atualize o arquivo marcador no volume externo. O backup lê a data de modificação desse arquivo e avisa se passaram mais de 30 dias ou se a data está indisponível, por exemplo quando o HD está desmontado.
-
-Guarde a cópia operacional fora do checkout, em armazenamento privado. Com as escritas pausadas, use o export SQL do Wrangler para guardar o D1 completo, incluindo os rascunhos e dados editoriais privados. Em local, use `wrangler d1 export DB --local --config "$config_editor" --output "$backup/editor.sql"`. O Wrangler lê `.wrangler/state` ao lado da configuração informada. Para um estado local criado em outro caminho, copie o diretório de estado para esse local numa configuração isolada com o mesmo ID de banco. Preserve também os objetos em `uploads/` referenciados por Reproduções ainda pendentes e os Derivados já publicados que continuam servíveis após substituição. Guarde cada objeto no caminho da chave original. A cópia do D1 e esses objetos ficam junto das Matrizes na rotina de cópia externa.
+Para um estado local do Wrangler criado com `--persist-to`, use uma configuração isolada com o mesmo ID do D1 e disponibilize o estado em `.wrangler/state` ao lado dela. Preserve separadamente os Derivados históricos que continuam servíveis após substituição.
 
 Rode `cartazes fixity` mensalmente. O comando calcula o SHA-256 das Matrizes no Mac e no HD. No R2, baixa apenas as entradas ainda pendentes de processamento ou limpeza e confere seu checksum (MD5 para uploads legados sem SHA-256). O relatório em `data/reports/fixity-AAAA-MM-DD.md` (UTC) aponta a cópia íntegra. Divergências, ausências e falhas de leitura produzem saída 1. Com o HD desmontado, o comando avisa uma vez que a conferência do HD ficou pendente. Revise as referências privadas antes de versionar o relatório.
 
