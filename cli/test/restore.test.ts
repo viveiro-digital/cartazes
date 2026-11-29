@@ -13,6 +13,7 @@ import { columns, tables, type Archive } from '@cartazes/publication';
 import sharp from 'sharp';
 import worker from '../../editor/src/index.ts';
 import type { Env } from '../../editor/src/index.ts';
+import { siteWorker } from '../../site/worker.ts';
 import { archiveDump } from '../src/export.ts';
 import { prepareImage } from '../src/image.ts';
 
@@ -121,7 +122,7 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
   assert.equal(page.match(/<link rel="canonical" href="([^"]+)"/)?.[1],
     'https://site.example.test/filmes/mare-de-papel/');
   for (const { derivative } of derivatives) assert.ok(page.includes(`/${derivative.path}`), derivative.path);
-  const { default: restoredSite } = await import(new URL('../../site/.astro/publication-worker.mjs', import.meta.url).href);
+  const restoredSite = siteWorker({ abc1234: '/filmes/mare-de-papel/' });
   const siteEnv = { DERIVATIVES: env.DERIVATIVES, ASSETS: { fetch: async () => new Response(null, { status: 404 }) } };
   const permanent = await restoredSite.fetch(new Request('https://site.example.test/id/abc1234/'), siteEnv);
   assert.equal(permanent.status, 301);
