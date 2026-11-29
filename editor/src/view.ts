@@ -114,11 +114,12 @@ interface EditorPageModel {
   errors: Record<string, string[] | undefined>;
   saved: 'draft' | 'queued' | null;
   message: string;
+  existingFilm?: string;
   directUpload: boolean;
   lookupEnabled: boolean;
 }
 
-export function editorPage({ posters, publication, token, form, errors, saved, message, directUpload, lookupEnabled }: EditorPageModel) {
+export function editorPage({ posters, publication, token, form, errors, saved, message, existingFilm, directUpload, lookupEnabled }: EditorPageModel) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
   const reselectFile = Boolean((firstError || message) && (form.image_file instanceof File || form.upload_receipt));
   function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
@@ -161,7 +162,8 @@ ${saved && !firstError && !message ? `<p class="notice" role="status" tabindex="
 <p class="meta">Pré-lançamento. Última publicação: ${lastPublication}</p>
 <a class="queue-link" href="#fila">${count} ${awaiting === 1 ? 'cartaz aguardando publicação' : 'cartazes aguardando publicação'}</a>
 </div>
-${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
+${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}${existingFilm
+  ? ` <a href="/filmes/${escape(existingFilm)}">Abrir a ficha existente</a>.` : ''}</p>` : ''}
 ${lookupEnabled ? `<div class="lookup">
 <form id="lookup-search" role="search" hidden>
 <label for="lookup-query">Buscar filme na Base de apoio</label>

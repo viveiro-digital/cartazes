@@ -255,7 +255,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const lookupRecord = {
     key: 'ancine:B0300003200000', title: 'Sinal de Água', title_normalized: 'sinal de agua',
     title_source: 'ancine', year: null, directors: [], countries: ['AR', 'BR'],
-    work_type: 'fiction', runtime_min: 12.5, ids: { ancine: 'B0300003200000' }, poster_suggestions: [],
+    work_type: 'fiction', runtime_min: 12, ids: { ancine: 'B0300003200000' }, poster_suggestions: [],
   };
   const records = JSON.stringify([lookupRecord]);
   const gzip = gzipSync(records);
@@ -311,7 +311,23 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.ok(!draftSnapshot.archive.posters.some(poster => poster.id === draftPoster!.id));
   assert.ok(!draftSnapshot.archive.external_ids.some(record => record.film_id === linkage!.film_id));
   const ficha = `/filmes/${linkage!.film_id}`;
-  assert.equal((await post(await action(), upload, lookupEnv)).headers.get('Location'), ficha);
+  // O vínculo só aparece no envio: nada é gravado e o formulário volta com os dados e o link para a ficha.
+  const filmsBefore = await env.DB.prepare('SELECT count(*) AS n FROM films').first<{ n: number }>();
+  upload.set('caption', 'Legenda que a Giu digitou.');
+  upload.set('alt_text', 'Descrição que a Giu digitou.');
+  upload.set('image_url', 'https://example.test/cartaz-ja-no-acervo.png');
+  const alreadyLinked = await post(await action(), upload, lookupEnv);
+  assert.equal(alreadyLinked.status, 409);
+  const alreadyLinkedHtml = await alreadyLinked.text();
+  assert.match(alreadyLinkedHtml, /Este filme já está no acervo\. Nada foi salvo[^<]*<a href="\/filmes\/[0-9A-Z]{26}">Abrir a ficha existente<\/a>/);
+  assert.ok(alreadyLinkedHtml.includes(`href="${ficha}"`));
+  assert.match(alreadyLinkedHtml, /<textarea id="caption"[^>]*>\nLegenda que a Giu digitou\.<\/textarea>/);
+  assert.match(alreadyLinkedHtml, /<textarea id="alt_text"[^>]*>\nDescrição que a Giu digitou\.<\/textarea>/);
+  assert.match(alreadyLinkedHtml, /id="image_url"[^>]*value="https:\/\/example\.test\/cartaz-ja-no-acervo\.png"/);
+  assert.match(alreadyLinkedHtml, /name="lookup_reference" value="[0-9a-f]{64}:1:\d+"/);
+  assert.deepEqual(await env.DB.prepare('SELECT count(*) AS n FROM films').first(), filmsBefore);
+  assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM posters WHERE caption = ?')
+    .bind('Legenda que a Giu digitou.').first<{ n: number }>())?.n, 0);
   const fichaResponse = await worker.fetch(new Request(origin + ficha, { headers: { Cookie: cookie } }), lookupEnv);
   assert.match(await fichaResponse.text(), /CPB \(ANCINE\) <code>B0300003200000<\/code>/);
   assert.equal((await putLookup(gzip)).status, 204);

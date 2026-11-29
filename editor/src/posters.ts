@@ -20,6 +20,7 @@ function editorResponse(request: Request, env: Env, session: string, origin: str
     errors: Record<string, string[]> = {},
     status = 200,
     message = '',
+    existingFilm = '',
   ) => {
     const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), sessionSeconds);
     const [posters, publication] = await Promise.all([listPosters(env.DB), editorPublicationStatus(env.DB)]);
@@ -31,6 +32,7 @@ function editorResponse(request: Request, env: Env, session: string, origin: str
       errors,
       saved: saved === 'rascunho' ? 'draft' : saved === '1' ? 'queued' : null,
       message,
+      existingFilm,
       directUpload: Boolean(origin),
       lookupEnabled: Boolean(env.LOOKUP),
     });
@@ -93,6 +95,10 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   }
   const saved = await savePoster(env.DB, env.MASTERS, id, result.data, staged, lookup);
   if (typeof saved === 'string') return render(data, { image_file: [saved] }, 422);
-  if (saved?.existing) return redirect(`/filmes/${saved.existing}`);
+  if (saved?.existing) {
+    // Nada é gravado: o formulário volta com o que a Giu digitou e o link para a ficha.
+    return render(data, {}, 409, 'Este filme já está no acervo. Nada foi salvo; os dados que você digitou continuam abaixo.',
+      saved.existing);
+  }
   return redirect(saved?.draft ? '/?salvo=rascunho' : '/?salvo=1');
 }
