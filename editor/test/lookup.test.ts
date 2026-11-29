@@ -16,4 +16,9 @@ test("ranking põe o título exato primeiro e tolera um erro no início do títu
   assert.equal(rankLookup(records, "pixote")[0]?.year, 1980);
   assert.equal(rankLookup(records, "pix toe").length, 0);
   assert.equal(rankLookup(records, "pixtoe")[0]?.year, 1980);
+  const short = [record("x", 2000), record("xingu", 2010), record("rei do mar", 1990), record("rio", 2020)];
+  assert.deepEqual(rankLookup(short, "x").map(row => row.title_normalized), ["x"]);
+  assert.deepEqual(rankLookup(short, "rie").map(row => row.title_normalized), ["rei do mar", "rio"]);
+  assert.deepEqual(rankLookup(short, "ri"), [short[3]]);
+  assert.deepEqual(rankLookup(short, "od").map(row => row.title_normalized), ["rei do mar"]);
 });

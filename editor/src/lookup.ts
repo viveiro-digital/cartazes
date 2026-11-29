@@ -1,7 +1,10 @@
 
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import { lookupIdentity, lookupRecord, maxLookupBytes, maxLookupRecordBytes } from '@cartazes/lookup';
+import type { LookupIdentity, LookupRecord } from '@cartazes/lookup';
+import { normalizeTitle } from '@cartazes/normalize';
 import { z } from 'zod';
-import { bearerAuthorized } from './auth.ts';
+import { bearerAuthorized, toHex } from './auth.ts';
 import { respond } from './http.ts';
 import { boundedBytes } from './input.ts';
 import { filmPage } from './view.ts';
@@ -10,29 +13,10 @@ export interface LookupEnv {
   DB: D1Database;
   LOOKUP?: R2Bucket;
   LOOKUP_UPLOAD_TOKEN?: string;
+  LOOKUP_WRITE_ENV?: string;
 }
 
 const versionPattern = /^[a-f0-9]{64}$/;
-const maxBytes = 16 * 1024 * 1024;
-const maxRecordBytes = 16 * 1024;
-const cpb = z.string().regex(/^[A-Za-z0-9]{1,64}$/);
-const lookupIdentity = z.object({
-  ids: z.object({ ancine: cpb }),
-  title_normalized: z.string().min(1).max(300),
-  year: z.number().int().min(1000).max(9999).nullable(),
-});
-const recordSchema = lookupIdentity.extend({
-  key: z.string(),
-  title: z.string().min(1).max(300),
-  title_source: z.literal('ancine'),
-  directors: z.array(z.string()),
-  countries: z.array(z.string().regex(/^[A-Z]{2}$/)).refine(countries => countries.includes('BR')),
-  work_type: z.enum(['fiction', 'documentary', 'animation']),
-  runtime_min: z.number().nonnegative().nullable(),
-  poster_suggestions: z.tuple([]),
-}).refine(record => record.key === 'ancine:' + record.ids.ancine);
-export type LookupRecord = z.infer<typeof recordSchema>;
-
 const privateHeaders = {
   'Cache-Control': 'no-store',
   'X-Robots-Tag': 'noindex',
@@ -40,39 +24,43 @@ const privateHeaders = {
 };
 const versionKey = (version: string, kind: string) => 'lookup-' + version + '.json' + (kind === 'gzip' ? '.gz' : '');
 
+async function contentDigest(bytes: Uint8Array<ArrayBuffer>) {
+  return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
+}
+
+async function storeLookupObject(bucket: R2Bucket, key: string, bytes: Uint8Array<ArrayBuffer>, digest: string) {
+  const written = await bucket.put(key, bytes, { onlyIf: { etagDoesNotMatch: '*' }, sha256: digest });
+  if (written) return true;
+  const existing = await bucket.head(key);
+  if (!existing || existing.size !== bytes.length) return false;
+  if (existing.checksums.sha256) return toHex(new Uint8Array(existing.checksums.sha256)) === digest;
+  // Compatibilidade com objetos gravados antes dos checksums.
+  const object = await bucket.get(key);
+  return Boolean(object && await contentDigest(new Uint8Array(await object.arrayBuffer())) === digest);
+}
+
 export async function lookupUpload(request: Request, env: LookupEnv) {
   const headers = privateHeaders;
+  if (env.LOOKUP_WRITE_ENV !== 'test' || !env.LOOKUP) return new Response(null, { status: 404, headers });
   if (!await bearerAuthorized(env.LOOKUP_UPLOAD_TOKEN, request.headers.get('Authorization'))) {
     return new Response(null, { status: 401, headers });
   }
-  if (!env.LOOKUP) return new Response(null, { status: 503, headers });
-  const { pathname } = new URL(request.url);
-  const [version, kind, extra] = pathname.slice('/api/lookup/'.length).split('/');
-  if (request.method !== 'PUT' || !versionPattern.test(version) || extra !== undefined) {
-    return new Response(null, { status: 404, headers });
+  const version = new URL(request.url).pathname.slice('/api/lookup/'.length);
+  if (request.method !== 'PUT' || !versionPattern.test(version)) return new Response(null, { status: 404, headers });
+
+  const gzip = await boundedBytes(request, maxLookupBytes);
+  if (!gzip?.length) return new Response(null, { status: 413, headers });
+  const decoded = new Blob([gzip]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const records = await boundedBytes(new Response(decoded), maxLookupBytes);
+  if (!records || records[0] !== 0x5b || records.at(-1) !== 0x5d || await contentDigest(records) !== version) {
+    return new Response(null, { status: 422, headers });
   }
-  if (kind === 'current') {
-    if (!(await Promise.all(['gzip', 'records'].map(format => env.LOOKUP!.head(versionKey(version, format))))).every(Boolean)) {
-      return new Response(null, { status: 409, headers });
-    }
-    await env.LOOKUP.put('current', version);
-  } else if (kind === 'gzip' || kind === 'records') {
-    const bytes = await boundedBytes(request, maxBytes);
-    if (!bytes?.length) return new Response(null, { status: 413, headers });
-    if (kind === 'gzip' && (bytes[0] !== 0x1f || bytes[1] !== 0x8b)) {
-      return new Response(null, { status: 422, headers });
-    }
-    if (kind === 'records') {
-      const digest = await crypto.subtle.digest('SHA-256', bytes);
-      const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-      if (hex !== version || bytes[0] !== 0x5b || bytes.at(-1) !== 0x5d) {
-        return new Response(null, { status: 422, headers });
-      }
-    }
-    await env.LOOKUP.put(versionKey(version, kind), bytes, { onlyIf: { etagDoesNotMatch: '*' } });
-  } else {
-    return new Response(null, { status: 404, headers });
+
+  if (!await storeLookupObject(env.LOOKUP, versionKey(version, 'gzip'), gzip, await contentDigest(gzip)) ||
+      !await storeLookupObject(env.LOOKUP, versionKey(version, 'records'), records, version)) {
+    return new Response(null, { status: 409, headers });
   }
+  await env.LOOKUP.put('current', version);
   return new Response(null, { status: 204, headers });
 }
 
@@ -95,7 +83,7 @@ export async function readLookupRecord(bucket: R2Bucket | undefined, reference: 
   const [, version, start, size] = match;
   const offset = Number(start);
   const length = Number(size);
-  if (offset < 1 || length < 2 || length > maxRecordBytes || offset + length >= maxBytes) return null;
+  if (offset < 1 || length < 2 || length > maxLookupRecordBytes || offset + length >= maxLookupBytes) return null;
   const key = versionKey(version, 'records');
   const head = await bucket.head(key);
   if (!head || offset + length >= head.size) return null;
@@ -106,13 +94,13 @@ export async function readLookupRecord(bucket: R2Bucket | undefined, reference: 
   if (bytes.length !== length + 2 || ![0x5b, 0x2c].includes(bytes[0]) ||
       ![0x2c, 0x5d].includes(bytes.at(-1)!)) return null;
   try {
-    return recordSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(1, -1))));
+    return lookupRecord.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(1, -1))));
   } catch {
     return null;
   }
 }
 
-export async function existingFilm(db: D1Database, record: z.infer<typeof lookupIdentity>) {
+export async function existingFilm(db: D1Database, record: LookupIdentity) {
   const film = await db.prepare(`
     SELECT id FROM films WHERE id = (
       SELECT film_id FROM external_ids WHERE source = 'ancine' AND external_id = ?
@@ -122,7 +110,13 @@ export async function existingFilm(db: D1Database, record: z.infer<typeof lookup
     ORDER BY (id = (SELECT film_id FROM external_ids WHERE source = 'ancine' AND external_id = ?)) DESC, id
     LIMIT 1
   `).bind(record.ids.ancine, record.title_normalized, record.year, record.ids.ancine).first<{ id: string }>();
-  return film?.id;
+  if (film || record.year === null || !record.title_normalized.includes(' e ')) return film?.id;
+  const legacy = await db.prepare(`
+    SELECT id, title FROM films WHERE year = ? AND instr(title, '&') > 0 AND NOT EXISTS (
+      SELECT 1 FROM external_ids WHERE film_id = films.id AND source = 'ancine'
+    ) ORDER BY id
+  `).bind(record.year).all<{ id: string; title: string }>();
+  return legacy.results.find(candidate => normalizeTitle(candidate.title) === record.title_normalized)?.id;
 }
 
 export async function showFilm(db: D1Database, filmId: string) {

@@ -7,6 +7,7 @@
     "lookup:build": "node src/build-lookup.ts"
   },
   "dependencies": {
+    "@cartazes/lookup": "workspace:*",
     "@cartazes/normalize": "workspace:*",
     "csv-parse": "6.1.0"
   }

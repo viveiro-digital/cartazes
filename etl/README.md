@@ -24,18 +24,22 @@ campos nesta etapa.
 
 ## Envio para o editor de teste
 
-O editor precisa da migração D1 `0006_external_ids.sql`, do binding `LOOKUP`
-para um bucket R2 privado de teste e do segredo `LOOKUP_UPLOAD_TOKEN`. Na
-máquina do operador, carregue o mesmo valor em `CARTAZES_LOOKUP_UPLOAD_TOKEN`
-por um meio local seguro. Envie o arquivo gerado, com a origem explícita do
-editor de teste:
+O editor precisa da migração D1 `0006_external_ids.sql` e do binding `LOOKUP`
+para um bucket R2 privado. Habilite a escrita apenas na configuração do Worker
+de teste, com `LOOKUP_WRITE_ENV=test` e o segredo `LOOKUP_UPLOAD_TOKEN`.
+Na máquina do operador, carregue o mesmo segredo em `CARTAZES_LOOKUP_UPLOAD_TOKEN`
+por um meio local seguro e configure `CARTAZES_LOOKUP_TEST_ORIGIN` com a origem
+exata do editor de teste. Envie o arquivo gerado:
 
 ```sh
 cartazes lookup upload https://editor-de-teste.example /tmp/lookup-ancine.json.gz
 ```
 
-O comando envia o JSON e o gzip para chaves imutáveis e ativa a versão depois
-de confirmar que os dois objetos existem. O navegador lê o gzip pela sessão
+O comando valida os registros e envia apenas o gzip. O Worker descomprime,
+confere o SHA-256 do JSON e grava ambas as representações em chaves imutáveis
+antes de ativar a versão. Reenviar os mesmos bytes é seguro. Objetos
+preexistentes com bytes diferentes causam HTTP 409 e preservam a versão ativa.
+O navegador lê o gzip pela sessão
 do editor. O Worker consulta apenas o trecho JSON selecionado ao salvar,
 inclusive quando uma versão mais nova já está ativa. Mantenha as versões
 usadas por formulários abertos. O envio escreve somente no bucket LOOKUP.
@@ -47,7 +51,7 @@ Exemplo sintético:
 
 ```json
 {
-  "key": "ancine:0000123456789",
+  "key": "ancine:B000123456789",
   "title": "Título de Exemplo",
   "title_normalized": "titulo de exemplo",
   "title_source": "ancine",
@@ -56,7 +60,7 @@ Exemplo sintético:
   "countries": ["AR", "BR"],
   "work_type": "fiction",
   "runtime_min": 3.5,
-  "ids": { "ancine": "0000123456789" },
+  "ids": { "ancine": "B000123456789" },
   "poster_suggestions": []
 }
 ```
@@ -66,7 +70,8 @@ Exemplo sintético:
 - `year` vem do ano inicial de produção e é `null` quando ausente ou fora
   do formato de quatro algarismos. `runtime_min` aceita minutos fracionários
   e é `null` quando ausente. `work_type` também admite `documentary` e `animation`.
-- `ids.ancine` é o CPB textual tal como lido do CSV. Use a mesma string em
+- `ids.ancine` é o CPB textual tal como lido do CSV, com `B` e 12 ou 13
+  dígitos. Use a mesma string em
   `external_ids.external_id`, com `source: "ancine"`. Ao escolher um resultado,
   copie os campos e guarde o registro selecionado como snapshot. Consulte o
   Acervo pelo par fonte e ID para detectar uma ficha existente.

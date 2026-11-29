@@ -166,8 +166,8 @@ ${directUpload ? '<input type="hidden" name="upload_receipt">' : ''}
 ${lookupEnabled ? `<input type="hidden" name="lookup_reference" value="${escape(form.lookup_reference)}">` : ''}
 <fieldset id="film-fields"><legend>Filme</legend><div class="fields film-fields">
 ${field('title', 'Título do filme', 'required maxlength="300"')}
-${field('year', 'Ano', 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}
-${field('directors', 'Direção', 'required maxlength="500" rows="2"', 'Um nome por linha.', true)}
+${field('year', 'Ano', `${form.lookup_reference && !form.year ? '' : 'required'} inputmode="numeric" pattern="[0-9]{4}" maxlength="4"`)}
+${field('directors', 'Direção', `${form.lookup_reference && !form.directors ? '' : 'required'} maxlength="500" rows="2"`, 'Um nome por linha.', true)}
 </div></fieldset>
 <fieldset><legend>Imagem</legend><div class="fields">
 <div class="image-choice">

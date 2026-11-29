@@ -1,11 +1,11 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import type { LookupRecord } from '@cartazes/lookup';
 import { normalizeTitle } from '@cartazes/normalize';
 import { ulid } from 'ulid';
 import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
 import { restricted } from './publication.ts';
 import { existingFilm } from './lookup.ts';
-import type { LookupRecord } from './lookup.ts';
 
 export interface PosterRow {
   title: string;
@@ -56,7 +56,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(filmId, publicId, input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors),
-          lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
+          input.year !== null && lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
           lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
       ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
         VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),

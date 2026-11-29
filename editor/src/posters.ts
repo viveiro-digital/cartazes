@@ -76,6 +76,12 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   if (reference && !lookup) {
     return render({ ...data, lookup_reference: '' }, {}, 422, 'Busque e selecione o filme novamente ou cadastre manualmente.');
   }
+  if (lookup && lookup.year !== null && result.data.year === null) {
+    return render(data, { year: ['Informe um ano com quatro dígitos.'] }, 422);
+  }
+  if (lookup?.directors.length && !result.data.directors.length) {
+    return render(data, { directors: ['Informe a direção do filme.'] }, 422);
+  }
 
   if (origin && result.data.image_file) return render(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
   let staged: ArrayBuffer | undefined;

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { maxLookupBytes, validateLookupRecords } from '@cartazes/lookup';
 import { normalizeTitle } from '@cartazes/normalize';
 import { parse } from 'csv-parse/sync';
 import { countryCodes } from './ancine-countries.ts';
@@ -121,7 +122,11 @@ if (!directory || rest.length) {
   process.exitCode = 1;
 } else {
   try {
-    process.stdout.write(gzipSync(JSON.stringify(buildLookup(directory))));
+    const records = buildLookup(directory);
+    validateLookupRecords(records);
+    const json = Buffer.from(JSON.stringify(records));
+    if (json.length > maxLookupBytes) throw new Error('Base de apoio acima do limite.');
+    process.stdout.write(gzipSync(json));
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;

@@ -32,6 +32,7 @@ manual.addEventListener('click', () => {
     reference.value = '';
     title.value = year.value = directors.value = '';
   }
+  year.required = directors.required = true;
   status.textContent = '';
   results.replaceChildren();
   searchId++;
@@ -56,8 +57,8 @@ search.addEventListener('submit', async event => {
   const key = normalizeTitle(query.value);
   results.replaceChildren();
   status.textContent = '';
-  if (key.length < 2) {
-    status.textContent = 'Digite pelo menos dois caracteres.';
+  if (!key) {
+    status.textContent = 'Digite um título.';
     return;
   }
   try {
@@ -100,6 +101,8 @@ search.addEventListener('submit', async event => {
           title.value = row.title;
           year.value = row.year ?? '';
           directors.value = row.directors.join('\\n');
+          year.required = row.year !== null;
+          directors.required = row.directors.length > 0;
           status.textContent = row.title + ' selecionado da ANCINE.';
           results.replaceChildren();
           openFields();

@@ -3,6 +3,7 @@ export function normalizeTitle(title: string): string {
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
     .toLowerCase()
+    .replaceAll('&', ' e ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
