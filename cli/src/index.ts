@@ -8,7 +8,7 @@ import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot 
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
-import { collect, downloadImage, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from './image.ts';
+import { collect, downloadImage, encoder, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from './image.ts';
 
 async function readOptional(path: string, limit?: number) {
   try {
@@ -167,6 +167,10 @@ async function main() {
     if (legacy) {
       await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
       return 1;
+    }
+    const recorded = derivatives.find(derivative => derivative.recipe)?.recipe;
+    if (recorded && (recorded.sharp !== encoder.sharp || recorded.libvips !== encoder.libvips)) {
+      throw new Error(`Derivados gerados com sharp ${recorded.sharp} e libvips ${recorded.libvips}; instalados sharp ${encoder.sharp} e libvips ${encoder.libvips}. Use a versão original ou recupere os objetos do backup.`);
     }
     const { derivatives: variants } = await prepareImage(bytes);
     const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));

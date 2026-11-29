@@ -114,6 +114,10 @@ const imageResult = z.discriminatedUnion('image_status', [
       path: z.string().regex(derivativePath), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']),
       bytes: dimensions.max(maxImageBytes), sha256,
       kind: z.enum(['zoom', 'share']).optional(),
+      recipe: z.object({
+        quality: z.number().int().min(1).max(100),
+        sharp: z.string().regex(/^\d+\.\d+\.\d+$/), libvips: z.string().regex(/^\d+\.\d+\.\d+$/),
+      }).optional(),
     })).min(1).max(20),
   }),
 ]);
@@ -133,7 +137,8 @@ function validDerivatives({ master, derivatives, color }: Extract<z.infer<typeof
     });
   }
 
-  if (!color) return false;
+  // Modern manifests record the encoder recipe so a restore can reproduce the same URLs (ADR-0005).
+  if (!color || derivatives.some(item => !item.recipe)) return false;
   const filenames = new Map(derivatives.map(item => [derivativeFilename(item), item]));
   if (filenames.size !== derivatives.length || derivatives.some(item => item.path !== `p/${item.sha256}/${derivativeFilename(item)}`)) return false;
   const share = filenames.get('share.jpg');

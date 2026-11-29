@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { downloadImage, ImageError, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from '../src/image.ts';
+import { downloadImage, encoder, ImageError, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from '../src/image.ts';
 
 test('publica variantes orientadas, sem EXIF e com URLs baseadas nos bytes', async () => {
   const input = await sharp({ create: { width: 1000, height: 1500, channels: 3, background: '#d41f20' } })
@@ -36,6 +36,8 @@ test('publica variantes orientadas, sem EXIF e com URLs baseadas nos bytes', asy
     assert.equal(derivative.bytes, data.length);
     assert.equal(derivative.sha256, sha256(data));
     assert.ok(derivative.path.startsWith(`p/${derivative.sha256}/`));
+    assert.deepEqual(derivative.recipe, { quality: derivative.format === 'avif' ? 50 : 85, ...encoder });
+    assert.match(`${encoder.sharp} ${encoder.libvips}`, /^\d+\.\d+\.\d+ \d+\.\d+\.\d+$/);
   }
   assert.equal(first.derivatives.at(-1)?.derivative.height, 630);
   assert.deepEqual(first.color.color_families, ['red']);

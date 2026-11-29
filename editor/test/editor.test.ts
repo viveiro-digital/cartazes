@@ -223,15 +223,17 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     },
   };
   const mark = () => api(`images/${reproduction.id}`, 'POST', JSON.stringify(report));
+  const recipe = { quality: 85, sharp: '0.35.5', libvips: '8.18.7' };
   const modern = [
-    { ...derivative, path: `p/${jpegHash}/1.jpg` },
-    { ...derivative, format: 'avif', path: `p/${jpegHash}/1.avif` },
-    { ...derivative, kind: 'share', width: 1200, height: 630, path: `p/${jpegHash}/share.jpg` },
+    { ...derivative, recipe, path: `p/${jpegHash}/1.jpg` },
+    { ...derivative, recipe: { ...recipe, quality: 50 }, format: 'avif', path: `p/${jpegHash}/1.avif` },
+    { ...derivative, recipe, kind: 'share', width: 1200, height: 630, path: `p/${jpegHash}/share.jpg` },
   ];
   const markWith = (derivatives: unknown[], overrides: Record<string, unknown> = {}) =>
     api(`images/${reproduction.id}`, 'POST', JSON.stringify({ ...report, derivatives, ...overrides }));
   assert.equal((await markWith(modern)).status, 409); // Valid manifest, missing objects.
   assert.equal((await markWith(modern, { color: undefined })).status, 400);
+  assert.equal((await markWith(modern.map(({ recipe: _, ...item }) => item))).status, 400);
   assert.equal((await markWith([derivative], { color: undefined })).status, 409);
   const resized = [
     ...[[320, 205], [480, 308], [640, 410], [960, 615], [1440, 922]].flatMap(([width, height]) => [

@@ -54,7 +54,7 @@ O modo local confirma a Publicação após o build. Para validar o HTTP, sirva o
 
 A Publicação aceita Matrizes JPEG, PNG, TIFF e WebP de uma página, até 10 MiB e 40 megapixels. As proporções precisam caber no limite de 16.384 pixels por lado das variantes AVIF.
 
-`cartazes derivatives --all` restaura os Derivados registrados no Acervo a partir das Matrizes locais. Use a mesma versão do código e do codificador da Publicação original. O comando valida o hash das Matrizes e confere as URLs calculadas antes de gravar os objetos de cada Reprodução. Um JPEG legado exige SHA-256, tamanho e dimensões registrados para verificar que os bytes coincidem. Para registros antigos sem esses metadados, recupere o objeto da cópia de segurança.
+`cartazes derivatives --all` restaura os Derivados registrados no Acervo a partir das Matrizes locais. Cada Derivado registra em `recipe` a qualidade e as versões do sharp e da libvips. O comando recusa uma Reprodução gerada com outras versões e segue para as demais. Veja o [ADR-0005](../docs/adr/0005-derivados-nomeados-pelo-hash-do-conteudo.md). O sharp fica fixado em versão exata no `package.json`. O comando valida o hash das Matrizes e confere as URLs calculadas antes de gravar os objetos de cada Reprodução. Um JPEG legado exige SHA-256, tamanho e dimensões registrados para verificar que os bytes coincidem. Para registros antigos sem esses metadados, recupere o objeto da cópia de segurança.
 
 O editor permite corrigir as Famílias de cor. A Publicação mantém a correção e preenche as métricas calculadas da Reprodução. A Paleta e as Famílias saem no JSON `color` do SQLite, do dump e do CSV.
 

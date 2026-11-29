@@ -146,8 +146,10 @@ test('derivatives --all restaura as Reproduções disponíveis e relata as que f
   mkdirSync(join(root, 'masters'));
   writeFileSync(join(root, 'masters', `${master.sha256}.${master.format}`), input);
   const missing = { ...master, sha256: 'f'.repeat(64) };
+  const otherEncoder = derivatives.map(({ derivative }) => ({ ...derivative, recipe: { ...derivative.recipe!, libvips: '0.0.1' } }));
   const reproductions = [
     { id: 'ausente', master: JSON.stringify(missing), derivatives: JSON.stringify([]) },
+    { id: 'outra-libvips', master: JSON.stringify(master), derivatives: JSON.stringify(otherEncoder) },
     { id: 'presente', master: JSON.stringify(master), derivatives: JSON.stringify(derivatives.map(item => item.derivative)) },
   ];
   const config = join(root, 'config.toml');
@@ -174,6 +176,7 @@ test('derivatives --all restaura as Reproduções disponíveis e relata as que f
   });
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, new RegExp(`${derivatives.length} Derivados restaurados`));
-  assert.match(result.stderr, /1 Reprodução não restaurada:\n- ausente: Matriz ausente/);
+  assert.match(result.stderr, /2 Reproduções não restauradas:\n- ausente: Matriz ausente/);
+  assert.match(result.stderr, /- outra-libvips: Derivados gerados com sharp [\d.]+ e libvips 0\.0\.1/);
   assert.deepEqual(readFileSync(puts, 'utf8').trim().split('\n'), derivatives.map(item => item.derivative.path));
 });

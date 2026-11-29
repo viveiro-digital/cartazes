@@ -32,6 +32,12 @@ export interface Snapshot {
   archive: Archive;
   ready: { id: string; revision: string }[];
 }
+/** How a Derivative was encoded. Same recipe and versions reproduce the same bytes, so the same URL. */
+export interface DerivativeRecipe {
+  quality: number;
+  sharp: string;
+  libvips: string;
+}
 export interface Derivative {
   path: string;
   width: number;
@@ -40,6 +46,7 @@ export interface Derivative {
   kind?: 'zoom' | 'share';
   bytes?: number;
   sha256?: string;
+  recipe?: DerivativeRecipe;
 }
 
 export function derivativeFilename({ width, format, kind }: Pick<Derivative, 'width' | 'format' | 'kind'>) {
