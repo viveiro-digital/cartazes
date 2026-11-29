@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { schemaVersion } from '@cartazes/publication';
-import type { Derivative } from '@cartazes/publication';
+import { derivativePath, schemaVersion } from '@cartazes/publication';
+import type { Derivative, ReproductionColor } from '@cartazes/publication';
 
 export const filmPath = (slug: string) => `/filmes/${slug}/`;
 export const permanentPath = (id: string) => `/id/${id}/`;
@@ -45,13 +45,15 @@ export function readFilms() {
         throw new Error('Identificador ou slug do Filme inválido no export.');
       }
       const derivatives: Derivative[] = JSON.parse(row.derivatives);
-      const poster = derivatives.find(item => item.format === 'jpeg');
-      if (!poster || !/^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(poster.path) || poster.width < 1 || poster.height < 1) {
+      const variants = derivatives.filter(item => !item.kind).sort((a, b) => a.width - b.width);
+      const poster = variants.findLast(item => item.format === 'jpeg');
+      if (!poster || derivatives.some(item => !derivativePath.test(item.path) ||
+        !Number.isInteger(item.width) || item.width < 1 || !Number.isInteger(item.height) || item.height < 1)) {
         throw new Error(`Derivado ausente ou inválido para ${row.slug}.`);
       }
       return {
         ...row, directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
-        poster, derivatives,
+        poster, derivatives, variants, color: JSON.parse(row.color) as Partial<ReproductionColor>,
       };
     });
   } finally {

@@ -33,9 +33,50 @@ export interface Snapshot {
   archive: Archive;
   ready: { id: string; revision: string }[];
 }
+/** How a Derivative was encoded. Same recipe and versions reproduce the same bytes, so the same URL. */
+export interface DerivativeRecipe {
+  quality: number;
+  sharp: string;
+  libvips: string;
+}
 export interface Derivative {
   path: string;
   width: number;
   height: number;
   format: 'jpeg' | 'avif';
+  kind?: 'zoom' | 'share';
+  bytes?: number;
+  sha256?: string;
+  recipe?: DerivativeRecipe;
+}
+
+export function derivativeFilename({ width, format, kind }: Pick<Derivative, 'width' | 'format' | 'kind'>) {
+  return kind === 'share' ? 'share.jpg' : `${width}.${format === 'jpeg' ? 'jpg' : 'avif'}`;
+}
+
+export const responsiveWidths = (width: number) => [...new Set([320, 480, 640, 960, 1440].map(size => Math.min(size, width)))];
+export const zoomWidth = (width: number) => width > 1440 ? Math.min(2400, width) : undefined;
+export const shareDimensions = { width: 1200, height: 630 } as const;
+
+export const derivativePath = /^p\/(?:[a-f0-9]{12}\/\d+\.(?:jpg|avif)|[a-f0-9]{64}\/(?:\d+\.(?:jpg|avif)|share\.jpg))$/;
+
+export const colorFamilies = {
+  red: 'Vermelho', orange: 'Laranja', yellow: 'Amarelo', green: 'Verde',
+  blue: 'Azul', purple: 'Roxo', pink: 'Rosa', brown: 'Marrom',
+  black: 'Preto', white: 'Branco', gray: 'Cinza',
+} as const;
+
+export type ColorFamily = keyof typeof colorFamilies;
+
+export interface ReproductionColor {
+  palette: { hex: string; proportion: number; oklab: [number, number, number] }[];
+  color_families: ColorFamily[];
+  color_count: 1 | 2 | 3 | '4+';
+  chromatic_mode: 'black_and_white' | 'monochromatic' | 'duotone' | 'polychromatic';
+  temperature: 'warm' | 'cool' | 'neutral';
+  hue_order: number | null;
+  lightness: 'light' | 'medium' | 'dark';
+  contrast: 'low' | 'medium' | 'high';
+  saturation: 'desaturated' | 'moderate' | 'saturated';
+  design_reviewed?: boolean;
 }

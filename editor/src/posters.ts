@@ -1,5 +1,7 @@
+import { colorFamilies } from '@cartazes/publication';
+import type { ColorFamily } from '@cartazes/publication';
 import { ulid } from 'ulid';
-import { listPosters, savePoster } from './archive.ts';
+import { listPosters, saveColorFamilies, savePoster } from './archive.ts';
 import { sessionSeconds, sign, verify } from './auth.ts';
 import { authorizeUpload, readStagedImage, uploadOrigin } from './direct-upload.ts';
 import { designInput } from './design.ts';
@@ -103,4 +105,15 @@ export async function submitPoster(request: Request, env: Env, session: string, 
       saved.existing);
   }
   return redirect(saved?.draft ? '/?salvo=rascunho' : '/?salvo=1');
+}
+
+export async function submitColorFamilies(request: Request, env: Env, session: string, reproductionId: string) {
+  const form = await boundedForm(request, 4096);
+  const families = [...new Set(form?.getAll('color_family'))];
+  if (!form || families.some(value => typeof value !== 'string' || !Object.hasOwn(colorFamilies, value))) {
+    return editorResponse(request, env, session, uploadOrigin(env))({}, {}, 422, 'Confira as Famílias de cor.');
+  }
+  const result = await saveColorFamilies(env.DB, reproductionId, families as ColorFamily[]);
+  if (!result.meta.changes) return respond('Reprodução não encontrada.', 404);
+  return redirect('/?salvo=1');
 }

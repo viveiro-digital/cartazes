@@ -1,6 +1,7 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import type { LookupRecord } from '@cartazes/lookup';
 import { normalizeTitle } from '@cartazes/normalize';
+import type { ReproductionColor } from '@cartazes/publication';
 import { ulid } from 'ulid';
 import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
@@ -9,6 +10,8 @@ import { existingFilm } from './lookup.ts';
 
 export interface PosterRow {
   id: string;
+  reproduction_id: string;
+  color: string;
   title: string;
   year: number | null;
   has_directors: number;
@@ -22,7 +25,7 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT p.id, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
+    SELECT p.id, r.id AS reproduction_id, r.color, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
            p.editorial_status, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
@@ -110,4 +113,10 @@ export async function updatePosterDesign(db: D1Database, id: string, previous: s
       WHEN json_extract(json_patch(design, ?1), '$.manual_notes') = '{}' THEN json_remove(json_patch(design, ?1), '$.manual_notes')
       ELSE json_patch(design, ?1) END
     WHERE id = ?2 AND design = ?3 RETURNING id`).bind(patch, id, previous).first();
+}
+
+export async function saveColorFamilies(db: D1Database, id: string, families: ReproductionColor['color_families']) {
+  return db.prepare(`UPDATE reproductions SET color = json_patch(color, ?)
+    WHERE id = ? AND is_displayed = 1`)
+    .bind(JSON.stringify({ color_families: families, design_reviewed: true }), id).run();
 }

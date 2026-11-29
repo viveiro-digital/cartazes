@@ -3,7 +3,7 @@ import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
 import { lookupMatches, lookupUpload, readLookup, showFilm } from './lookup.ts';
 import { lookupScript } from './lookup-client.ts';
-import { authorizePosterUpload, showEditor, submitPoster } from './posters.ts';
+import { authorizePosterUpload, showEditor, submitColorFamilies, submitPoster } from './posters.ts';
 import { publicationApi } from './publication.ts';
 import { login, logout, readSession, showLogin } from './session.ts';
 import { directUploadScript } from './upload-client.ts';
@@ -43,6 +43,8 @@ async function handle(request: Request, env: Env) {
   const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (designId && (method === 'GET' || method === 'POST')) return editPosterDesign(request, env, session, designId);
   if (method === 'POST' && path === '/sair') return logout(env, session);
+  const reproductionId = /^\/cores\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (method === 'POST' && reproductionId) return submitColorFamilies(request, env, session, reproductionId);
   if (method === 'GET' && path === '/base-de-apoio') return readLookup(env);
   if (method === 'POST' && path === '/base-de-apoio/vinculos') return lookupMatches(request, env.DB);
   const filmId = /^\/filmes\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];

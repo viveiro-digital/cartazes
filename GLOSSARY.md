@@ -38,7 +38,7 @@ O arquivo de uma Reprodução tal como chegou, guardado sem nenhuma alteração.
 _Evitar_: original, arquivo-fonte
 
 **Derivado** (`derivative`):
-Versão de uma Matriz gerada para a web. É sempre reproduzível a partir da Matriz.
+Versão de uma Matriz gerada para a web. É sempre reproduzível a partir da Matriz com a mesma receita (tamanho, formato, qualidade e versões do codificador). O nome vem do hash do próprio conteúdo, por isso uma URL de Derivado nunca muda de bytes (ADR-0005).
 _Evitar_: miniatura, versão otimizada
 
 ## Pessoas e fontes

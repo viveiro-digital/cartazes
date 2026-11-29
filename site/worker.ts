@@ -1,3 +1,4 @@
+import { derivativePath } from '@cartazes/publication';
 import type { R2Bucket } from '@cloudflare/workers-types';
 
 interface Env {
@@ -22,7 +23,7 @@ export function siteWorker(permanentLinks: Record<string, string>) {
       let response;
       if (id && Object.hasOwn(permanentLinks, id)) {
         response = new Response(null, { status: 301, headers: { Location: permanentLinks[id] } });
-      } else if (/^\/p\/[a-f0-9]{12}\/\d+\.(jpg|avif)$/.test(path) && env.DERIVATIVES && ['GET', 'HEAD'].includes(request.method)) {
+      } else if (derivativePath.test(path.slice(1)) && env.DERIVATIVES && ['GET', 'HEAD'].includes(request.method)) {
         const object = request.method === 'HEAD'
           ? await env.DERIVATIVES.head(path.slice(1))
           : await env.DERIVATIVES.get(path.slice(1));
