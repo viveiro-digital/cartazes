@@ -6,6 +6,8 @@ O roteiro `scripts/homologacao/galeria-varias-cores.mjs` testa as URLs de uma, d
 
 O p95 foi de **82,3 ms** em 30 adições da terceira cor com o índice já carregado em Chromium com Pixel 5 e CPU 4× mais lenta. Cada amostra mede do acionamento até o quadro após a atualização da lista. A terceira cor é removida entre amostras, e as três cores deixam quase todo o Acervo no resultado. As amostras estão em `medicao.json`.
 
+O roteiro anterior da galeria também passou com outros 10.000 Cartazes sintéticos. A medição do [ticket 09](regressao-ticket-09.json) registrou p95 de 87,1 ms para uma cor e 35,8 ms para a busca textual.
+
 ## Reproduzir
 
 A partir da raiz da PR, após instalar as dependências com a versão de Node do projeto, com Google Chrome e playwright-core disponíveis:
