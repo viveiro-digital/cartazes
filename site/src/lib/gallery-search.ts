@@ -2,7 +2,6 @@ import type { GalleryEntry, GalleryFilters, Swatch } from './gallery-data.ts';
 import { differenceEuclidean, modeOklab, modeRgb, useMode } from 'culori/fn';
 import MiniSearch from 'minisearch';
 import { normalizeTitle } from '@cartazes/normalize';
-import type { ColorFamily } from '@cartazes/publication';
 import limits from '../../../config/color.json' with { type: 'json' };
 
 type OKLab = [l: number, a: number, b: number];
@@ -36,13 +35,42 @@ export function createGallerySearch(entries: GalleryEntry[]) {
     id, title, directors, credits,
   })));
 
-  return ({ query, color, family }: GalleryFilters) => {
+  const allIds = entries.map((_, id) => id);
+  const scoresByColor = new Map<string, number[]>();
+  return ({ query, colors, families }: GalleryFilters) => {
     const text = normalizeTitle(query);
-    const candidates = text ? search.search(text).map(({ id }) => entries[id]) : entries;
-    const familyMatches = family ? candidates.filter(entry => entry[5].some(value => value === family)) : candidates;
-    const target = toOKLab(color);
-    if (!target) return familyMatches;
-    return familyMatches.map(entry => ({ entry, score: colorScore(entry[4], target) }))
-      .filter(({ score }) => score > 0).sort((a, b) => b.score - a.score).map(({ entry }) => entry);
+    const candidates = text ? search.search(text).map(({ id }) => id as number) : allIds;
+    const familyMatches = families.length
+      ? candidates.filter(id => families.every(family => entries[id][5].includes(family)))
+      : candidates;
+
+    // Keep scores for the active colors so adding a color only scores the new one.
+    for (const hex of scoresByColor.keys()) {
+      if (!colors.includes(hex)) scoresByColor.delete(hex);
+    }
+    const targets = colors.flatMap(hex => {
+      const target = toOKLab(hex);
+      if (!target) return [];
+      const scores = scoresByColor.get(hex) ?? [];
+      scoresByColor.set(hex, scores);
+      return [{ target, scores }];
+    });
+    if (!targets.length) return familyMatches.map(id => entries[id]);
+
+    const matches: { entry: GalleryEntry; score: number }[] = [];
+    for (const id of familyMatches) {
+      const entry = entries[id];
+      let score = 0;
+      for (const { target, scores } of targets) {
+        const match = scores[id] ?? (scores[id] = colorScore(entry[4], target));
+        if (!match) {
+          score = 0;
+          break;
+        }
+        score += match;
+      }
+      if (score > 0) matches.push({ entry, score });
+    }
+    return matches.sort((a, b) => b.score - a.score).map(({ entry }) => entry);
   };
 }

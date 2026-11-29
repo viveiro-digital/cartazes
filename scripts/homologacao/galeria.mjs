@@ -120,7 +120,7 @@ try {
   await page.route('**/gallery-index.json', route => route.fulfill({ status: 503 }), { times: 1 });
   const response = await page.goto(origin);
   assert.match(response.headers()['content-security-policy'], /script-src 'self'; connect-src 'self'/);
-  const search = page.getByRole("searchbox", { name: "Filme ou direção" });
+  const search = page.getByRole("searchbox", { name: "Filme, direção ou Crédito" });
   await search.fill("pixo");
   await search.press("Enter");
   await page.getByRole("status").filter({ hasText: "Não foi possível atualizar" }).waitFor();
@@ -175,10 +175,14 @@ try {
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
 
   const color = page.getByLabel('Escolher cor', { exact: true });
+  const addColor = page.getByRole('button', { name: 'Adicionar cor' });
   await color.fill("#000000");
+  await addColor.click();
   await waitForCount(page, 1);
   assert.match(await page.locator(".gallery a").first().innerText(), /Pixote/);
+  await page.getByRole('button', { name: 'Remover #000000' }).click();
   await color.fill("#c21825");
+  await addColor.click();
   await waitForCount(page, 2);
   assert.deepEqual(await page.locator('.gallery a').allTextContents(), ['Canção Vermelha (2026)', 'Janela Rubra (2026)']);
   const red = page.getByRole('button', { name: 'Vermelho', exact: true });
@@ -209,6 +213,7 @@ try {
   const timings = await page.evaluate(async () => {
     const picker = document.querySelector('input[type="color"]');
     const form = document.querySelector('form');
+    const addColor = form.querySelector('[data-add-color]');
     const search = form.querySelector('[type="search"]');
     const clear = form.querySelector('[data-clear]');
     const afterPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -226,8 +231,9 @@ try {
       return times;
     }
     const colors = await samples(sample => {
+      clear.click();
       picker.value = sample % 2 ? '#f0ebdf' : '#373837';
-    }, () => picker.dispatchEvent(new Event('change', { bubbles: true })), 48);
+    }, () => addColor.click(), 48);
     const queries = await samples(sample => {
       clear.click();
       search.value = sample % 2 ? 'cansao vermehla' : 'tereza mendonsa';

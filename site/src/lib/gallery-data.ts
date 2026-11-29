@@ -8,6 +8,6 @@ export type GalleryCard = [
 ];
 export interface GalleryFilters {
   query: string;
-  color: string;
-  family: string;
+  colors: string[];
+  families: ColorFamily[];
 }

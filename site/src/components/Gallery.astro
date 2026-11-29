@@ -4,8 +4,7 @@ import PosterImage from './PosterImage.astro';
 import { filmPath } from '../lib/archive.ts';
 import type { PublishedFilm } from '../lib/archive.ts';
 import { colorFamilies } from '@cartazes/publication';
-import { familySlugs, galleryImageSizes as sizes, galleryPath, galleryTitle, posterAnchor } from '../lib/gallery.ts';
-import type { ColorFamily } from '@cartazes/publication';
+import { galleryImageSizes as sizes, galleryPath, galleryTitle, maxGalleryColors, posterAnchor } from '../lib/gallery.ts';
 
 interface Props {
   films: PublishedFilm[];
@@ -28,16 +27,19 @@ const description = page === 1
       </div>
       <div class="controls">
         <label>Escolher cor <input type="color" name="cor" value="#ffffff" /></label>
-        <label><input type="checkbox" name="usar-cor" /> Filtrar pela cor escolhida</label>
+        <button type="button" data-add-color aria-describedby="gallery-color-help">Adicionar cor</button>
       </div>
       <fieldset>
         <legend>Família de cor</legend>
         <div class="controls">
           {Object.entries(colorFamilies).map(([value, label]) =>
-            <button type="button" data-family={value} data-family-slug={familySlugs[value as ColorFamily]} aria-pressed="false">{label}</button>
+            <button type="button" data-family={value} aria-pressed="false" aria-describedby="gallery-color-help">{label}</button>
           )}
         </div>
       </fieldset>
+      <p id="gallery-color-help">Escolha até {maxGalleryColors} cores. Os Cartazes devem ter todas as cores selecionadas.</p>
+      <ul class="controls selected-colors" role="list" aria-label="Cores selecionadas" data-selected-colors hidden></ul>
+      <template data-color-tag><li><button type="button"></button></li></template>
       <button type="button" data-clear>Limpar filtros</button>
     </form>
     <p role="status"></p>
@@ -96,7 +98,9 @@ const description = page === 1
   button, input { font: inherit; min-block-size: var(--target-size); }
   button, input[type="search"] { background: var(--paper); color: var(--ink); border: var(--rule); }
   button { padding-inline: var(--caption-gap); }
-  input[type="checkbox"] { min-block-size: auto; accent-color: var(--ink); }
+  .selected-colors { list-style: none; padding: 0; }
+  .selected-colors[hidden] { display: none; }
+  button[aria-disabled="true"] { opacity: .55; }
   button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
   button:focus-visible, input:focus-visible { outline: var(--focus-width) solid var(--ink); outline-offset: var(--link-offset); }
   input[type="search"] { box-sizing: border-box; inline-size: min(100%, 24rem); }

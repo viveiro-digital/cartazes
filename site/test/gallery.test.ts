@@ -119,8 +119,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.deepEqual(index[12][4].map((swatch: number[]) => swatch[3]), [.9998]);
     assert.equal(index[12][1], 'filme 13');
     const find = createGallerySearch(index);
-    assert.deepEqual(find({ query: 'orbita grafica', color: '', family: '' }).map(entry => entry[0]).sort(), ['0000001', '0000013']);
-    assert.equal(find({ query: 'agente pendente', color: '', family: '' }).length, 0);
+    assert.deepEqual(find({ query: 'orbita grafica', colors: [], families: [] }).map(entry => entry[0]).sort(), ['0000001', '0000013']);
+    assert.equal(find({ query: 'agente pendente', colors: [], families: [] }).length, 0);
     const cards = JSON.parse(output('gallery-cards.json'));
     assert.deepEqual(cards.map(([id]: [string]) => id), index.map(([id]: [string]) => id));
     assert.deepEqual(cards[12][7], [['abcdef123456', 320, 0]]);
