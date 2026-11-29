@@ -102,7 +102,7 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
         return db.prepare(`SELECT id, public_id, slug, title, description,
           (SELECT json_group_array(value ORDER BY key) FROM json_each(collections.poster_ids)
             WHERE value IN (${collectionPosters})) AS poster_ids
-          FROM collections ORDER BY id`);
+          FROM collections WHERE unpublished_at IS NULL ORDER BY id`);
       }
       return db.prepare(`SELECT ${editorialColumns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`);
     }),
@@ -112,6 +112,7 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
       FROM posters p JOIN films f ON f.id = p.film_id
       WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
       UNION ALL SELECT public_id, 'agent', slug, '' FROM agents WHERE slug IS NOT NULL AND NOT ${scopes.agents}
+      UNION ALL SELECT public_id, 'collection', slug, unpublished_at FROM collections WHERE unpublished_at IS NOT NULL
       ORDER BY public_id`).bind(withdrawalDate),
     db.prepare(`SELECT p.id FROM posters p JOIN publication_queue q ON q.poster_id = p.id
       WHERE p.withdrawn_at IS NOT NULL ORDER BY p.id`),

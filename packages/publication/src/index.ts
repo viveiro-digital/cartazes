@@ -110,3 +110,7 @@ export interface ReproductionColor {
   saturation: 'desaturated' | 'moderate' | 'saturated';
   design_reviewed?: boolean;
 }
+
+export function testCollectionIds(collections: readonly { id: string; is_test: number }[]): string[] {
+  return collections.filter(collection => collection.is_test === 1).map(collection => collection.id);
+}

@@ -18,6 +18,23 @@ import worker from '../src/index.ts';
 import { localEditor } from './local-r2.ts';
 import type { Env } from '../src/index.ts';
 
+test('Migração de Coleções preserva endereços e conteúdo existentes', async () => {
+  using db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE films (public_id TEXT)');
+  db.exec(await readFile(new URL('../migrations/0007_collections.sql', import.meta.url), 'utf8'));
+  db.exec(`INSERT INTO collections VALUES ('original', '0000042', 'papel', 'Papel', 'Texto', '[]', 'r1', 'r1')`);
+  db.exec(await readFile(new URL('../migrations/0012_collection_publication.sql', import.meta.url), 'utf8'));
+  assert.deepEqual({ ...db.prepare('SELECT * FROM collections').get() }, {
+    id: 'original', public_id: '0000042', slug: 'papel', title: 'Papel', description: 'Texto',
+    poster_ids: '[]', revision: 'r1', published_revision: 'r1', unpublished_at: null, is_test: 0,
+  });
+  db.exec("UPDATE collections SET unpublished_at = '2026-11-29T12:00:00Z'");
+  const insert = db.prepare(`INSERT INTO collections (id, public_id, slug, title, description, poster_ids, revision)
+    VALUES ('new', ?, ?, 'Outra Coleção', 'Texto', '[]', 'r2')`);
+  assert.throws(() => insert.run('0000043', 'papel'), /UNIQUE constraint failed: collections.slug/);
+  assert.throws(() => insert.run('0000042', 'outro-slug'), /UNIQUE constraint failed: collections.public_id/);
+});
+
 test('editor rejects a cross-origin write before accessing bindings', async () => {
   const response = await worker.fetch(new Request('http://localhost/posters', {
     method: 'POST',
@@ -59,7 +76,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql', '0011_credits.sql']) {
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql', '0011_credits.sql', '0012_collection_publication.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -1060,11 +1077,14 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     const reorder = await (await send(newPath, form(`up:${ids[1]}`))).text();
     const ordered = [...reorder.matchAll(/name="poster" value="([^"]+)"/g)].map(match => match[1]);
     assert.deepEqual(ordered, [...ids].reverse());
-    const saved = await send(newPath, form('publish', ordered));
+    const marked = form('publish', ordered);
+    marked.set('is_test', '1');
+    const saved = await send(newPath, marked);
     assert.equal(saved.status, 303);
     const path = saved.headers.get('Location')!.split('?')[0];
-    assert.equal((await send(newPath, form('publish', ordered))).headers.get('Location'), saved.headers.get('Location'));
-    const differentTitle = form('publish', ordered);
+    assert.equal((await send(newPath, marked)).headers.get('Location'), saved.headers.get('Location'));
+    assert.equal((await send(newPath, form('publish', ordered))).status, 409);
+    const differentTitle = new URLSearchParams(marked);
     differentTitle.set('title', 'Edição que precisa ser copiada');
     const rejected = await send(newPath, differentTitle);
     assert.equal(rejected.status, 409);
@@ -1072,7 +1092,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.match(conflictPage, /copie suas alterações/);
     assert.match(conflictPage, /value="Edição que precisa ser copiada"/);
     assert.ok(conflictPage.includes(`href="${path}" target="_blank"`));
-    const differentDescription = form('publish', ordered);
+    const differentDescription = new URLSearchParams(marked);
     differentDescription.set('description', 'Outro texto.');
     assert.equal((await send(newPath, differentDescription)).status, 409);
     assert.equal((await send(newPath, form('publish', ids))).status, 409);
@@ -1080,12 +1100,15 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     const first = await (await api('snapshot')).json() as Snapshot;
     const [collection] = first.archive.collections;
     assert.equal(collection.slug, 'agua-e-papel');
+    assert.ok(!Object.hasOwn(collection, 'is_test'));
+    assert.match(await (await read(path)).text(), /id="collection-test"[^>]+checked/);
     assert.deepEqual(JSON.parse(String(collection.poster_ids)), ordered);
     assert.ok(first.ready.some(entry => entry.id === collection.id));
 
     const edit = form('publish', ordered);
     edit.set('token', await tokenFrom(path));
     edit.set('title', 'Título corrigido');
+    edit.set('is_test', '1');
     assert.equal((await send(path, edit)).status, 303);
     assert.equal((await send(path, edit)).status, 409);
     const complete = (ready: Snapshot['ready']) => api('complete', 'POST', JSON.stringify({
@@ -1100,6 +1123,37 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     await complete(updated.ready);
     const clean = await (await api('snapshot')).json() as Snapshot;
     assert.ok(!clean.ready.some(entry => entry.id === collection.id));
+
+    const unpublish = new URLSearchParams({ action: 'unpublish', token: await tokenFrom(path) });
+    assert.equal((await send(path, unpublish)).status, 303);
+    assert.equal((await send(path, unpublish)).status, 409);
+    assert.equal((await send(path, new URLSearchParams({ action: 'republish', token }))).status, 403);
+    const unpublished = await (await api('snapshot')).json() as Snapshot;
+    assert.deepEqual(unpublished.archive.collections, []);
+    const notice = unpublished.archive.withdrawal_notices?.find(item => item.public_id === collection.public_id);
+    assert.deepEqual(notice, { kind: 'collection', public_id: collection.public_id, slug: collection.slug, at: notice?.at });
+    assert.match(notice!.at, /^\d{4}-\d{2}-\d{2}T/);
+    const hiddenExport = new DatabaseSync(':memory:');
+    try {
+      hiddenExport.exec(archiveDump(unpublished.archive));
+      assert.equal(hiddenExport.prepare('SELECT * FROM collections').all().length, 0);
+      assert.equal(hiddenExport.prepare('SELECT slug FROM withdrawal_notices WHERE public_id = ?')
+        .get(collection.public_id!)?.slug, collection.slug);
+    } finally {
+      hiddenExport.close();
+    }
+    assert.ok(unpublished.ready.some(entry => entry.id === collection.id));
+    await complete(unpublished.ready);
+    const settled = await (await api('snapshot')).json() as Snapshot;
+    assert.ok(!settled.ready.some(entry => entry.id === collection.id));
+
+    const republish = new URLSearchParams({ action: 'republish', token: await tokenFrom(path) });
+    assert.equal((await send(path, republish)).status, 303);
+    await complete(unpublished.ready);
+    const republished = await (await api('snapshot')).json() as Snapshot;
+    assert.deepEqual(republished.archive.collections, updated.archive.collections);
+    assert.ok(!republished.archive.withdrawal_notices?.some(item => item.public_id === collection.public_id));
+    assert.ok(republished.ready.some(entry => entry.id === collection.id));
 
     await env.DB.prepare('UPDATE posters SET withdrawn_at = CURRENT_TIMESTAMP WHERE id = ?').bind(ids[1]).run();
     const after = await (await api('snapshot')).json() as Snapshot;

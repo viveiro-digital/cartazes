@@ -1,25 +1,28 @@
 ---
 import { collectionSignature } from '../../../../config/site.json';
 import PosterImage from '../../components/PosterImage.astro';
+import WithdrawalNotice from '../../components/WithdrawalNotice.astro';
 import Page from '../../layouts/Page.astro';
-import { collectionPath, filmPath, permanentPath, readCollections, readFilms } from '../../lib/archive.ts';
+import { collectionPath, filmPath, permanentPath, readCollections, readFilms, readWithdrawalNotices } from '../../lib/archive.ts';
 
 export function getStaticPaths() {
   const collections = readCollections();
-  if (!collections.length) return [];
-  const posters = new Map(readFilms().map(film => [film.poster_id, film]));
-  return collections.map(collection => ({
-    params: { slug: collection.slug },
-    props: { collection, films: collection.posterIds.flatMap(id => posters.get(id) ?? []) },
-  }));
+  const posters = new Map(collections.length ? readFilms().map(film => [film.poster_id, film]) : []);
+  return [
+    ...collections.map(collection => ({
+      params: { slug: collection.slug },
+      props: { collection, films: collection.posterIds.flatMap(id => posters.get(id) ?? []), notice: null },
+    })),
+    ...readWithdrawalNotices('collection').map(notice => ({ params: { slug: notice.slug }, props: { notice } })),
+  ];
 }
 
-const { collection, films } = Astro.props;
-const permanent = permanentPath(collection.public_id);
-const description = collection.description.replace(/\s+/g, ' ').trim();
+const { collection, films = [], notice } = Astro.props;
+const permanent = collection ? permanentPath(collection.public_id) : '';
+const description = collection?.description.replace(/\s+/g, ' ').trim();
 const sizes = '(min-width: 52rem) 24rem, (min-width: 36rem) 45vw, 92vw';
 const site = Astro.site;
-const structuredData = site && {
+const structuredData = site && collection && {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: collection.title,
@@ -28,7 +31,7 @@ const structuredData = site && {
   identifier: new URL(permanent, site).href,
 };
 ---
-<Page title={collection.title} {description} share={films[0]?.share} {structuredData} indexable={films.length > 0}>
+{notice ? <WithdrawalNotice {notice} /> : collection && <Page title={collection.title} {description} share={films[0]?.share} {structuredData} indexable={films.length > 0}>
   <h1>{collection.title}</h1>
   <p class="description">{collection.description}</p>
   <p>{collectionSignature}</p>
@@ -45,7 +48,7 @@ const structuredData = site && {
       </figure>
     </li>)}
   </ol> : <p>Nenhum Cartaz publicado nesta Coleção.</p>}
-</Page>
+</Page>}
 
 <style>
   .description, figcaption p { white-space: pre-line; }

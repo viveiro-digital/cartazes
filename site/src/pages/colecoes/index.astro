@@ -1,0 +1,12 @@
+---
+import Page from '../../layouts/Page.astro';
+import { collectionPath, readCollections } from '../../lib/archive.ts';
+
+const collections = readCollections();
+---
+<Page title="Coleções">
+  <h1>Coleções</h1>
+  {collections.length ? <ul>
+    {collections.map(collection => <li><a href={collectionPath(collection.slug)}>{collection.title}</a></li>)}
+  </ul> : <p>Nenhuma Coleção publicada.</p>}
+</Page>
