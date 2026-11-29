@@ -122,9 +122,11 @@ try {
   configure('00000000-0000-0000-0000-000000000000');
   cli('Volume errado no caminho configurado', 1, /HD diferente do configurado/);
   assert.ok(!existsSync(join(volume, 'backup')));
+  cli('Limpeza do R2 com volume errado', 0, /Matriz preservada no R2.*HD diferente do configurado/, 'cleanup-masters');
   configure(uuid, join(root, 'destino-local'));
   cli('Destino no Mac', 1, /HD externo sob \/Volumes/);
   assert.ok(!existsSync(join(root, 'destino-local')));
+  cli('Limpeza do R2 com destino no Mac', 0, /Matriz preservada no R2.*HD externo sob \/Volumes/, 'cleanup-masters');
 
   configure(uuid);
   cli('Backup integral', 0, /2 Matrizes copiadas · 0 já presentes · 0 com divergência · marcador: \d{4}-/);
@@ -187,6 +189,13 @@ try {
   // As Matrizes em exclusão são deliberadamente visíveis ao fixity até a limpeza do Mac.
   for (const i of [3, 4]) rmSync(join(mac, files.get(i).name));
   cli('Fixity após backup', 0, /0 divergências ou falhas/, 'fixity');
+
+  wrangler('r2', 'object', 'delete', `cartazes-masters-local/${readyUploadKey}`, ...local);
+  cli('Upload removido do R2 com confirmação pendente no D1', 0, /Upload já limpo no R2.*Matriz conferida no Mac e no HD/);
+  wrangler('r2', 'object', 'delete', `cartazes-masters-local/${uploadKey}`, ...local);
+  const lastMarker = readFileSync(marker, 'utf8');
+  cli('Upload pendente ausente sem Matriz pronta', 1, /Upload pendente ausente no R2.*reenvie pelo Editor/);
+  assert.equal(readFileSync(marker, 'utf8'), lastMarker);
 } finally {
   if (server && server.exitCode === null) process.kill(-server.pid, 'SIGTERM');
   if (existsSync(volume)) ok('hdiutil', ['detach', volume]);

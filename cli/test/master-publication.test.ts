@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 import worker, { type Env } from '../../editor/src/index.ts';
+import { syntheticMasters, syntheticUuid } from './synthetic-volume.ts';
 import { sha256 } from '../src/image.ts';
 
 test('Publicação com R2 local preserva uploads e links até conferir Mac e HD', async t => {
@@ -92,13 +93,15 @@ test('Publicação com R2 local preserva uploads e links até conferir Mac e HD'
   const { port } = address;
 
   const config = join(root, 'cli.toml');
-  await writeFile(config, `repo = "."\nmasters = "masters"\nexternal_masters = "hd"\neditor_url = "http://127.0.0.1:${port}"\n`);
+  await writeFile(config, `repo = "."\nmasters = "masters"\nexternal_masters = "${syntheticMasters}"\nexternal_volume_uuid = "${syntheticUuid}"\neditor_url = "http://127.0.0.1:${port}"\n`);
   const bin = join(root, 'bin');
   await mkdir(bin);
   // O build Astro tem seu próprio teste de integração. Aqui a publicação só precisa confirmar os exports.
   await writeFile(join(bin, 'pnpm'), '#!/bin/sh\ntest -f "$CARTAZES_ARCHIVE_SQLITE"\n', { mode: 0o700 });
   const preload = join(root, 'faults.mjs');
   await writeFile(preload, `
+    import { installSyntheticVolume } from ${JSON.stringify(new URL('./synthetic-volume.ts', import.meta.url).href)};
+    installSyntheticVolume(${JSON.stringify(root)});
     import fs from 'node:fs/promises';
     import https from 'node:https';
     import { EventEmitter } from 'node:events';
@@ -134,20 +137,26 @@ test('Publicação com R2 local preserva uploads e links até conferir Mac e HD'
   assert.deepEqual(deletes, []);
   assert.deepEqual(await readdir(join(root, 'masters')), ['.incoming']);
   assert.ok(await env.MASTERS.head(uploadKey));
-  assert.match((await run(['publish'])).stderr, /2 Matrizes preservadas no R2: HD desmontado \(2\)/);
+  assert.match((await run(['publish'])).stderr, /2 Matrizes preservadas no R2: HD desmontado ou pasta de Matrizes indisponível \(2\)/);
   assert.deepEqual(deletes, []);
   assert.deepEqual(Buffer.from(await (await env.MASTERS.get(linkKey))!.arrayBuffer()), link);
 
   assert.deepEqual(await readFile(join(root, 'masters', uploadName)), upload);
-  assert.match((await run(['cleanup-masters', '--dry-run'])).stderr, /HD desmontado \(2\)/);
-  await mkdir(join(root, 'hd'));
-  await writeFile(join(root, 'hd', uploadName), 'divergente');
+  assert.match((await run(['cleanup-masters', '--dry-run'])).stderr, /HD desmontado ou pasta de Matrizes indisponível \(2\)/);
+  await mkdir(join(root, syntheticMasters), { recursive: true });
+  await writeFile(join(root, syntheticMasters, uploadName), 'divergente');
   const incomplete = await run(['publish']);
   assert.match(incomplete.stderr, /HD: Matriz alterada \(1\)/);
   assert.match(incomplete.stderr, /HD: Matriz ausente \(1\)/);
   assert.deepEqual(deletes, []);
-  await writeFile(join(root, 'hd', uploadName), upload);
-  await writeFile(join(root, 'hd', linkName), link);
+  await writeFile(join(root, syntheticMasters, uploadName), upload);
+  await writeFile(join(root, syntheticMasters, linkName), link);
+
+  const originalConfig = await readFile(config, 'utf8');
+  await writeFile(config, originalConfig.replace(syntheticUuid, '00000000-0000-0000-0000-000000000099'));
+  assert.match((await run(['publish'])).stderr, /HD diferente do configurado/);
+  assert.deepEqual(deletes, []);
+  await writeFile(config, originalConfig);
 
   failDelete = 503;
   await assert.rejects(run(['publish']), /HTTP 503/);
