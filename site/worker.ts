@@ -1,5 +1,7 @@
 import { derivativePath } from '@cartazes/publication';
 import type { R2Bucket } from '@cloudflare/workers-types';
+import { familySlugs, galleryColorHex, galleryPathPattern } from './src/lib/gallery.ts';
+import type { ColorFamily } from '@cartazes/publication';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -17,6 +19,17 @@ const headers = {
 
 // Wrangler dev serves plain HTTP on loopback; every other host must move to HTTPS.
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function galleryRedirect(url: URL) {
+  if (!galleryPathPattern.test(url.pathname)) return;
+  const previous = url.search;
+  const color = url.searchParams.get('cor');
+  const hex = color && galleryColorHex.exec(color)?.[1].toLowerCase();
+  if (hex && hex !== color) url.searchParams.set('cor', hex);
+  const family = url.searchParams.get('familia');
+  if (family && Object.hasOwn(familySlugs, family)) url.searchParams.set('familia', familySlugs[family as ColorFamily]);
+  if (previous !== url.search) return Response.redirect(url, 308);
+}
 
 export function siteWorker(permanentLinks: Record<string, string>) {
   return {
@@ -47,13 +60,17 @@ export function siteWorker(permanentLinks: Record<string, string>) {
           response = new Response('body' in object ? object.body as ReadableStream : null, { headers: metadata });
         }
       } else {
-        response = await env.ASSETS.fetch(request);
+        response = galleryRedirect(url) ?? await env.ASSETS.fetch(request);
       }
       const result = new Response(response.body, response);
       if (result.headers.get('Content-Type')?.startsWith('text/html')) {
         result.headers.set('Cache-Control', result.headers.has('ETag') ? 'public, no-cache' : 'no-store');
       }
       for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
+      if (galleryPathPattern.test(path)) {
+        result.headers.set('Content-Security-Policy', `${headers['Content-Security-Policy']}; script-src 'self'; connect-src 'self'`);
+      }
+      if (path === '/gallery-index.json' || path === '/gallery-cards.json') result.headers.set('Cache-Control', 'public, no-cache');
       if (url.protocol === 'https:') result.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return result;
     },

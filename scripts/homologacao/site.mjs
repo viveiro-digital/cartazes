@@ -56,23 +56,29 @@ try {
   page = await desktop.newPage();
 
   await step('galeria paginada', async () => {
-    const first = await page.goto(site + '/');
-    assert.equal(first.status(), 200);
-    const pages = Math.ceil(expectedFilms / 12);
-    let seen = 0;
-    for (let number = 1; number <= pages; number++) {
-      if (number > 1) {
-        await page.getByRole('link', { name: 'Próxima página' }).click();
-        await page.waitForURL(`${site}/pagina/${number}/`);
+    const fallback = await browser.newContext({ viewport: { width: 1360, height: 1000 }, locale: 'pt-BR', javaScriptEnabled: false });
+    try {
+      const gallery = await fallback.newPage();
+      const first = await gallery.goto(site + '/');
+      assert.equal(first.status(), 200);
+      const pages = Math.ceil(expectedFilms / 12);
+      let seen = 0;
+      for (let number = 1; number <= pages; number++) {
+        if (number > 1) {
+          await gallery.getByRole('link', { name: 'Próxima página' }).click();
+          await gallery.waitForURL(`${site}/pagina/${number}/`);
+        }
+        const items = await gallery.locator('.gallery > li').count();
+        assert.equal(items, Math.min(12, expectedFilms - seen), `itens na página ${number}`);
+        seen += items;
+        assert.equal(await gallery.getByRole('search').count(), 0, 'filtros ocultos sem JS');
+        await gallery.screenshot({ path: join(out, `10-galeria-${number}.png`), fullPage: true });
       }
-      const items = await page.locator('.gallery > li').count();
-      assert.equal(items, Math.min(12, expectedFilms - seen), `itens na página ${number}`);
-      seen += items;
-      assert.equal(await page.locator('script:not([type="application/ld+json"])').count(), 0, 'galeria sem script');
-      await page.screenshot({ path: join(out, `10-galeria-${number}.png`), fullPage: true });
+      assert.equal(seen, expectedFilms);
+      return `${seen} Cartazes em ${pages} páginas`;
+    } finally {
+      await fallback.close();
     }
-    assert.equal(seen, expectedFilms);
-    return `${seen} Cartazes em ${pages} páginas`;
   });
 
   await step('página do Filme: AVIF/JPEG, Paleta, design', async () => {
