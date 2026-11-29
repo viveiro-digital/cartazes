@@ -1,0 +1,2 @@
+Imagem a processar: Filme Sintético 12
+Simulação: 0 alterações prontas. Se o acervo mudar, exportaria o SQLite e o dump, geraria o site, faria deploy, commit e push do export.

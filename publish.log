@@ -1,0 +1,90 @@
+
+> @cartazes/site@0.0.0 build /private/tmp/cartazes-lote1/checkout/site
+> astro build
+
+17:24:35 [types] Generated 30ms
+17:24:35 [build] output: "static"
+17:24:35 [build] mode: "static"
+17:24:35 [build] directory: /private/tmp/cartazes-lote1/checkout/site/dist/
+17:24:35 [build] Collecting build info...
+17:24:35 [build] ✓ Completed in 46ms.
+17:24:35 [build] Building static entrypoints...
+17:24:35 [vite] ✓ built in 135ms
+17:24:35 [vite] ✓ built in 8ms
+17:24:35 [build] Rearranging server assets...
+
+ generating static routes 
+17:24:35   ├─ /404.html (+7ms) 
+17:24:35   ├─ /filmes/filme-sintetico-01-2001/index.html (+6ms) 
+17:24:35   ├─ /filmes/filme-sintetico-02-2002/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-03-2003/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-04-2004/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-05-2005/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-06-2006/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-07-2007/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-08-2008/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-09-2009/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-10-2010/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-11-2011/index.html (+1ms) 
+17:24:35   ├─ /filmes/filme-sintetico-12-2012/index.html (+1ms) 
+17:24:35   ├─ /filmes/macunaima-1969/index.html (+1ms) 
+17:24:35   ├─ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html (+1ms) 
+17:24:35   ├─ /pagina/2/index.html (+1ms) 
+17:24:35   ├─ /sitemap.xml (+1ms) 
+17:24:35   ├─ /index.html (+1ms) 
+17:24:35 ✓ Completed in 39ms.
+
+17:24:35 [build] ✓ Completed in 203ms.
+17:24:35 [build] 17 page(s) built in 251ms
+17:24:35 [build] Complete!
+
+ ⛅️ wrangler 4.166.0 (update available 4.169.1)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 42 files from the assets directory /tmp/cartazes-lote1/checkout/site/dist
+🌀 Starting asset upload...
+🌀 Found 23 new or modified static assets to upload. Proceeding with upload...
++ /robots.txt
++ /_astro/_slug_.e6_ipCse.css
++ /sitemap.xml
++ /filmes/filme-sintetico-09-2009/index.html
++ /filmes/filme-sintetico-11-2011/index.html
++ /filmes/filme-sintetico-03-2003/index.html
++ /filmes/filme-sintetico-02-2002/index.html
++ /filmes/macunaima-1969/index.html
++ /_astro/PosterImage.BoGD1K1F.css
++ /_astro/Gallery.BVtNy9je.css
++ /filmes/filme-sintetico-06-2006/index.html
++ /pagina/2/index.html
++ /filmes/filme-sintetico-04-2004/index.html
++ /filmes/filme-sintetico-10-2010/index.html
++ /filmes/filme-sintetico-12-2012/index.html
++ /index.html
++ /404.html
++ /_astro/Page.Dpkp-mvS.css
++ /filmes/filme-sintetico-01-2001/index.html
++ /filmes/filme-sintetico-05-2005/index.html
++ /filmes/filme-sintetico-07-2007/index.html
++ /filmes/filme-sintetico-08-2008/index.html
++ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html
+Uploaded 8 of 23 assets
+Uploaded 16 of 23 assets
+Uploaded 23 of 23 assets
+✨ Success! Uploaded 23 files (1.67 sec)
+
+Total Upload: 4.34 KiB / gzip: 1.80 KiB
+Your Worker has access to the following bindings:
+Binding                                           Resource       
+env.DERIVATIVES (cartazes-lote1-derivatives)      R2 Bucket      
+env.ASSETS                                        Assets         
+
+Uploaded cartazes-lote1-site (7.92 sec)
+Deployed cartazes-lote1-site triggers (1.94 sec)
+  https://cartazes-lote1-site.bibliotecadezines.workers.dev
+Current Version ID: 3f536519-c580-4191-a4ae-65bf1845bb90
+From /tmp/cartazes-lote1/export
+ * branch            homolog-lote1 -> FETCH_HEAD
+To /tmp/cartazes-lote1/export.git
+   55ba47f..7936c69  HEAD -> homolog-lote1
+Publicação concluída · 14 imagens prontas · 0 com erro · 0 para tentar novamente.
+node checkout/cli/src/index.ts  17.38s user 1.88s system 15% cpu 2:07.49 total

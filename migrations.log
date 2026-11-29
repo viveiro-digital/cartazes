@@ -1,0 +1,132 @@
+
+ ⛅️ wrangler 4.166.0 (update available 4.169.1)
+───────────────────────────────────────────────
+Resource location: remote 
+
+Migrations to be applied:
+┌──────────────────────────────────────────┐
+│ name                                     │
+├──────────────────────────────────────────┤
+│ 0001_archive.sql                         │
+├──────────────────────────────────────────┤
+│ 0002_login_attempts.sql                  │
+├──────────────────────────────────────────┤
+│ 0003_sessions_and_login_reservations.sql │
+├──────────────────────────────────────────┤
+│ 0004_publication.sql                     │
+├──────────────────────────────────────────┤
+│ 0005_publication_provenance.sql          │
+├──────────────────────────────────────────┤
+│ 0006_external_ids.sql                    │
+└──────────────────────────────────────────┘
+? About to apply 6 migration(s)
+Your database may not be available to serve requests during the migration, continue?
+🤖 Using fallback value in non-interactive context: yes
+🌀 Executing on remote database DB (16eaedb4-70f5-42d9-afa0-3b14d62515e1):
+🌀 To execute on your local development database, remove the --remote flag from your wrangler command.
+🚣 Executed 10 commands in 1.47ms
+┌──────────────────────────────────────────┬────────┐
+│ name                                     │ status │
+├──────────────────────────────────────────┼────────┤
+│ 0001_archive.sql                         │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0002_login_attempts.sql                  │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0003_sessions_and_login_reservations.sql │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0004_publication.sql                     │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0005_publication_provenance.sql          │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0006_external_ids.sql                    │ 🕒️    │
+└──────────────────────────────────────────┴────────┘
+🌀 Executing on remote database DB (16eaedb4-70f5-42d9-afa0-3b14d62515e1):
+🌀 To execute on your local development database, remove the --remote flag from your wrangler command.
+🚣 Executed 3 commands in 0.28ms
+┌──────────────────────────────────────────┬────────┐
+│ name                                     │ status │
+├──────────────────────────────────────────┼────────┤
+│ 0001_archive.sql                         │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0002_login_attempts.sql                  │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0003_sessions_and_login_reservations.sql │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0004_publication.sql                     │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0005_publication_provenance.sql          │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0006_external_ids.sql                    │ 🕒️    │
+└──────────────────────────────────────────┴────────┘
+🌀 Executing on remote database DB (16eaedb4-70f5-42d9-afa0-3b14d62515e1):
+🌀 To execute on your local development database, remove the --remote flag from your wrangler command.
+🚣 Executed 5 commands in 0.87ms
+┌──────────────────────────────────────────┬────────┐
+│ name                                     │ status │
+├──────────────────────────────────────────┼────────┤
+│ 0001_archive.sql                         │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0002_login_attempts.sql                  │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0003_sessions_and_login_reservations.sql │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0004_publication.sql                     │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0005_publication_provenance.sql          │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0006_external_ids.sql                    │ 🕒️    │
+└──────────────────────────────────────────┴────────┘
+🌀 Executing on remote database DB (16eaedb4-70f5-42d9-afa0-3b14d62515e1):
+🌀 To execute on your local development database, remove the --remote flag from your wrangler command.
+🚣 Executed 15 commands in 1.39ms
+┌──────────────────────────────────────────┬────────┐
+│ name                                     │ status │
+├──────────────────────────────────────────┼────────┤
+│ 0001_archive.sql                         │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0002_login_attempts.sql                  │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0003_sessions_and_login_reservations.sql │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0004_publication.sql                     │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0005_publication_provenance.sql          │ 🕒️    │
+├──────────────────────────────────────────┼────────┤
+│ 0006_external_ids.sql                    │ 🕒️    │
+└──────────────────────────────────────────┴────────┘
+🌀 Executing on remote database DB (16eaedb4-70f5-42d9-afa0-3b14d62515e1):
+🌀 To execute on your local development database, remove the --remote flag from your wrangler command.
+🚣 Executed 4 commands in 1.27ms
+┌──────────────────────────────────────────┬────────┐
+│ name                                     │ status │
+├──────────────────────────────────────────┼────────┤
+│ 0001_archive.sql                         │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0002_login_attempts.sql                  │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0003_sessions_and_login_reservations.sql │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0004_publication.sql                     │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0005_publication_provenance.sql          │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0006_external_ids.sql                    │ 🕒️    │
+└──────────────────────────────────────────┴────────┘
+🌀 Executing on remote database DB (16eaedb4-70f5-42d9-afa0-3b14d62515e1):
+🌀 To execute on your local development database, remove the --remote flag from your wrangler command.
+🚣 Executed 4 commands in 0.52ms
+┌──────────────────────────────────────────┬────────┐
+│ name                                     │ status │
+├──────────────────────────────────────────┼────────┤
+│ 0001_archive.sql                         │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0002_login_attempts.sql                  │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0003_sessions_and_login_reservations.sql │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0004_publication.sql                     │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0005_publication_provenance.sql          │ ✅     │
+├──────────────────────────────────────────┼────────┤
+│ 0006_external_ids.sql                    │ ✅     │
+└──────────────────────────────────────────┴────────┘

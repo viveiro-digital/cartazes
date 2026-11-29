@@ -1,0 +1,10 @@
+ok   CPB literal B0300003200000 · CSV Base SQLite dump CSV-export
+ok   Matriz intacta com EXIF · 569b8c05ab3d…
+ok   derivatives --all · 130 Derivados restaurados.; 130 URLs e ETags iguais
+ok   backup contra o R2 · Aviso: data da última cópia externa indisponível. 1 Matrizes baixadas · Acervo exportado. 
+ok   fixity · 14 Matrizes · 10 verificações no R2 privado · 0 divergências ou falhas. Relatório: /tmp/cartazes-lote1/checkout/data/reports/fixity-2026-11-29.md
+ok   fixity detecta Matriz alterada · saída 1
+ok   lookup diff sem efeitos · Base de apoio: 0ae8527caf173670ee512a0b76e5289ada297bf66833f778173aab945c4f1d04
+ok   buckets sem acesso público · r2.dev desligado, sem domínio
+ok   Observatory cartazes-lote1-site.bibliotecadezines.workers.dev · A+ 125 0
+ok   Observatory cartazes-lote1-editor.bibliotecadezines.workers.dev · A+ 110 1

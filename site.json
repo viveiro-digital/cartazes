@@ -1,0 +1,55 @@
+[
+  {
+    "step": "galeria paginada",
+    "ok": true,
+    "detail": "14 Cartazes em 2 páginas"
+  },
+  {
+    "step": "página do Filme: AVIF/JPEG, Paleta, design",
+    "ok": true,
+    "detail": "6 cores; carregou 342556db15fa6353617f340977bead05cf1810608e424e171c1dfc1d9dda3722/960.avif"
+  },
+  {
+    "step": "Derivados: tipos, Cache-Control, sem EXIF",
+    "ok": true,
+    "detail": "10 variantes"
+  },
+  {
+    "step": "Open Graph e JSON-LD",
+    "ok": true,
+    "detail": "og:image 1200×630"
+  },
+  {
+    "step": "sitemap",
+    "ok": true,
+    "detail": "16 URLs"
+  },
+  {
+    "step": "301 de /id/ e de HTTP",
+    "ok": true,
+    "detail": "14 links permanentes"
+  },
+  {
+    "step": "noindex e robots",
+    "ok": true
+  },
+  {
+    "step": "cabeçalhos de segurança do site",
+    "ok": true,
+    "detail": "5 rotas"
+  },
+  {
+    "step": "cabeçalhos de segurança do editor",
+    "ok": true,
+    "detail": "HSTS ausente no Worker"
+  },
+  {
+    "step": "Matriz inacessível publicamente",
+    "ok": true,
+    "detail": "3 Matrizes: site 404, API 401, S3 anônimo recusado"
+  },
+  {
+    "step": "celular",
+    "ok": true
+  }
+]
