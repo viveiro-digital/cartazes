@@ -60,6 +60,12 @@ const json = structuredData && JSON.stringify(structuredData).replaceAll('<', '\
   a { color: inherit; text-underline-offset: var(--link-offset); touch-action: manipulation; }
   a:hover { text-decoration-thickness: var(--focus-width); }
   a:focus-visible, a:target { outline: var(--focus-width) solid currentColor; outline-offset: var(--link-offset); }
-  .skip:not(:focus) { position: absolute; clip-path: inset(50%); }
+  .skip {
+    position: fixed;
+    inset-block-start: var(--space);
+    inset-inline-start: var(--space);
+    background: var(--paper);
+  }
+  .skip:not(:focus) { clip-path: inset(50%); }
   h1 { text-wrap: balance; font-size: var(--heading-size); line-height: var(--heading-line-height); }
 </style>

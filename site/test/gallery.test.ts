@@ -28,6 +28,8 @@ test('the static site paginates ready posters and gives each film a way back to 
         .run(id, id, number === 14 ? 'Legenda de teste\r\nSegunda linha' : 'Legenda de teste', number === 16 ? 'draft' : 'published');
       db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color)
         VALUES (?, ?, 1, ?, ?, '{}')`).run(id, id, number === 15 ? 'pending' : 'ready', derivatives);
+      if (number === 13) db.prepare('UPDATE posters SET design = ? WHERE id = ?')
+        .run(JSON.stringify({ title_lettering: 'mao' }), id);
     }
     db.close();
 
@@ -41,7 +43,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(home, /href="\/pagina\/2\/"/);
     assert.match(home, /rel="canonical" href="https:\/\/cartazes\.example\/"/);
     assert.doesNotMatch(home, /href="\/filmes\/filme-13\/"/);
-    assert.doesNotMatch(home, /<script(?!\s+type="application\/ld\+json")/i);
+    assert.doesNotMatch(home, /<script\b/i);
     const second = output('pagina/2/index.html');
     assert.match(second, /<title>Galeria de cartazes — Página 2 \| Acervo de cartazes<\/title>/);
     assert.match(second, /name="description" content="Explore a página 2 de 2/);
@@ -50,6 +52,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(second, /href="\/filmes\/filme-13\/"/);
     assert.match(second, /rel="canonical" href="https:\/\/cartazes\.example\/pagina\/2\/"/);
     assert.doesNotMatch(second, /filme-1[56]/);
+    assert.doesNotMatch(second, /<script\b/i);
     // Each card is one link named by the title, with the caption once as plain text.
     assert.doesNotMatch(second, /<figure|<figcaption/);
     assert.match(second, /<p class="caption"[^>]*>Legenda de teste\r?\nSegunda linha<\/p>/);
@@ -59,6 +62,7 @@ test('the static site paginates ready posters and gives each film a way back to 
 
     const film = output('filmes/filme-13/index.html');
     assert.match(film, /href="\/pagina\/2\/#cartaz-0000013"/);
+    assert.match(film, /Letreiramento desenhado à mão/);
     assert.match(film, /rel="canonical" href="https:\/\/cartazes\.example\/filmes\/filme-13\/"/);
     assert.match(film, /property="og:image" content="https:\/\/cartazes\.example\/p\/[a-f0-9]+\/share\.jpg"/);
     assert.doesNotMatch(film, /<script(?!\s+type="application\/ld\+json")/i);
