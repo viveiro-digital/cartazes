@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { bearerAuthorized } from './auth.ts';
 import type { Env } from './env.ts';
 import { boundedBytes, imageType, maxImageBytes } from './input.ts';
+import { fixedUpload } from './fixed-upload.ts';
 import { checksumError, storeVerified, verifyStored } from './r2.ts';
 import { deleteWithdrawnDerivatives, masterErasePlan, masterErasures, finishMasterErase, pendingMasterErase } from './withdrawal.ts';
 
@@ -156,7 +157,7 @@ const imageResult = z.discriminatedUnion('image_status', [
     }),
     color: colorResult.optional(),
     derivatives: z.array(z.object({
-      path: z.string().regex(derivativePath), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']),
+      path: z.string().max(90), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']),
       bytes: dimensions.max(maxImageBytes), sha256,
       kind: z.enum(['zoom', 'share']).optional(),
       recipe: z.object({
@@ -184,8 +185,12 @@ function validDerivatives({ master, derivatives, color }: Extract<z.infer<typeof
 
   // Modern manifests record the encoder recipe so a restore can reproduce the same URLs (ADR-0005).
   if (!color || derivatives.some(item => !item.recipe)) return false;
-  const filenames = new Map(derivatives.map(item => [derivativeFilename(item), item]));
-  if (filenames.size !== derivatives.length || derivatives.some(item => item.path !== `p/${item.sha256}/${derivativeFilename(item)}`)) return false;
+  const filenames = new Map<string, typeof first>();
+  for (const item of derivatives) {
+    const filename = derivativeFilename(item);
+    if (filenames.has(filename) || item.path !== `p/${item.sha256}/${filename}`) return false;
+    filenames.set(filename, item);
+  }
   const share = filenames.get('share.jpg');
   if (share?.format !== 'jpeg' || share.width !== shareDimensions.width || share.height !== shareDimensions.height) return false;
   return original.some(([width, height]) => {
@@ -441,26 +446,25 @@ export async function publicationApi(request: Request, env: Env, path: string) {
       return respond({ error: 'SHA-256 divergente.' }, 400);
     }
     const contentType = master ? masterType[master[2] as keyof typeof masterType] : key.endsWith('.avif') ? 'image/avif' : 'image/jpeg';
-    // Only inspect the image signature. Keep the original fixed-length stream for R2.
-    const reader = request.clone().body!.getReader();
-    const prefix = new Uint8Array(12);
+    const reader = request.body.getReader({ mode: 'byob' });
+    const prefix = new Uint8Array(Math.min(12, size));
     let offset = 0;
     while (offset < prefix.length) {
-      const { value, done } = await reader.read();
+      const { value, done } = await reader.read(new Uint8Array(prefix.length - offset));
       if (done) break;
-      const bytes = value.subarray(0, prefix.length - offset);
-      prefix.set(bytes, offset);
-      offset += bytes.length;
+      prefix.set(value, offset);
+      offset += value.length;
     }
-    void reader.cancel().catch(() => {});
+    reader.releaseLock();
     const signature = imageType(prefix.subarray(0, offset));
     const avif = offset === 12 && new TextDecoder().decode(prefix.subarray(4)) === 'ftypavif';
     if (signature !== contentType && !(contentType === 'image/avif' && avif)) {
       await request.body.cancel();
       return respond({ error: 'O conteúdo não corresponde ao formato do arquivo.' }, 400);
     }
+    const readable = fixedUpload(size, request.body, prefix.subarray(0, offset));
     try {
-      if (!await storeVerified(bucket, key, request.body, size, hash, {
+      if (!await storeVerified(bucket, key, readable, size, hash, {
         httpMetadata: { contentType, ...(master ? {} : { cacheControl: 'public, no-cache' }) },
         customMetadata: { sha256: hash },
       })) return respond({ error: 'Já existe um arquivo diferente nesse caminho.' }, 409);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
-import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -15,7 +15,7 @@ import type { Snapshot } from '@cartazes/publication';
 import { archiveDump, exportArchive } from '../../cli/src/export.ts';
 import { passwordHash, toHex } from '../src/auth.ts';
 import worker from '../src/index.ts';
-import { withLocalR2 } from './local-r2.ts';
+import { localEditor } from './local-r2.ts';
 import type { Env } from '../src/index.ts';
 
 test('editor rejects a cross-origin write before accessing bindings', async () => {
@@ -37,21 +37,11 @@ test('editor redirects visitors to login and blocks indexing', async () => {
 
 test('editor queues uploads and links with local D1 and R2 bindings', async t => {
   // Wrangler's runtime works on its own; its Miniflare declarations reference unpublished types.
-  const { getPlatformProxy, unstable_splitSqlQuery } = createRequire(import.meta.url)('wrangler') as {
-    getPlatformProxy(options: {
-      configPath: string; persist: false; envFiles: string[]; remoteBindings: false;
-    }): Promise<{ env: Env; dispose(): Promise<void> }>;
+  const { unstable_splitSqlQuery } = createRequire(import.meta.url)('wrangler') as {
     unstable_splitSqlQuery(sql: string): string[];
   };
   const directory = await mkdtemp(join(tmpdir(), 'cartazes-editor-test-'));
-  const configPath = join(directory, 'wrangler.jsonc');
-  await copyFile(new URL('../wrangler.jsonc', import.meta.url), configPath);
-  const platform = await getPlatformProxy({
-    configPath,
-    persist: false,
-    envFiles: [],
-    remoteBindings: false,
-  });
+  const platform = await localEditor();
   t.after(async () => {
     await platform.dispose();
     await rm(directory, { recursive: true, force: true });
@@ -60,7 +50,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const salt = new Uint8Array(16);
   const password = 'synthetic local password';
   const env = {
-    ...withLocalR2(platform.env),
+    ...platform.env,
     EDITOR_EMAIL: 'giu@example.test',
     EDITOR_PASSWORD_HASH: `${toHex(salt)}.${toHex(await passwordHash(password, salt))}`,
     SESSION_SECRET: 'synthetic-session-secret-for-tests',

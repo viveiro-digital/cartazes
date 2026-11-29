@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { bearerAuthorized } from './auth.ts';
 import { respond } from './http.ts';
 import { boundedBytes } from './input.ts';
+import { fixedUpload } from './fixed-upload.ts';
 import { checksumError, storedChecksum, storeVerified } from './r2.ts';
 import { filmPage } from './view.ts';
 
@@ -41,7 +42,7 @@ export async function lookupUpload(request: Request, env: LookupEnv) {
   if (!isRecords && storedChecksum(await bucket.head(recordsKey)) !== version) return reply(409);
   const key = isRecords ? recordsKey : versionKey(version, 'gzip');
   try {
-    if (!await storeVerified(bucket, key, request.body, size, digest)) return reply(409);
+    if (!await storeVerified(bucket, key, fixedUpload(size, request.body), size, digest)) return reply(409);
   } catch (error) {
     if (checksumError(error)) return reply(422);
     throw error;
@@ -71,16 +72,27 @@ export async function readLookupRecord(bucket: R2Bucket | undefined, reference: 
   const length = Number(size);
   if (offset < 1 || length < 2 || length > maxLookupRecordBytes || offset + length >= maxLookupBytes) return null;
   const key = versionKey(version, 'records');
-  const head = await bucket.head(key);
-  if (!head || offset + length >= head.size) return null;
   // Inclui os delimitadores do array para verificar o intervalo enviado pelo navegador.
-  const object = await bucket.get(key, { range: { offset: offset - 1, length: length + 2 } });
+  const object = await bucket.get(key, { range: { offset: offset - 1, length: length + 2 } }).catch(error => {
+    if (error instanceof Error && /range/i.test(error.message)) return null;
+    throw error;
+  });
   if (!object) return null;
+  if (offset + length >= object.size) {
+    await object.body.cancel();
+    return null;
+  }
   const bytes = new Uint8Array(await object.arrayBuffer());
   if (bytes.length !== length + 2 || ![0x5b, 0x2c].includes(bytes[0]) ||
       ![0x2c, 0x5d].includes(bytes.at(-1)!)) return null;
   try {
-    return lookupRecord.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(1, -1))));
+    const record = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(1, -1)));
+    // The upload CLI validates all records before R2 checks the content-addressed version.
+    // Keep schema validation for older objects, where that provenance is unavailable.
+    if (storedChecksum(object) === version && record && record.key === 'ancine:' + record.ids?.ancine &&
+        typeof record.title === 'string' && typeof record.title_normalized === 'string' &&
+        Array.isArray(record.directors) && Array.isArray(record.countries)) return record as LookupRecord;
+    return lookupRecord.parse(record);
   } catch {
     return null;
   }

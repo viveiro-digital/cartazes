@@ -56,4 +56,4 @@ OBSERVATORY=1 bash scripts/homologacao/roteiro.sh
 
 `OBSERVATORY=1` envia os hostnames do site e do editor ao MDN HTTP Observatory. As capturas, os logs e os JSON de resultado ficam em `$HOMOLOG_DIR/out`. Antes de publicar as evidências, confira que nenhum log contém token ou IP. O `tail-editor.jsonl` bruto tem IPs e não deve ser publicado: publique só `cpu-editor.log`.
 
-Para o ensaio dedicado, execute `cpu-editor.mjs` com `HOMOLOG_DIR` e o token no comando, conforme o cabeçalho do script. O ensaio usa uma Base de 16 MiB e uma Matriz de 40 MP. Enquanto o login local estiver ativo, o gate pode falhar em `POST /entrar`.
+Para o ensaio dedicado, execute `cpu-editor.mjs` com `HOMOLOG_DIR` e o token no comando, conforme o cabeçalho do script. O ensaio usa uma Base de 16 MiB e uma Matriz de 40 MP. Com Access desligado, o custo conhecido do PBKDF2 em `POST /entrar` gera um aviso. Todas as outras rotas continuam sujeitas ao máximo de 10 ms. Defina `CPU_SAMPLES_PATH` para guardar a ordem e a CPU de cada amostra sem IPs nem cabeçalhos.

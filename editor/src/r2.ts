@@ -21,7 +21,7 @@ export async function storeVerified(
     return digest === sha256 && existing?.size === size;
   }
   // An older object can gain a native checksum when the trusted writer resends its bytes.
-  if (existing && (existing.size !== size || (existing.customMetadata?.sha256 && existing.customMetadata.sha256 !== sha256))) {
+  if (existing && (existing.size !== size || existing.customMetadata?.sha256 !== sha256)) {
     void stream.cancel().catch(() => {});
     return false;
   }
@@ -36,16 +36,17 @@ export async function storeVerified(
 export async function verifyStored(bucket: R2Bucket, object: R2Object, hash: string) {
   const digest = storedChecksum(object);
   if (digest) return digest === hash;
-  // R2 validates legacy bytes against the expected hash when updating their metadata.
+  // Let R2 verify legacy bytes under a private temporary key so the public ETag stays intact.
   const current = await bucket.get(object.key, { onlyIf: { etagMatches: object.etag } });
   if (!current || !('body' in current)) return false;
+  const temporary = 'checksum-verification/' + crypto.randomUUID();
   try {
-    return Boolean(await bucket.put(object.key, current.body, {
-      onlyIf: { etagMatches: object.etag }, sha256: hash,
-      customMetadata: current.customMetadata, httpMetadata: current.httpMetadata,
-    }));
+    await bucket.put(temporary, current.body, { sha256: hash });
+    return true;
   } catch (error) {
     if (checksumError(error)) return false;
     throw error;
+  } finally {
+    await bucket.delete(temporary);
   }
 }

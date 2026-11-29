@@ -1,4 +1,4 @@
-import { accessEnabled, accessSession } from './access.ts';
+import { accessMode, accessSession } from './access.ts';
 import { editCollection, showCollections } from './collections.ts';
 import { editPosterDesign, showDesignNotes } from './design.ts';
 import type { Env } from './env.ts';
@@ -16,7 +16,7 @@ export type { Env } from './env.ts';
 async function handle(request: Request, env: Env) {
   const { origin, pathname: path } = new URL(request.url);
   const { method } = request;
-  const access = accessEnabled(env);
+  const access = accessMode(env) === 'on';
   if (path.startsWith('/api/publication/')) {
     return publicationApi(request, env, path.slice('/api/publication'.length));
   }
@@ -71,6 +71,10 @@ async function handle(request: Request, env: Env) {
 
 export default {
   async fetch(request: Request, env: Env) {
+    if (accessMode(env) === 'invalid') {
+      console.error('Configuração do Access inválida. Defina ACCESS_ISSUER e ACCESS_AUD.');
+      return respond('Configuração do Access inválida. Defina ACCESS_ISSUER e ACCESS_AUD.', 503);
+    }
     try {
       return await handle(request, env);
     } catch (error) {

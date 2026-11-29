@@ -72,6 +72,6 @@ CHECKOUT=$checkout SITE_URL=$SITE_URL EDITOR_URL=$EDITOR_URL MASTERS=$HOMOLOG_DI
   bash "$here/cli.sh" || status=1
 
 kill $tail_pid 2>/dev/null
-node "$here/cpu.mjs" "$HOMOLOG_DIR/tail-editor.jsonl" > "$out/cpu-editor.log" || status=1
+node "$here/cpu.mjs" "$HOMOLOG_DIR/tail-editor.jsonl" "$HOMOLOG_DIR/editor.json" > "$out/cpu-editor.log" || status=1
 head -4 "$out/cpu-editor.log"
 exit $status

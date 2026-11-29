@@ -43,11 +43,13 @@ export async function authorizeUpload(env: UploadConfig, origin: string, secret:
 
 export async function readStagedImage(bucket: R2Bucket, id: string) {
   const key = stagingKey(id);
-  const meta = await bucket.head(key);
-  const sha256 = storedChecksum(meta);
-  if (!meta || !sha256 || meta.size < 1 || meta.size > maxImageBytes) return null;
-  const prefix = await bucket.get(key, { range: { offset: 0, length: Math.min(meta.size, 12) }, onlyIf: { etagMatches: meta.etag } });
-  if (!prefix || !('body' in prefix)) return null;
-  const mime = imageType(new Uint8Array(await new Response(prefix.body as unknown as ReadableStream).arrayBuffer()));
-  return mime && { id, key, sha256, mime, etag: meta.etag };
+  const prefix = await bucket.get(key, { range: { offset: 0, length: 12 } });
+  const sha256 = storedChecksum(prefix);
+  if (!prefix) return null;
+  if (!sha256 || prefix.size < 1 || prefix.size > maxImageBytes) {
+    await prefix.body.cancel();
+    return null;
+  }
+  const mime = imageType(new Uint8Array(await prefix.arrayBuffer()));
+  return mime && { id, key, sha256, mime, etag: prefix.etag };
 }

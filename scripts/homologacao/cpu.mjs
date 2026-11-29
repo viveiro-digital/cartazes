@@ -1,7 +1,9 @@
 // Resume o `wrangler tail --format json` por rota, sem IPs, cabeçalhos ou tokens.
 // Uso: node scripts/homologacao/cpu.mjs <tail.jsonl>
+import { cpuGate } from './cpu-gate.mjs';
 import { readFileSync } from 'node:fs';
 
+const vars = process.argv[3] ? JSON.parse(readFileSync(process.argv[3], 'utf8')).vars : process.env;
 const text = readFileSync(process.argv[2], 'utf8');
 const events = [];
 let depth = 0, start = 0, quoted = false, escaped = false;
@@ -29,10 +31,7 @@ console.log(`${events.length} eventos`);
 for (const [route, list] of Object.entries(routes).sort(([, a], [, b]) =>
   Math.max(...b.map(item => item.cpu)) - Math.max(...a.map(item => item.cpu)))) {
   const maximum = Math.max(...list.map(item => item.cpu));
-  if (maximum > 10) {
-    console.error(`${route}: máximo de ${maximum} ms (limite: 10 ms)`);
-    process.exitCode = 1;
-  }
+  if (!cpuGate(route, maximum, vars)) process.exitCode = 1;
   console.log(JSON.stringify({
     route, requests: list.length, cpu_max_ms: maximum,
     wall_max_ms: Math.max(...list.map(item => item.wall)), largest_body: Math.max(...list.map(item => item.bytes)),

@@ -1,8 +1,9 @@
 // Uso: HOMOLOG_DIR=<ambiente montado pelo ambiente.sh> CLOUDFLARE_API_TOKEN=… node scripts/homologacao/cpu-editor.mjs
 // Execute em um ambiente descartável cartazes-cpu-* vazio. O tail bruto fica em memória.
+import { cpuGate } from './cpu-gate.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -75,7 +76,7 @@ async function request(method, path, status = 200, body, headers = {}) {
   const id = `cpu-${run}-${(sequence++).toString(36)}`;
   const url = new URL(path, origin);
   url.searchParams.set('cpu', id);
-  const entry = { route, status: 'erro de rede' };
+  const entry = { route, round, order: sequence, status: 'erro de rede' };
   requests.set(id, entry);
   const response = await fetch(url, {
     method, body, redirect: 'manual', signal: AbortSignal.timeout(90_000),
@@ -212,6 +213,8 @@ async function exercise() {
   assert.ok((await api('lookup-snapshots')).length);
   await save('/cores/' + reproduction, form({ color_family: 'red' }));
 
+  await stopTail();
+  await startTail();
   await html('/colecoes');
   const collectionForm = { title: `Coleção sintética ${run} ${round}`, description: 'Texto sintético', poster, action: 'publish' };
   const collection = new URL(await edit('/colecoes/nova', collectionForm), origin).pathname;
@@ -244,6 +247,12 @@ async function stopTail() {
 }
 
 function summary() {
+  if (process.env.CPU_SAMPLES_PATH) {
+    writeFileSync(process.env.CPU_SAMPLES_PATH, JSON.stringify([...requests].flatMap(([id, entry]) => {
+      const sample = samples.get(id);
+      return sample ? [{ ...entry, ...sample }] : [];
+    }), null, 2) + '\n', { mode: 0o600 });
+  }
   const groups = Map.groupBy([...requests], ([, entry]) => entry.route);
   console.log('| Rota | Mediana (ms) | Máximo (ms) | Amostras/tentativas | HTTP | Tail |');
   console.log('| --- | ---: | ---: | ---: | --- | --- |');
@@ -254,10 +263,7 @@ function summary() {
     const statuses = [...new Set(entries.map(([, entry]) => entry.status))].join(', ');
     const outcomes = [...new Set(received.map(sample => sample.outcome))].join(', ');
     console.log(`| ${route.replaceAll('<', '&lt;')} | ${median} | ${cpu.at(-1) ?? '—'} | ${cpu.length}/${entries.length} | ${statuses} | ${outcomes || '—'} |`);
-    if (cpu.at(-1) > 10) {
-      console.error(`${route}: máximo de ${cpu.at(-1)} ms (limite: 10 ms)`);
-      failure = true;
-    }
+    if (!cpuGate(route, cpu.at(-1), config.vars)) failure = true;
     if (cpu.length < 5 || received.some(sample => sample.outcome !== 'ok')) failure = true;
   }
 }

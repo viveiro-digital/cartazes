@@ -1,8 +1,8 @@
-import { withLocalR2 } from '../../editor/test/local-r2.ts';
+import { localEditor } from '../../editor/test/local-r2.ts';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -17,20 +17,16 @@ import { sha256 } from '../src/image.ts';
 test('Publicação com R2 local preserva uploads e links até conferir Mac e HD', async t => {
   const root = await mkdtemp(join(tmpdir(), 'cartazes-publication-r2-'));
   const editor = new URL('../../editor/', import.meta.url);
-  const { getPlatformProxy, unstable_splitSqlQuery } = createRequire(new URL('package.json', editor))('wrangler') as {
-    getPlatformProxy(options: { configPath: string; persist: false; envFiles: string[]; remoteBindings: false }):
-      Promise<{ env: Env; dispose(): Promise<void> }>;
+  const { unstable_splitSqlQuery } = createRequire(new URL('package.json', editor))('wrangler') as {
     unstable_splitSqlQuery(sql: string): string[];
   };
-  const configPath = join(root, 'wrangler.jsonc');
-  await copyFile(new URL('wrangler.jsonc', editor), configPath);
-  const platform = await getPlatformProxy({ configPath, persist: false, envFiles: [], remoteBindings: false });
+  const platform = await localEditor();
   t.after(async () => {
     await platform.dispose();
     await rm(root, { recursive: true, force: true });
   });
   const token = 'synthetic-publication-token-for-r2-tests';
-  const env = { ...withLocalR2(platform.env), PUBLICATION_TOKEN: token };
+  const env = { ...platform.env, PUBLICATION_TOKEN: token };
   const migrations = new URL('migrations/', editor);
   for (const migration of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
     const sql = await readFile(new URL(migration, migrations), 'utf8');

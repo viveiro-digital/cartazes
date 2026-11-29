@@ -3,6 +3,7 @@ export interface AccessConfig {
   ACCESS_AUD?: string;
 }
 
+const nextRefresh = new Map<string, number>();
 const keyCache = new Map<string, Promise<{ expires: number; keys: Map<string, CryptoKey> }>>();
 
 function decode(value: string) {
@@ -14,10 +15,14 @@ function claims(value: string) {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(decode(value)));
 }
 
-async function keysFor(issuer: string) {
+async function keysFor(issuer: string, kid: string) {
   const pending = keyCache.get(issuer);
   const cached = await pending;
-  if (cached && cached.expires > Date.now()) return cached.keys;
+  const now = Date.now();
+  if (cached && cached.expires > now) {
+    if (cached.keys.has(kid) || now < (nextRefresh.get(issuer) ?? 0)) return cached.keys;
+    nextRefresh.set(issuer, now + 30_000);
+  }
   const refresh = (async () => {
     const response = await fetch(issuer + '/cdn-cgi/access/certs', { redirect: 'error', signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error('Access keys unavailable');
@@ -35,13 +40,18 @@ async function keysFor(issuer: string) {
   try {
     return (await refresh).keys;
   } catch (error) {
-    if (keyCache.get(issuer) === refresh) keyCache.delete(issuer);
+    if (keyCache.get(issuer) === refresh) {
+      if (cached && cached.expires > Date.now()) keyCache.set(issuer, Promise.resolve(cached));
+      else keyCache.delete(issuer);
+    }
     throw error;
   }
 }
 
-export function accessEnabled(config: AccessConfig) {
-  return Boolean(config.ACCESS_ISSUER || config.ACCESS_AUD);
+export function accessMode(config: AccessConfig) {
+  if (!config.ACCESS_ISSUER && !config.ACCESS_AUD) return 'off';
+  if (!config.ACCESS_AUD?.trim() || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(config.ACCESS_ISSUER ?? '')) return 'invalid';
+  return 'on';
 }
 
 export async function accessSession(request: Request, config: AccessConfig) {
@@ -63,7 +73,7 @@ export async function accessSession(request: Request, config: AccessConfig) {
         (nbf !== undefined && (!Number.isSafeInteger(nbf) || nbf > now)) ||
         type !== 'app' || typeof email !== 'string' || !email.includes('@') ||
         typeof sub !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(sub)) return null;
-    const key = (await keysFor(issuer)).get(kid);
+    const key = (await keysFor(issuer, kid)).get(kid);
     if (!key || !await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, decode(signature),
       new TextEncoder().encode(header + '.' + payload))) return null;
     return 'access:' + sub;

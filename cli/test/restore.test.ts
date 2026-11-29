@@ -1,8 +1,8 @@
-import { withLocalR2 } from '../../editor/test/local-r2.ts';
+import { localEditor } from '../../editor/test/local-r2.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -22,17 +22,13 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
   const root = await mkdtemp(join(tmpdir(), 'cartazes-restore-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const editor = new URL('../../editor/', import.meta.url);
-  const { getPlatformProxy, unstable_splitSqlQuery } = createRequire(new URL('package.json', editor))('wrangler') as {
-    getPlatformProxy(options: { configPath: string; persist: false; envFiles: string[]; remoteBindings: false }):
-      Promise<{ env: Env; dispose(): Promise<void> }>;
+  const { unstable_splitSqlQuery } = createRequire(new URL('package.json', editor))('wrangler') as {
     unstable_splitSqlQuery(sql: string): string[];
   };
-  const configPath = join(root, 'wrangler.jsonc');
-  await copyFile(new URL('wrangler.jsonc', editor), configPath);
-  const platform = await getPlatformProxy({ configPath, persist: false, envFiles: [], remoteBindings: false });
+  const platform = await localEditor();
   t.after(() => platform.dispose());
   const token = 'synthetic-restore-token-for-tests';
-  const env = { ...withLocalR2(platform.env), PUBLICATION_TOKEN: token };
+  const env = { ...platform.env, PUBLICATION_TOKEN: token };
   const input = await sharp({ create: { width: 48, height: 64, channels: 3, background: '#34598f' } }).png().toBuffer();
   const defaults = await prepareImage(input);
   const original = await prepareImage(input, defaults.derivatives.map(({ derivative }) => ({
