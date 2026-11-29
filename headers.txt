@@ -1,43 +1,46 @@
+Worker direto: HTTP 301
+content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+location: https://cartazes.test/?ensaio=1
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+x-robots-tag: noindex
 
-http://cartazes.example/ -> 301
-  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
-  location: https://cartazes.example/
-  permissions-policy: camera=(), microphone=(), geolocation=()
-  referrer-policy: strict-origin-when-cross-origin
-  strict-transport-security: max-age=31536000
-  x-content-type-options: nosniff
-  x-frame-options: DENY
-  x-robots-tag: noindex
+Wrangler local com TLS:
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+ETag: "f398ac3d4521a506961c7dc59cc12ff5"
+Strict-Transport-Security: max-age=31536000
+CF-Cache-Status: HIT
+Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Referrer-Policy: strict-origin-when-cross-origin
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+x-robots-tag: noindex
 
-https://cartazes.example/ -> 200
-  content-encoding: gzip
-  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
-  permissions-policy: camera=(), microphone=(), geolocation=()
-  referrer-policy: strict-origin-when-cross-origin
-  strict-transport-security: max-age=31536000
-  transfer-encoding: chunked
-  x-content-type-options: nosniff
-  x-frame-options: DENY
-  x-robots-tag: noindex
+HTTP/1.1 404 Not Found
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+ETag: "2cee08c56e8cea1e3a5df265522e340f"
+Strict-Transport-Security: max-age=31536000
+CF-Cache-Status: HIT
+Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Referrer-Policy: strict-origin-when-cross-origin
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+x-robots-tag: noindex
 
-https://cartazes.example/filmes/filme-sintetico-01-1960/ -> 200
-  content-encoding: gzip
-  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
-  permissions-policy: camera=(), microphone=(), geolocation=()
-  referrer-policy: strict-origin-when-cross-origin
-  strict-transport-security: max-age=31536000
-  transfer-encoding: chunked
-  x-content-type-options: nosniff
-  x-frame-options: DENY
-  x-robots-tag: noindex
+HTTP/1.1 301 Moved Permanently
+Location: /filmes/filme-sintetico-13-2026/
+Strict-Transport-Security: max-age=31536000
+Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Referrer-Policy: strict-origin-when-cross-origin
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-Robots-Tag: noindex
 
-https://cartazes.example/nao-existe/ -> 404
-  content-encoding: gzip
-  content-security-policy: default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
-  permissions-policy: camera=(), microphone=(), geolocation=()
-  referrer-policy: strict-origin-when-cross-origin
-  strict-transport-security: max-age=31536000
-  transfer-encoding: chunked
-  x-content-type-options: nosniff
-  x-frame-options: DENY
-  x-robots-tag: noindex

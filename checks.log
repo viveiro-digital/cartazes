@@ -1,0 +1,54 @@
+Scope: all 8 workspace projects
+Lockfile is up to date, resolution step is skipped
+Already up to date
+
+Done in 2.4s using pnpm v10.34.9
+
+> cartazes@ typecheck /Users/luma/orca/workspaces/cartazes/acervo-06
+> tsc --noEmit
+
+
+> cartazes@ test /Users/luma/orca/workspaces/cartazes/acervo-06
+> node --test '**/*.test.ts'
+
+✔ the dump reconstructs SQLite and a multiline caption changes one physical line (1.140916ms)
+✔ o export grava o CPB literal no SQLite e no CSV (18.591291ms)
+✔ publica variantes orientadas, sem EXIF e com URLs baseadas nos bytes (1042.678542ms)
+✔ recusa uma imagem válida acima de 40 megapixels e uma imagem truncada (70.597167ms)
+✔ reproduções pequenas preservam o tamanho e a paleta inclui branco (41.128375ms)
+✔ transient DNS and HTTP failures remain retryable while stable responses are rejected (7.775ms)
+✔ falhas do codificador mantêm uma entrada válida recuperável (17.61125ms)
+✔ restauração legada exige largura, tamanho e SHA publicados (12.658833ms)
+✔ classifica dimensões acima do limite de AVIF e formatos fora do contrato como entrada inválida (533.989417ms)
+✔ registra as dimensões produzidas pelo Sharp em altura fracionária (590.908583ms)
+✔ lookup upload exige origem de teste e valida o registro antes de conectar (429.478334ms)
+✔ publication reconciles uncertain deploys and rolls back a confirmed deploy before pushing only the export (2628.899708ms)
+✔ a Publicação preserva a imagem pendente e a Matriz temporária após falha do codificador (354.139333ms)
+✔ derivatives --all restaura as Reproduções disponíveis e relata as que faltam (354.378667ms)
+✔ editor rejects a cross-origin write before accessing bindings (23.368625ms)
+✔ editor redirects visitors to login and blocks indexing (0.287625ms)
+Editor request failed Error
+✔ editor queues uploads and links with local D1 and R2 bindings (4359.845042ms)
+✔ ranking põe o título exato primeiro e tolera um erro no início do título (1.032875ms)
+✔ casos da spec: Macunaíma, Pixote, Dona Flor e Cidade; Campo (1.221167ms)
+✔ títulos de pontuação exigem correspondência literal completa (0.089542ms)
+✔ a CLI monta a Base de apoio com coproduções, CPB literal e resultados reproduzíveis (301.861208ms)
+✔ a CLI recusa CPB fora do contrato antes de escrever o gzip (147.542417ms)
+✔ normalizeTitle folds case and accents, replacing punctuation with word boundaries (2.597042ms)
+✔ normalizeTitle treats ampersands as the Portuguese conjunction (0.533666ms)
+✔ displayName tira os nomes da caixa alta e mantém partículas em minúsculas (1.256291ms)
+✔ design vocabulary keeps fixed slugs and offers "não avaliado" and "outro" in every field (0.915583ms)
+✔ public design omits notes, "outro", removed values or fields and empty fields and shows current labels (0.328208ms)
+✔ a stored value removed from the vocabulary stays selectable until replaced (0.086042ms)
+✔ the static site paginates ready posters and gives each film a way back to its card (1274.563ms)
+✔ the sitemap gives lastmod only where every listed film has a change date (2.080417ms)
+✔ permanent URLs and plain HTTP return a noindex 301 and assets and misses inherit the security headers (18.930875ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4612.278292
+git diff --check: OK

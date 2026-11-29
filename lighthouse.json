@@ -1,0 +1,16 @@
+[
+  {
+    "url": "http://localhost:8841/filmes/filme-sintetico-13-2026/",
+    "lighthouse": "13.6.0",
+    "performance": 1,
+    "lcp_ms": 1061.4152,
+    "cls": 0
+  },
+  {
+    "url": "http://localhost:8841/",
+    "lighthouse": "13.6.0",
+    "performance": 1,
+    "lcp_ms": 1129.6359,
+    "cls": 0
+  }
+]
