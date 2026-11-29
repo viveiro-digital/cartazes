@@ -20,13 +20,32 @@ pnpm --filter @cartazes/editor exec wrangler dev --local --ip localhost
 
 Abra `http://localhost:8787` e entre como `giu@example.test` com a senha sintética acima. Use um arquivo JPEG, PNG, TIFF ou WebP de até 10 MiB ou um link HTTPS, por exemplo `https://example.test/cartaz.png`. Informe a fonte, a legenda e a descrição visual. **Marcar para publicar** salva o registro na fila local.
 
-D1 e R2 persistem em `editor/.wrangler/state`. O Turnstile usa os endpoints públicos de widget e Siteverify com chaves de teste. No upload local, o formulário envia a imagem a uma URL do Worker assinada por 15 minutos e vinculada à sessão. O Worker confere os bytes iniciais e grava o arquivo intacto via binding privado. O fluxo hospedado com URL S3 pré-assinada de R2 fica pendente. O editor registra links sem acessá-los.
+D1 e R2 persistem em `editor/.wrangler/state`. O Turnstile usa os endpoints públicos de widget e Siteverify com chaves de teste. Com as variáveis S3 ausentes, o formulário local envia a imagem pelo Worker, que confere o tamanho e os bytes iniciais antes de gravar o arquivo intacto via binding privado. Para arquivo, informe também a procedência da imagem. O editor registra links sem acessá-los.
 
 ```sh
 pnpm typecheck
 node --test editor/test/editor.test.ts
 pnpm test
 ```
+
+## Upload direto no ambiente hospedado
+
+Configure as quatro variáveis juntas no Worker do ambiente de homologação:
+
+| Variável | Valor |
+| --- | --- |
+| `R2_S3_ENDPOINT` | Endpoint HTTPS da API S3 da conta, como `https://<account-id>.r2.cloudflarestorage.com` |
+| `R2_S3_BUCKET` | Nome do bucket privado ligado ao binding `MASTERS` desse mesmo ambiente |
+| `R2_S3_ACCESS_KEY_ID` | Secret do Worker com a Access Key ID de um token R2 limitado ao bucket |
+| `R2_S3_SECRET_ACCESS_KEY` | Secret do Worker com a Secret Access Key correspondente, com permissão de escrita de objetos |
+
+Mantenha o acesso público do bucket desligado. Configure o CORS para a origem HTTPS exata do editor, com método `PUT` e cabeçalho `Content-Type` permitido. Configure expiração de um dia exclusivamente no prefixo `staging/` para remover objetos temporários de tentativas concluídas ou abandonadas. Consulte a documentação de [URLs pré-assinadas](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), [CORS](https://developers.cloudflare.com/r2/buckets/cors/) e [ciclo de vida](https://developers.cloudflare.com/r2/buckets/object-lifecycles/).
+
+Ao enviar um arquivo, o navegador solicita uma nova autorização e envia os bytes por `PUT` direto ao endpoint R2. A URL e o comprovante duram 15 minutos. Uma falha no envio mantém o arquivo selecionado e os campos preenchidos para a próxima tentativa. O caminho por link usa o formulário normal, com validade vinculada à sessão, sem solicitar autorização de upload.
+
+O Worker confere o tamanho real (1 byte a 10 MiB) via binding e lê a versão do objeto correspondente ao ETag conferido. Se os bytes iniciais forem de JPEG, PNG, TIFF ou WebP, grava uma cópia intacta separada em `uploads/` antes do batch D1. A URL assinada só aponta para o objeto temporário. O limite é aplicado antes de aceitar o Cartaz e pode haver um objeto temporário maior no bucket até a limpeza por ciclo de vida. Uma interrupção brusca entre a cópia e o batch D1 pode deixar um objeto final sem referência. As checagens de imagem desta etapa usam assinatura binária, conforme a spec. A CLI faz a leitura da imagem completa ao gerar os derivados.
+
+Para homologar após configurar os bindings, credenciais e CORS, use uma imagem sintética no navegador, confirme o `PUT` no endpoint S3 e depois o POST de metadados ao Worker nas ferramentas de rede. Confirme no D1 que a fila usa `upload_key` com prefixo `uploads/` e que os bytes do objeto são os mesmos da imagem enviada. Repita por link e confira que esse caminho não emite `PUT`.
 
 ## Contrato para a Publicação
 
@@ -35,6 +54,6 @@ O cadastro grava Filme, Cartaz principal, imagem exibida e duas Fontes em um bat
 - `posters.is_test = 1` marca os registros deste Pré-lançamento. `caption` e `alt_text` estão preenchidos nos Cartazes da fila.
 - Cada entrada usa `reproductions.upload_key` (a chave `uploads/<id>` no binding privado `MASTERS`) ou `reproductions.input_url` (HTTPS a baixar pela CLI). `master` começa nulo e `derivatives` começa como `[]`.
 - `films.public_id` já é único. `films.slug` começa nulo para ser gerado na primeira Publicação. `films.directors` contém uma lista em JSON na ordem informada.
-- A Fonte ligada por `sources.poster_id` usa `["identification"]`. A Fonte ligada por `sources.reproduction_id` usa `["reproduction"]`. A coluna `uses` armazena JSON.
+- A Fonte ligada por `sources.poster_id` usa `["identification"]`. A Fonte ligada por `sources.reproduction_id` usa `["reproduction"]` e registra o nome e o link opcional da procedência do arquivo, ou o URL da imagem no cadastro por link. A coluna `uses` armazena JSON.
 
 O ticket 03 ainda precisa acrescentar a interface de acesso da CLI à fila e o processamento, export e publicação.

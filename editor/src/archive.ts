@@ -24,7 +24,8 @@ export async function listPosters(db: D1Database) {
   return result.results;
 }
 
-export async function savePoster(db: D1Database, masters: R2Bucket, id: string, input: z.infer<typeof posterSchema>) {
+export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
+  input: z.infer<typeof posterSchema>, staged?: ArrayBuffer) {
   const exists = () => db.prepare('SELECT id FROM posters WHERE id = ?').bind(id).first();
   if (await exists()) return;
 
@@ -34,12 +35,13 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string, 
     value => '0123456789abcdefghjkmnpqrstvwxyz'[value & 31]).join('');
   let uploadKey: string | null = null;
 
-  if (input.image_file) {
-    const mime = imageType(new Uint8Array(await input.image_file.slice(0, 12).arrayBuffer()));
+  if (input.image_file || staged) {
+    const bytes = staged ?? await input.image_file!.arrayBuffer();
+    const mime = imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
     if (!mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
 
     uploadKey = `uploads/${reproductionId}`;
-    await masters.put(uploadKey, await input.image_file.arrayBuffer(), { httpMetadata: { contentType: mime } });
+    await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime } });
   }
 
   try {
@@ -55,7 +57,8 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string, 
         VALUES (?, ?, 'other', ?, ?, '["identification"]')`).bind(ulid(), id, input.source_name, input.source_url || null),
       db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
         VALUES (?, ?, 'other', ?, ?, '["reproduction"]')`)
-        .bind(ulid(), reproductionId, input.image_url ? 'Link informado no editor' : 'Arquivo enviado no editor', input.image_url || null),
+        .bind(ulid(), reproductionId, input.image_url ? 'Link informado no editor' : input.image_source_name,
+          input.image_url || input.image_source_url || null),
     ]);
   } catch (error) {
     // A failed response may follow a successful commit. Keep an object referenced by the winning row.

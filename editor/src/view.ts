@@ -78,7 +78,7 @@ ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}<
 }
 
 export function editorPage(posters: PosterRow[], token: string, data: Record<string, unknown> = {},
-  errors: Record<string, string[] | undefined> = {}, saved = false, message = '') {
+  errors: Record<string, string[] | undefined> = {}, saved = false, message = '', directUpload = false) {
   const firstError = Object.keys(errors)[0];
   function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
     const error = errors[name]?.[0];
@@ -112,8 +112,9 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li
 <section class="card" aria-labelledby="new">
 <h2 id="new">Novo cartaz</h2>
 ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
-${(firstError || message) && data.image_file instanceof File ? '<p class="notice">Selecione o arquivo novamente antes de salvar.</p>' : ''}
-<form aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data">
+${(firstError || message) && (data.image_file instanceof File || data.upload_receipt) ? '<p class="notice">Selecione o arquivo novamente antes de salvar.</p>' : ''}
+<form id="poster-form" aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data">
+${directUpload ? '<input type="hidden" name="upload_receipt">' : ''}
 <fieldset><legend>Filme</legend>
 ${field('title', 'Título', 'required maxlength="300"')}
 ${field('year', 'Ano', 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}
@@ -122,6 +123,8 @@ ${field('directors', 'Direção', 'required maxlength="500" rows="2"', 'Um nome 
 <fieldset><legend>Imagem</legend>
 <p class="hint">Escolha um arquivo ou cole o link da imagem.</p>
 ${field('image_file', 'Arquivo', 'type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,image/jpeg,image/png,image/tiff,image/webp"', 'JPEG, PNG, TIFF ou WebP de até 10 MiB.')}
+${field('image_source_name', 'Procedência do arquivo', 'maxlength="300"', 'Para arquivo, indique de quem ou de onde veio a imagem.')}
+${field('image_source_url', 'Link da procedência (opcional)', 'type="url" maxlength="2048"')}
 ${field('image_url', 'Link da imagem', 'type="url" maxlength="2048"', 'Use um endereço HTTPS.')}
 ${field('source_name', 'Fonte do cartaz', 'required maxlength="300"', 'Nome do acervo, coleção ou outra fonte que identifica o cartaz.')}
 ${field('source_url', 'Link da fonte (opcional)', 'type="url" maxlength="2048"')}
@@ -131,7 +134,9 @@ ${field('caption', 'Legenda', 'required maxlength="1000" rows="2"', '', true)}
 ${field('alt_text', 'Descrição visual', 'required maxlength="1000" rows="3"', 'Descreva o que aparece no cartaz para quem usa leitor de tela.', true)}
 </fieldset>
 <button type="submit">Marcar para publicar</button>
+${directUpload ? '<p id="upload-status" role="status"></p>' : ''}
 </form>
+${directUpload ? '<script src="/envio.js" defer></script>' : ''}
 </section>
 </div>`, true);
 }

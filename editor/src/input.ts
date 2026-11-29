@@ -18,16 +18,26 @@ export const posterSchema = z.object({
   directors: z.string().max(500).transform(value => value.split('\n').map(name => name.trim()).filter(Boolean))
     .pipe(z.array(z.string()).min(1, 'Informe a direção do filme.')),
   image_file: z.file().max(maxImageBytes, 'Escolha um arquivo de até 10 MiB.').optional(),
+  upload_receipt: z.string().max(150).default(''),
   image_url: optionalUrl('Informe um link HTTPS válido para a imagem.'),
+  image_source_name: z.string().trim().max(300).default(''),
+  image_source_url: optionalUrl('Informe um link HTTPS válido para a procedência do arquivo.').default(''),
   source_name: z.string().trim().min(1, 'Informe a fonte do cartaz.').max(300),
   source_url: optionalUrl('Informe um link HTTPS válido para a fonte.'),
   caption: z.string().trim().min(1, 'Escreva a legenda para marcar para publicação.').max(1000),
   alt_text: z.string().trim().min(1, 'Escreva a descrição visual para marcar para publicação.').max(1000),
 }).superRefine((input, ctx) => {
-  if (Boolean(input.image_file) === Boolean(input.image_url)) {
+  const file = Boolean(input.image_file || input.upload_receipt);
+  if (file === Boolean(input.image_url) || (input.image_file && input.upload_receipt)) {
     ctx.addIssue({ code: 'custom', path: ['image_url'], message: 'Escolha um arquivo ou informe um link, preenchendo apenas uma opção.' });
   }
+  if (file && !input.image_source_name) {
+    ctx.addIssue({ code: 'custom', path: ['image_source_name'], message: 'Informe a procedência do arquivo.' });
+  }
 });
+
+export const uploadSizeSchema = z.string().regex(/^\d{1,8}$/).transform(Number)
+  .pipe(z.number().min(1).max(maxImageBytes));
 
 export function imageType(bytes: Uint8Array) {
   const starts = (signature: number[], offset = 0) =>

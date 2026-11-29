@@ -1,17 +1,21 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { ulid } from 'ulid';
-import { authenticate, loginSchema, sessionSeconds, sign, uploadSeconds, verify } from './auth.ts';
+import { authenticate, loginSchema, sessionSeconds, sign, verify } from './auth.ts';
 import type { AuthConfig } from './auth.ts';
 import { listPosters, savePoster } from './archive.ts';
-import { boundedForm, maxImageBytes, posterSchema } from './input.ts';
+import { authorizeUpload, directUploadScript, readStagedImage, uploadOrigin } from './direct-upload.ts';
+import type { UploadConfig } from './direct-upload.ts';
+import { boundedForm, maxImageBytes, posterSchema, uploadSizeSchema } from './input.ts';
 import { editorPage, loginPage } from './view.ts';
 
-export interface Env extends AuthConfig {
+export interface Env extends AuthConfig, UploadConfig {
   DB: D1Database;
   MASTERS: R2Bucket;
 }
 
 const cookieName = '__Host-cartazes_session';
+const formOverhead = 32 * 1024;
+const pagePolicy = "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 function respond(body: string | null, status = 200, headers: Record<string, string> = {}) {
   return new Response(body, { status, headers: {
@@ -20,7 +24,7 @@ function respond(body: string | null, status = 200, headers: Record<string, stri
     'X-Robots-Tag': 'noindex',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'same-origin',
-    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    'Content-Security-Policy': pagePolicy,
     ...headers,
   } });
 }
@@ -65,26 +69,44 @@ async function handle(request: Request, env: Env) {
     return respond('User-agent: *\nDisallow: /\n', 200, { 'Content-Type': 'text/plain; charset=utf-8' });
   }
   if (method === 'GET' && path === '/entrar') return respond(loginPage(env.TURNSTILE_SITE_KEY));
+  if (method === 'GET' && path === '/envio.js') {
+    return respond(directUploadScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+  }
   if (method === 'POST' && path === '/entrar') {
     if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return respond('Editor indisponível.', 503);
     return login(request, env);
   }
 
-  const cookie = (request.headers.get('Cookie') ?? '').match(/(?:^|;\s*)__Host-cartazes_session=([^;]+)/)?.[1];
+  const cookie = request.headers.get('Cookie')?.split(';')
+    .map(value => value.trim()).find(value => value.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
   const session = cookie && env.SESSION_SECRET && await verify(env.SESSION_SECRET, 'session', cookie);
   if (!session) return redirect('/entrar');
 
+  const origin = uploadOrigin(env);
   const editor = async (data: Record<string, unknown> = {}, errors = {}, status = 200, message = '') => {
-    const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), uploadSeconds);
-    return respond(editorPage(await listPosters(env.DB), token, data, errors, url.searchParams.get('salvo') === '1', message), status);
+    const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), sessionSeconds);
+    const html = editorPage(await listPosters(env.DB), token, data, errors, url.searchParams.get('salvo') === '1', message, Boolean(origin));
+    return respond(html, status, origin ? { 'Content-Security-Policy': `${pagePolicy}; connect-src 'self' ${origin}` } : {});
   };
 
   if (method === 'GET' && path === '/') return editor();
   if (method === 'POST' && path === '/sair') return redirect('/entrar', '');
   if (method === 'POST' && path.startsWith('/cartazes/')) {
-    const id = await verify(env.SESSION_SECRET, `poster:${session}`, path.slice('/cartazes/'.length));
+    const [token, operation, extra] = path.slice('/cartazes/'.length).split('/');
+    const id = await verify(env.SESSION_SECRET, `poster:${session}`, token);
+    const scope = `upload:${session}:${id}`;
+    if (operation === 'upload' && extra === undefined) {
+      if (!origin || !id) return respond('Autorização de envio indisponível.', 403);
+      const form = await boundedForm(request, 1024);
+      if (!uploadSizeSchema.safeParse(form?.get('size')).success) {
+        return respond('Escolha uma imagem de até 10 MiB.', 422);
+      }
+      return respond(JSON.stringify(await authorizeUpload(env, origin, env.SESSION_SECRET, scope)),
+        200, { 'Content-Type': 'application/json; charset=utf-8' });
+    }
+    if (operation !== undefined) return respond('Página não encontrada.', 404);
     // Bound the multipart envelope as well as the file itself.
-    const form = await boundedForm(request, maxImageBytes + 32 * 1024);
+    const form = await boundedForm(request, origin ? formOverhead : maxImageBytes + formOverhead);
     const data = form ? Object.fromEntries(form) : {};
     // A blank file control can arrive as text or an empty File.
     if (data.image_file === '' ||
@@ -95,7 +117,15 @@ async function handle(request: Request, env: Env) {
     const result = posterSchema.safeParse(data);
     if (!result.success) return editor(data, result.error.flatten().fieldErrors, 422);
 
-    const error = await savePoster(env.DB, env.MASTERS, id, result.data);
+    if (origin && result.data.image_file) return editor(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
+    let staged: ArrayBuffer | undefined;
+    if (result.data.upload_receipt) {
+      const upload = origin && await verify(env.SESSION_SECRET, scope, result.data.upload_receipt);
+      const bytes = upload && await readStagedImage(env.MASTERS, upload);
+      if (!bytes) return editor(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
+      staged = bytes;
+    }
+    const error = await savePoster(env.DB, env.MASTERS, id, result.data, staged);
     if (error) return editor(data, { image_file: [error] }, 422);
     return redirect('/?salvo=1');
   }

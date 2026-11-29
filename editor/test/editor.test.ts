@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash, createHmac } from 'node:crypto';
 import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -100,6 +101,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('directors', 'Ana Sobral\nLia Cunha');
   upload.set('image_url', '');
   upload.set('source_name', 'Coleção sintética');
+  upload.set('image_source_name', 'Digitalização de teste');
+  upload.set('image_source_url', 'https://example.test/digitalizacao');
   upload.set('source_url', '');
   upload.set('caption', 'Cartaz de teste.');
   upload.set('alt_text', 'Um quadrado claro.');
@@ -115,6 +118,9 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.equal((await env.MASTERS.list()).objects.length, 0);
   const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X3uoAAAAASUVORK5CYII=', 'base64');
   upload.set('image_file', new File([image], 'sample.png', { type: 'image/png' }));
+  upload.delete('image_source_name');
+  assert.match(await (await post(uploadAction, upload)).text(), /id="image_source_name-error"/);
+  upload.set('image_source_name', 'Digitalização de teste');
   assert.equal((await post(uploadAction, upload)).status, 303);
   assert.equal((await post(uploadAction, upload)).status, 303);
 
@@ -162,4 +168,98 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal((await login('test-accepted', 'wrong password', '192.0.2.2')).status, attempt <= 5 ? 401 : 429);
   }
   assert.equal(verification.mock.callCount() - before, 5);
+
+  const directEnv = {
+    ...env,
+    R2_S3_ENDPOINT: 'https://storage.example.test',
+    R2_S3_BUCKET: 'private-fixtures',
+    R2_S3_ACCESS_KEY_ID: 'SYNTHETICACCESS',
+    R2_S3_SECRET_ACCESS_KEY: 'synthetic-secret-for-testing',
+  };
+  const directGet = await worker.fetch(new Request(origin, { headers: { Cookie: cookie } }), directEnv);
+  assert.match(directGet.headers.get('Content-Security-Policy') ?? '', /connect-src 'self' https:\/\/storage.example.test/);
+  const directAction = (await directGet.text()).match(/action="(\/cartazes\/[^"]+)"/)?.[1];
+  assert.ok(directAction);
+  const authorize = (size: number, requestOrigin = origin) =>
+    worker.fetch(new Request(origin + directAction + '/upload', {
+      method: 'POST', headers: { Origin: requestOrigin, Cookie: cookie },
+      body: new URLSearchParams({ size: String(size) }),
+    }), directEnv);
+  assert.equal((await authorize(10485761)).status, 422);
+  assert.equal((await authorize(1, 'https://example.test')).status, 403);
+  const grant = await authorize(image.length);
+  assert.equal(grant.status, 200);
+  const signed = await grant.json() as { url: string; receipt: string; contentType: string };
+  const target = new URL(signed.url);
+  assert.equal(target.origin, directEnv.R2_S3_ENDPOINT);
+  assert.match(target.pathname, /^\/private-fixtures\/staging\/[A-Z0-9]{26}$/);
+  const key = target.pathname.slice('/private-fixtures/'.length);
+  assert.equal(target.searchParams.get('X-Amz-Expires'), '900');
+  assert.equal(target.searchParams.get('X-Amz-SignedHeaders'), 'content-type;host');
+  const signature = target.searchParams.get('X-Amz-Signature');
+  target.searchParams.delete('X-Amz-Signature');
+  target.searchParams.sort();
+  const date = target.searchParams.get('X-Amz-Date')!;
+  const credentialScope = `${date.slice(0, 8)}/auto/s3/aws4_request`;
+  assert.equal(target.searchParams.get('X-Amz-Credential'), `${directEnv.R2_S3_ACCESS_KEY_ID}/${credentialScope}`);
+  const canonical = [
+    'PUT', target.pathname, target.searchParams.toString(), `content-type:${signed.contentType}\nhost:${target.host}\n`,
+    'content-type;host', 'UNSIGNED-PAYLOAD',
+  ].join('\n');
+  const hash = createHash('sha256').update(canonical).digest('hex');
+  let signingKey = Buffer.from('AWS4' + directEnv.R2_S3_SECRET_ACCESS_KEY);
+  for (const part of credentialScope.split('/')) signingKey = createHmac('sha256', signingKey).update(part).digest();
+  assert.equal(signature, createHmac('sha256', signingKey)
+    .update(`AWS4-HMAC-SHA256\n${date}\n${credentialScope}\n${hash}`).digest('hex'));
+
+  upload.set('title', 'Cartaz enviado diretamente');
+  upload.set('image_url', '');
+  upload.set('source_name', 'Catálogo sintético');
+  upload.set('image_source_name', 'Arquivo pessoal sintético');
+  upload.set('image_source_url', 'https://example.test/origem');
+  upload.set('upload_receipt', signed.receipt);
+  const finalize = (path = directAction) => worker.fetch(new Request(origin + path, {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie }, body: upload,
+  }), directEnv);
+  assert.equal((await finalize()).status, 422);
+  await env.MASTERS.put(key, 'Documento de texto da amostra');
+  assert.match(await (await finalize()).text(), /id="image_file-error"/);
+  await env.MASTERS.put(key, new Uint8Array(10485761));
+  assert.match(await (await finalize()).text(), /id="image_file-error"/);
+  await env.MASTERS.put(key, image);
+  assert.equal((await finalize(await action())).status, 422);
+  upload.set('image_source_name', '');
+  assert.match(await (await finalize()).text(), /id="image_source_name-error"/);
+  upload.set('image_source_name', 'Arquivo pessoal sintético');
+  assert.equal((await finalize()).status, 303);
+  await env.MASTERS.put(key, 'Objeto temporário substituído');
+  const saved = await env.DB.prepare(`
+    SELECT r.upload_key, s.name, s.url
+    FROM films f JOIN posters p ON p.film_id = f.id
+    JOIN reproductions r ON r.poster_id = p.id
+    JOIN sources s ON s.reproduction_id = r.id
+    WHERE f.title = 'Cartaz enviado diretamente'
+  `).first<{ upload_key: string; name: string; url: string }>();
+  assert.ok(saved);
+  assert.match(saved.upload_key, /^uploads\//);
+  assert.equal(saved.name, 'Arquivo pessoal sintético');
+  assert.equal(saved.url, 'https://example.test/origem');
+  const finalObject = await env.MASTERS.get(saved.upload_key);
+  assert.ok(finalObject);
+  assert.deepEqual(Buffer.from(await finalObject.arrayBuffer()), image);
+
+  const delayedLinkAction = await action();
+  const now = Date.now();
+  const clock = t.mock.method(Date, 'now', () => now + 16 * 60 * 1000);
+  try {
+    assert.equal((await finalize()).status, 422);
+    assert.equal((await authorize(image.length)).status, 200);
+    upload.delete('upload_receipt');
+    upload.set('title', 'Link cadastrado depois do prazo de envio');
+    upload.set('image_url', 'https://example.test/cartaz.png');
+    assert.equal((await finalize(delayedLinkAction)).status, 303);
+    assert.ok(await env.DB.prepare("SELECT id FROM films WHERE title = 'Link cadastrado depois do prazo de envio'").first());
+  } finally {
+    clock.mock.restore();
+  }
 });
