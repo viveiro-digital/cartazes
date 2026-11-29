@@ -13,13 +13,13 @@ test('busca tolera erros no título e na direção, e combina texto, cor e Famí
     ['0000003', 'pixote', 2026, 'julia teste', [[...red, .25]], ['red']],
   ];
   const search = createGallerySearch(entries);
-  const filter = (filters: Partial<GalleryFilters>) => search({ query: '', color: '', family: '', ...filters }).map(entry => entry[1]);
+  const filter = (filters: Partial<GalleryFilters>) => search({ query: '', colors: [], families: [], ...filters }).map(entry => entry[1]);
   assert.deepEqual(filter({ query: 'cansao vermehla' }), ['cancao vermelha']);
   assert.deepEqual(filter({ query: 'tereza mendonsa' }).sort(), ['cancao vermelha', 'ilha']);
-  assert.deepEqual(filter({ color: '#c21825' }), ['cancao vermelha', 'pixote']);
-  assert.deepEqual(filter({ query: 'tereza', color: '#c21825', family: 'red' }), ['cancao vermelha']);
+  assert.deepEqual(filter({ colors: ['#c21825'] }), ['cancao vermelha', 'pixote']);
+  assert.deepEqual(filter({ query: 'tereza', colors: ['#c21825'], families: ['red'] }), ['cancao vermelha']);
   assert.deepEqual(filter({ query: 'pixo' }), ['pixote']);
-  assert.deepEqual(filter({ family: 'blue' }), ['ilha']);
+  assert.deepEqual(filter({ families: ['blue'] }), ['ilha']);
 });
 
 test('o seletor soma quantidade × proximidade abaixo do corte e exige pelo menos 5%', () => {
@@ -30,4 +30,26 @@ test('o seletor soma quantidade × proximidade abaixo do corte e exige pelo meno
   // O corte padrão vem de config/color.json (0,10, aprovado pela Luma).
   assert.ok(colorScore([[red[0] + .09, red[1], red[2], .8]], red) > 0);
   assert.equal(colorScore([[red[0] + .101, red[1], red[2], .8]], red), 0);
+  assert.equal(colorScore([[red[0] + .08, red[1] + .08, red[2], .8]], red), 0);
+});
+
+test('exige cada cor e cada Família e ordena pela soma das pontuações OKLab', () => {
+  const black = toOKLab('#1f1f1f')!;
+  const entries: GalleryEntry[] = [
+    ['0000001', 'vermelho dominante', null, '', [[...red, .6], [...black, .05]], ['red', 'black']],
+    ['0000002', 'duas cores fortes', null, '', [[...red, .45], [...black, .5]], ['red', 'black']],
+    ['0000003', 'preto em detalhe', null, '', [[...red, .8], [...black, .049]], ['red', 'black']],
+    ['0000004', 'família omitida', null, '', [[...red, .4], [...black, .6]], ['red']],
+    ['0000005', 'preto fora do corte', null, '', [[...red, .6], [black[0] + .101, black[1], black[2], .4]], ['red']],
+  ];
+  const search = createGallerySearch(entries);
+  const both: GalleryFilters = { query: '', colors: ['#c21825', '#1f1f1f'], families: ['red', 'black'] };
+  const ids = (filters: GalleryFilters) => search(filters).map(entry => entry[0]);
+  assert.deepEqual(ids(both), ['0000002', '0000001']);
+  assert.deepEqual(ids({ ...both, colors: [] }), ['0000001', '0000002', '0000003']);
+  assert.deepEqual(ids({ ...both, families: [] }), ['0000004', '0000002', '0000001']);
+  assert.deepEqual(ids({ ...both, colors: [...both.colors, '#276ba6'] }), []);
+  // Candidates skipped while filtering by Family still have to be scored when that filter is removed.
+  assert.deepEqual(ids({ ...both, colors: [] }), ['0000001', '0000002', '0000003']);
+  assert.deepEqual(ids({ ...both, families: [] }), ['0000004', '0000002', '0000001']);
 });

@@ -1,21 +1,9 @@
 import { getPalette } from 'colorthief';
 import { oklab, oklch } from 'culori';
 import sharp from 'sharp';
-import type { ColorFamily, ReproductionColor } from '@cartazes/publication';
+import { classifyColorFamily } from '@cartazes/publication/color';
+import type { ReproductionColor } from '@cartazes/publication';
 import limits from '../../config/color.json' with { type: 'json' };
-
-// Thresholds approved on the ten test posters (cli/MEASUREMENTS.md). Still provisional: the
-// per-poster check of color families, and the hue boundaries, which were not compared.
-function family(l: number, c: number, h: number): ColorFamily {
-  if (l < limits.blackLightness) return 'black';
-  if (c < limits.neutralChroma) return l > limits.whiteLightness ? 'white' : 'gray';
-  if (h < 45 || h >= 355) return 'red';
-  if (h < 85) return l < .63 ? 'brown' : 'orange';
-  if (h < 110) return 'yellow';
-  if (h < 190) return 'green';
-  if (h < 275) return 'blue';
-  return h < 325 ? 'purple' : 'pink';
-}
 
 const round = (value: number) => Math.round(value * 1e6) / 1e6;
 
@@ -31,7 +19,7 @@ export async function measureColor(sample: Buffer) {
   }).filter(swatch => swatch.proportion > 0).sort((a, b) => b.proportion - a.proportion);
   const effective = palette.filter(swatch => swatch.proportion >= limits.minimumProportion);
   const hues = effective.map(swatch => oklch(swatch.hex)!);
-  const color_families = [...new Set(hues.map(({ l, c, h }) => family(l, c, h ?? 0)))];
+  const color_families = [...new Set(hues.map(({ l, c, h }) => classifyColorFamily(l, c, h ?? 0)))];
   const chromaticFamilies = color_families.filter(value => !['black', 'white', 'gray'].includes(value));
   const hue_order = hues.find(({ c }) => c >= limits.neutralChroma)?.h ?? null;
 

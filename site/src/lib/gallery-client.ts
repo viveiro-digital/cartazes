@@ -1,7 +1,9 @@
 /// <reference lib="dom" />
 
+import { colorFamilies, type ColorFamily } from '@cartazes/publication';
+import { hexColorFamily } from './gallery-color.ts';
 import type { GalleryCard, GalleryEntry, GalleryFilters } from './gallery-data.ts';
-import { galleryBatchSize, galleryColorHex, galleryPageSize, galleryTitle, posterAnchor } from './gallery.ts';
+import { galleryBatchSize, galleryPageSize, galleryQuery, galleryTitle, maxGalleryColors, posterAnchor, readGalleryFilters, writeGalleryColors } from './gallery.ts';
 
 const defaultColor = '#ffffff';
 
@@ -20,15 +22,18 @@ function enhance(gallery: HTMLElement) {
   const form = gallery.querySelector('form')!;
   const query = form.querySelector<HTMLInputElement>('[name="q"]')!;
   const color = form.querySelector<HTMLInputElement>('[name="cor"]')!;
-  const useColor = form.querySelector<HTMLInputElement>('[name="usar-cor"]')!;
+  const addColor = form.querySelector<HTMLButtonElement>('[data-add-color]')!;
+  const colorFeedback = form.querySelector<HTMLElement>('[data-color-feedback]')!;
+  const tags = form.querySelector<HTMLUListElement>('[data-selected-colors]')!;
+  const tagTemplate = form.querySelector<HTMLTemplateElement>('[data-color-tag]')!;
   const families = Array.from(form.querySelectorAll<HTMLButtonElement>('[data-family]'));
-  const list = gallery.querySelector('ul')!;
+  const list = gallery.querySelector<HTMLUListElement>('.gallery')!;
   const status = gallery.querySelector<HTMLElement>('[role="status"]')!;
   const more = gallery.querySelector<HTMLButtonElement>('[data-more]')!;
   const retry = gallery.querySelector<HTMLButtonElement>('[data-retry]')!;
   const nav = gallery.querySelector('nav');
   const fallbackEmpty = gallery.querySelector<HTMLElement>('[data-empty]');
-  const template = gallery.querySelector('template')!;
+  const template = gallery.querySelector<HTMLTemplateElement>(':scope > template')!;
   const heading = gallery.querySelector('h1')!;
   const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]');
   const staticCanonical = canonical?.href;
@@ -40,13 +45,48 @@ function enhance(gallery: HTMLElement) {
   let results: GalleryCard[] = [];
   let shown = 0;
 
-  function readFilters(): GalleryFilters {
-    const params = new URLSearchParams(location.search);
-    const requestedColor = params.get('cor') ?? '';
-    const slug = params.get('familia');
-    const family = families.find(button => button.dataset.familySlug === slug || button.dataset.family === slug)?.dataset.family ?? '';
-    const hex = galleryColorHex.exec(requestedColor)?.[1];
-    return { query: (params.get('q') ?? '').trim().slice(0, 200), color: hex ? `#${hex.toLowerCase()}` : '', family };
+  const readFilters = () => readGalleryFilters(new URLSearchParams(location.search));
+
+  function syncColorControls({ colors, families: selected }: GalleryFilters) {
+    const full = colors.length + selected.length >= maxGalleryColors;
+    addColor.setAttribute('aria-disabled', String(full));
+    for (const button of families) {
+      const pressed = selected.includes(button.dataset.family as ColorFamily);
+      button.setAttribute('aria-pressed', String(pressed));
+      button.setAttribute('aria-disabled', String(full && !pressed));
+    }
+
+    const key = [...colors, ...selected].join(',');
+    if (tags.dataset.selection === key) return;
+    tags.dataset.selection = key;
+    const focused = [...tags.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    const options = [
+      ...colors.map(value => ({ label: value, hex: value, remove: () => apply({ ...readFilters(), colors: colors.filter(hex => hex !== value) }) })),
+      ...selected.map(value => ({
+        label: colorFamilies[value],
+        hex: undefined,
+        remove: () => apply({ ...readFilters(), families: selected.filter(family => family !== value) }),
+      })),
+    ];
+    tags.replaceChildren(...options.map(({ label, hex, remove }) => {
+      const tag = tagTemplate.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
+      const button = tag.querySelector('button')!;
+      button.lastElementChild!.textContent = `${label} ×`;
+      const family = hex && hexColorFamily(hex);
+      const name = family ? `cor ${colorFamilies[family].toLowerCase()}, ${label}` : label;
+      button.setAttribute('aria-label', `Remover ${name}`);
+      if (hex) {
+        const swatch = button.querySelector<HTMLElement>('.color-swatch')!;
+        swatch.style.backgroundColor = hex;
+        swatch.hidden = false;
+      }
+      button.addEventListener('click', remove);
+      return tag;
+    }));
+    tags.hidden = !options.length;
+    if (focused >= 0) {
+      (tags.children[Math.min(focused, options.length - 1)]?.querySelector('button') ?? addColor).focus();
+    }
   }
 
   function makeCard(entry: GalleryCard) {
@@ -94,11 +134,9 @@ function enhance(gallery: HTMLElement) {
   async function render(preserveStaticCards = false, restorePosition = false) {
     const version = ++renderVersion;
     const filters = readFilters();
-    const filtered = Boolean(filters.query || filters.color || filters.family);
-    query.value = filters.query;
-    color.value = filters.color || defaultColor;
-    useColor.checked = Boolean(filters.color);
-    for (const button of families) button.setAttribute('aria-pressed', String(button.dataset.family === filters.family));
+    const filtered = Boolean(filters.query || filters.colors.length || filters.families.length);
+    colorFeedback.textContent = '';
+    syncColorControls(filters);
     if (canonical && staticCanonical) canonical.href = new URL(filtered ? '/' : location.pathname, staticCanonical).href;
 
     const page = Number(/^\/pagina\/(\d+)/.exec(location.pathname)?.[1] ?? 1);
@@ -115,10 +153,14 @@ function enhance(gallery: HTMLElement) {
       if (version !== renderVersion) return;
 
       const start = filtered ? 0 : (page - 1) * galleryPageSize;
-      const matches = search ? search(filters).flatMap(([id]) => {
-        const card = byId.get(id);
-        return card ? [card] : [];
-      }) : cards;
+      let matches = cards;
+      if (search) {
+        matches = [];
+        for (const [id] of search(filters)) {
+          const card = byId.get(id);
+          if (card) matches.push(card);
+        }
+      }
       results = matches.slice(start);
       const saved = history.state?.galleryShown;
       const limit = Number.isInteger(saved) && saved >= galleryBatchSize ? saved : galleryBatchSize;
@@ -145,13 +187,11 @@ function enhance(gallery: HTMLElement) {
     }
   }
 
-  function apply(family = readFilters().family) {
+  function apply(filters: GalleryFilters) {
     const params = new URLSearchParams();
-    if (query.value.trim()) params.set('q', query.value.trim());
-    if (useColor.checked) params.set('cor', color.value.slice(1));
-    const slug = families.find(button => button.dataset.family === family)?.dataset.familySlug;
-    if (slug) params.set('familia', slug);
-    const next = params.size ? `/?${params}` : '/';
+    if (filters.query) params.set('q', filters.query);
+    writeGalleryColors(params, filters);
+    const next = params.size ? `/?${galleryQuery(params)}` : '/';
     if (next !== location.pathname + location.search + location.hash) history.pushState(null, '', next);
     void render();
   }
@@ -164,20 +204,37 @@ function enhance(gallery: HTMLElement) {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    apply();
+    apply({ ...readFilters(), query: query.value.trim() });
   });
-  color.addEventListener('change', () => {
-    useColor.checked = true;
-    apply();
-  });
-  useColor.addEventListener('change', () => apply());
+  function chooseColor() {
+    const filters = readFilters();
+    if (filters.colors.includes(color.value)) {
+      colorFeedback.textContent = 'Essa cor já está selecionada.';
+      return;
+    }
+    if (addColor.getAttribute('aria-disabled') === 'true') {
+      colorFeedback.textContent = 'Remova uma cor para adicionar outra.';
+      return;
+    }
+    apply({ ...filters, colors: [...filters.colors, color.value] });
+  }
+  color.addEventListener('change', chooseColor);
+  addColor.addEventListener('click', chooseColor);
   for (const button of families) button.addEventListener('click', () => {
-    apply(button.dataset.family === readFilters().family ? '' : button.dataset.family);
+    if (button.getAttribute('aria-disabled') === 'true') {
+      colorFeedback.textContent = 'Remova uma cor para adicionar outra.';
+      return;
+    }
+    const filters = readFilters();
+    const family = button.dataset.family as ColorFamily;
+    const next = filters.families.includes(family)
+      ? filters.families.filter(value => value !== family) : [...filters.families, family];
+    apply({ ...filters, families: next });
   });
   form.querySelector('[data-clear]')!.addEventListener('click', () => {
     query.value = '';
-    useColor.checked = false;
-    apply('');
+    color.value = defaultColor;
+    apply({ query: '', colors: [], families: [] });
   });
   more.addEventListener('click', () => append()?.focus());
   list.addEventListener('click', event => {
@@ -201,9 +258,19 @@ function enhance(gallery: HTMLElement) {
     await render(true);
     if (retry.hidden) query.focus();
   });
-  window.addEventListener('popstate', () => { void render(); });
+  function restoreInputs() {
+    const filters = readFilters();
+    query.value = filters.query;
+    color.value = filters.colors.at(-1) ?? defaultColor;
+  }
+  window.addEventListener('popstate', () => {
+    restoreInputs();
+    void render();
+  });
+  restoreInputs();
   form.hidden = false;
   if (location.search || history.state?.galleryShown) void render(true, true);
+  else syncColorControls(readFilters());
 }
 
 const gallery = document.querySelector<HTMLElement>('cartazes-gallery');

@@ -1,7 +1,6 @@
 import { derivativePath } from '@cartazes/publication';
 import type { R2Bucket } from '@cloudflare/workers-types';
-import { familySlugs, galleryColorHex, galleryPathPattern } from './src/lib/gallery.ts';
-import type { ColorFamily } from '@cartazes/publication';
+import { galleryPathPattern, galleryQuery, readGalleryFilters, writeGalleryColors } from './src/lib/gallery.ts';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -22,13 +21,14 @@ const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function galleryRedirect(url: URL) {
   if (!galleryPathPattern.test(url.pathname)) return;
-  const previous = url.search;
-  const color = url.searchParams.get('cor');
-  const hex = color && galleryColorHex.exec(color)?.[1].toLowerCase();
-  if (hex && hex !== color) url.searchParams.set('cor', hex);
-  const family = url.searchParams.get('familia');
-  if (family && Object.hasOwn(familySlugs, family)) url.searchParams.set('familia', familySlugs[family as ColorFamily]);
-  if (previous !== url.search) return Response.redirect(url, 308);
+  const params = url.searchParams;
+  if (!params.has('cor') && !params.has('familia')) return;
+  const previous = params.toString();
+  writeGalleryColors(params, readGalleryFilters(params));
+  if (params.toString() !== previous) {
+    url.search = galleryQuery(params);
+    return Response.redirect(url, 308);
+  }
 }
 
 export function siteWorker(permanentLinks: Record<string, string>) {

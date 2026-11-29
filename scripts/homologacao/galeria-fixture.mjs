@@ -7,10 +7,10 @@ import { archiveSchema, schemaVersion } from '../../packages/publication/src/ind
 import { toOKLab } from '../../site/src/lib/gallery-search.ts';
 
 const sharp = createRequire(new URL('../../cli/package.json', import.meta.url))('sharp');
-const [archive, assets, size = '10000'] = process.argv.slice(2);
+const [archive, assets, size = '10000', scenario] = process.argv.slice(2);
 const count = Number(size);
 if (!archive || !assets || !Number.isInteger(count) || count < 100) {
-  throw new Error('Uso: node scripts/homologacao/galeria-fixture.mjs <archive.sqlite novo> <assets> [quantidade ≥ 100]');
+  throw new Error('Uso: node scripts/homologacao/galeria-fixture.mjs <archive.sqlite novo> <assets> [quantidade ≥ 100] [varias-cores]');
 }
 
 const colors = ['#c21825', '#9d272e', '#276ba6', '#468653', '#36383c', '#ede3d7', '#bd983d'];
@@ -53,6 +53,13 @@ for (let number = 1; number <= count; number++) {
     swatch(varyingHex('#f0ebdf'), .1), swatch(varyingHex('#817970'), .08),
     swatch(varyingHex('#373837'), .07), swatch(varyingHex('#d1ad95'), .05),
     swatch(number === 3 ? colors[0] : varyingHex('#164547'), number === 3 ? .049 : .05)];
+  const families = [number === 4 ? 'black' : ['red', 'red', 'blue', 'green', 'black', 'white', 'yellow'][colorIndex]];
+  if (scenario === 'varias-cores' && number <= 2) {
+    palette[0] = swatch('#e63b2e', number === 1 ? .65 : .7);
+    palette[3] = swatch('#1f1f1f', number === 1 ? .07 : .049);
+    palette[5].proportion = number === 1 ? .05 : .021;
+    if (number === 1) families.push('black');
+  }
   const derivatives = [];
   for (const [index, width] of widths.entries()) {
     for (const [formatIndex, format] of formats.entries()) {
@@ -74,7 +81,7 @@ for (let number = 1; number <= count; number++) {
   film.run(id, id, `filme-${number}`, title, id, JSON.stringify([director]), '["BR"]');
   poster.run(id, id, caption, alt);
   reproduction.run(id, id, JSON.stringify(derivatives), JSON.stringify({
-    palette, color_families: [number === 4 ? 'black' : ['red', 'red', 'blue', 'green', 'black', 'white', 'yellow'][colorIndex]],
+    palette, color_families: families,
   }));
 }
 db.exec('COMMIT');
