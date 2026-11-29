@@ -12,6 +12,9 @@ export function GET() {
       return lab ? [[...lab, proportion]] : [];
     }),
     film.color.color_families ?? [],
+    normalizeTitle([...new Set(film.credits.flatMap(credit => [
+      credit.name_as_recorded, ...(credit.agent ? [credit.agent.name, ...credit.agent.name_variants] : []),
+    ]))].join(' ')),
   ]);
   return Response.json(entries);
 }
