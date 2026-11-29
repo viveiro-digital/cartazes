@@ -9,9 +9,10 @@ interface Env {
 const headers = {
   'X-Robots-Tag': 'noindex',
   'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
 export function siteWorker(permanentLinks: Record<string, string>) {
@@ -41,6 +42,7 @@ export function siteWorker(permanentLinks: Record<string, string>) {
       }
       const result = new Response(response.body, response);
       for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
+      if (url.protocol === 'https:') result.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return result;
     },
   };

@@ -12,4 +12,9 @@ test('permanent URLs return a noindex 301 and assets and misses inherit noindex'
   const miss = await worker.fetch(new Request('https://site.test/id/ausente/'), env);
   assert.equal(miss.status, 404);
   assert.equal(miss.headers.get('X-Robots-Tag'), 'noindex');
+  assert.equal(miss.headers.get('X-Frame-Options'), 'DENY');
+  assert.match(miss.headers.get('Content-Security-Policy')!, /form-action 'none'/);
+  assert.match(miss.headers.get('Strict-Transport-Security')!, /max-age=31536000/);
+  const local = await worker.fetch(new Request('http://localhost/'), env);
+  assert.equal(local.headers.get('Strict-Transport-Security'), null);
 });

@@ -1,16 +1,46 @@
 ---
-const { title } = Astro.props;
-const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
+import '../styles/tokens.css';
+import type { Derivative } from '@cartazes/publication';
+
+interface Props {
+  title: string;
+  description?: string;
+  share?: { image: Derivative; alt: string };
+  structuredData?: object;
+  indexable?: boolean;
+}
+const { title, description, share, structuredData, indexable = true } = Astro.props;
+const canonical = indexable && Astro.site && new URL(Astro.url.pathname, Astro.site);
+const fullTitle = `${title} | Acervo de cartazes`;
+const shareUrl = share && Astro.site && new URL(`/${share.image.path}`, Astro.site);
+// JSON-LD is raw text in HTML. Escape "<" to keep editorial data inside the data block.
+const json = structuredData && JSON.stringify(structuredData).replaceAll('<', '\\u003c');
 ---
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>{title} | Acervo de cartazes</title>
-    {canonical && <link rel="canonical" href={canonical} />}
-    <slot name="head" />
+    <title>{fullTitle}</title>
+    {description && <meta name="description" content={description} />}
+    {canonical && <>
+      <link rel="canonical" href={canonical} />
+      <meta property="og:type" content="website" />
+      <meta property="og:locale" content="pt_BR" />
+      <meta property="og:site_name" content="Acervo de cartazes" />
+      <meta property="og:title" content={fullTitle} />
+      <meta property="og:url" content={canonical} />
+      {description && <meta property="og:description" content={description} />}
+      <meta name="twitter:card" content={share?.image.kind === 'share' ? 'summary_large_image' : 'summary'} />
+      {share && shareUrl && <>
+        <meta property="og:image" content={shareUrl} />
+        <meta property="og:image:width" content={share.image.width} />
+        <meta property="og:image:height" content={share.image.height} />
+        <meta property="og:image:alt" content={share.alt} />
+      </>}
+    </>}
+    {json && <script type="application/ld+json" set:html={json} />}
   </head>
   <body>
     <a class="skip" href="#conteudo">Pular para o conteúdo</a>
@@ -18,11 +48,18 @@ const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site);
     <main id="conteudo" tabindex="-1"><slot /></main>
   </body>
 </html>
+
 <style is:global>
-  :root { color: #000; background: #fff; font-family: system-ui, sans-serif; line-height: 1.5; }
-  body { max-width: 72rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); overflow-wrap: anywhere; }
-  a { color: inherit; text-underline-offset: .2em; }
-  a:focus-visible { outline: 2px solid #000; outline-offset: .2em; }
+  :root {
+    color: var(--ink);
+    background: var(--paper);
+    font-family: var(--type);
+    line-height: var(--line-height);
+  }
+  body { max-width: var(--page-width); margin: 0 auto; padding: var(--page-gutter); overflow-wrap: anywhere; }
+  a { color: inherit; text-underline-offset: var(--link-offset); touch-action: manipulation; }
+  a:hover { text-decoration-thickness: var(--focus-width); }
+  a:focus-visible, a:target { outline: var(--focus-width) solid currentColor; outline-offset: var(--link-offset); }
   .skip:not(:focus) { position: absolute; clip-path: inset(50%); }
-  h1 { text-wrap: balance; font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1.15; }
+  h1 { text-wrap: balance; font-size: var(--heading-size); line-height: var(--heading-line-height); }
 </style>

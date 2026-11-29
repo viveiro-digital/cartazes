@@ -1,0 +1,76 @@
+---
+import Page from '../layouts/Page.astro';
+import PosterImage from './PosterImage.astro';
+import { filmPath } from '../lib/archive.ts';
+import type { PublishedFilm } from '../lib/archive.ts';
+import { galleryPath, posterAnchor } from '../lib/gallery.ts';
+
+interface Props {
+  films: PublishedFilm[];
+  page: number;
+  total: number;
+}
+const { films, page, total } = Astro.props;
+const title = page === 1 ? 'Galeria de cartazes' : `Galeria de cartazes — Página ${page}`;
+const description = page === 1
+  ? 'Explore o acervo de cartazes do cinema brasileiro.'
+  : `Explore a página ${page} de ${total} do acervo de cartazes do cinema brasileiro.`;
+const sizes = '(min-width: 78rem) 23rem, (min-width: 56rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 3rem) / 3), (min-width: 34rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 1.5rem) / 2), calc(100vw - 2 * clamp(1rem, 4vw, 3rem))';
+---
+<Page {title} {description} share={films[0]?.share}>
+  <h1>{title}</h1>
+  {films.length ? (
+    <ul class="gallery" role="list">
+      {films.map((film, index) => {
+        const anchor = posterAnchor(film.public_id);
+        return (
+          <li>
+            <figure>
+              <a id={anchor} href={filmPath(film.slug)} aria-labelledby={`${anchor}-titulo`}>
+                <PosterImage {film} {sizes} loading={index >= 3 ? 'lazy' : undefined} priority={index === 0 ? 'high' : undefined} />
+                <span id={`${anchor}-titulo`} class="film-title">{film.title}{film.year && ` (${film.year})`}</span>
+              </a>
+              <figcaption>{film.caption}</figcaption>
+            </figure>
+          </li>
+        );
+      })}
+    </ul>
+  ) : <p>Nenhum cartaz publicado.</p>}
+  {total > 1 && (
+    <nav aria-label="Paginação da galeria">
+      {page > 1 && <a href={galleryPath(page - 1)} rel="prev">Página anterior</a>}
+      <span aria-current="page">Página {page} de {total}</span>
+      {page < total && <a href={galleryPath(page + 1)} rel="next">Próxima página</a>}
+    </nav>
+  )}
+</Page>
+
+<style>
+  .gallery {
+    display: grid;
+    gap: var(--gallery-gap);
+    padding: 0;
+    list-style: none;
+  }
+  figure { margin: 0; }
+  figure a { display: block; scroll-margin-block-start: var(--space); }
+  .film-title { display: block; margin-block-start: var(--caption-gap); font-weight: var(--label-weight); }
+  figcaption { margin-block-start: var(--caption-gap); white-space: pre-line; }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gallery-gap);
+    border-block-start: var(--rule);
+    margin-block-start: var(--gallery-gap);
+    padding-block: var(--space);
+  }
+  nav a { display: inline-flex; align-items: center; min-block-size: var(--target-size); }
+  @media (min-width: 34rem) {
+    .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 56rem) {
+    .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+</style>
