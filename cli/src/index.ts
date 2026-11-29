@@ -9,6 +9,7 @@ import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
 import { collect, downloadImage, ImageError, maxBytes, prepareImage, RetryableImageError, sha256 } from './image.ts';
+import { uploadLookup } from './lookup.ts';
 
 async function readOptional(path: string, limit?: number) {
   try {
@@ -24,11 +25,12 @@ async function readOptional(path: string, limit?: number) {
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args[0] === 'lookup') return uploadLookup(args.slice(1));
   const dryRun = args.includes('--dry-run');
   const positionals = args.filter(arg => arg !== '--dry-run');
   if (positionals.length > 1 || args.length - positionals.length > 1 ||
       !['publish', 'status'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun)) {
-    throw new Error('Uso: cartazes [publish [--dry-run] | status]');
+    throw new Error('Uso: cartazes [publish [--dry-run] | status | lookup upload <origem> <arquivo.gz>]');
   }
 
   const config = await loadConfig();

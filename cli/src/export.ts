@@ -37,11 +37,13 @@ export function archiveDump(archive: Archive) {
 
 function archiveCsv(archive: Archive) {
   const films = new Map(archive.films.map(film => [film.id, film]));
-  const headings = ['public_id', 'permanent_path', 'title', 'year', 'caption', 'alt_text', 'rights_statement', 'rights_holder', 'design'];
+  const cpbs = new Map(archive.external_ids.filter(row => row.source === 'ancine')
+    .map(row => [row.film_id, row.external_id]));
+  const headings = ['public_id', 'permanent_path', 'title', 'year', 'caption', 'alt_text', 'rights_statement', 'rights_holder', 'design', 'ancine_cpb'];
   const rows = archive.posters.map(poster => {
     const film = films.get(poster.film_id)!;
     return [film.public_id, `/id/${film.public_id}/`, film.title, film.year, poster.caption,
-      poster.alt_text, poster.rights_statement, poster.rights_holder, poster.design];
+      poster.alt_text, poster.rights_statement, poster.rights_holder, poster.design, cpbs.get(film.id)];
   });
   return [headings, ...rows].map(row => row.map(value => {
     const text = String(value ?? '');

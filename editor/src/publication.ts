@@ -3,6 +3,7 @@ import { normalizeTitle } from '@cartazes/normalize';
 import { columns, tables } from '@cartazes/publication';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
+import { bearerAuthorized } from './auth.ts';
 import type { Env } from './env.ts';
 import { boundedBytes, imageType, maxImageBytes } from './input.ts';
 
@@ -61,6 +62,7 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
     reproductions: `poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'`,
     sources: `NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
+    external_ids: `source = 'ancine' AND film_id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
   };
   const results = await db.batch<ArchiveRow>([
     ...tables.map(table => db.prepare(`SELECT ${columns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`)),
@@ -135,15 +137,9 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const respond = (body: unknown, status = 200) => Response.json(body, {
     status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' },
   });
-  const token = env.PUBLICATION_TOKEN;
-  const authorization = request.headers.get('Authorization');
-  const digest = (text: string) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  const authorized = token && token.length >= 32 && authorization && await (async () => {
-    const [expected, received] = await Promise.all([digest(`Bearer ${token}`), digest(authorization)]);
-    const actual = new Uint8Array(received);
-    return new Uint8Array(expected).reduce((difference, byte, index) => difference | (byte ^ actual[index]), 0) === 0;
-  })();
-  if (!authorized) return respond({ error: 'Acesso à publicação recusado.' }, 401);
+  if (!await bearerAuthorized(env.PUBLICATION_TOKEN, request.headers.get('Authorization'))) {
+    return respond({ error: 'Acesso à publicação recusado.' }, 401);
+  }
 
   const db = env.DB;
   const { method } = request;

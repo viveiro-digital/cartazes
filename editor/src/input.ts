@@ -13,6 +13,7 @@ function optionalUrl(message: string) {
 }
 
 export const posterSchema = z.object({
+  lookup_reference: z.string().max(100).default(''),
   title: z.string().trim().min(1, 'Informe o título do filme.').max(300),
   year: z.string().regex(/^\d{4}$/, 'Informe um ano com quatro dígitos.')
     .transform(Number).pipe(z.number().min(1000, 'Informe um ano válido.').max(9999)),

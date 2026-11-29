@@ -22,6 +22,24 @@ suprime repetições e descarta nomes mascarados. O CSV de lançamentos comercia
 fica disponível para conferência, pois o registro da Base de apoio não usa seus
 campos nesta etapa.
 
+## Envio para o editor de teste
+
+O editor precisa da migração D1 `0006_external_ids.sql`, do binding `LOOKUP`
+para um bucket R2 privado de teste e do segredo `LOOKUP_UPLOAD_TOKEN`. Na
+máquina do operador, carregue o mesmo valor em `CARTAZES_LOOKUP_UPLOAD_TOKEN`
+por um meio local seguro. Envie o arquivo gerado, com a origem explícita do
+editor de teste:
+
+```sh
+cartazes lookup upload https://editor-de-teste.example /tmp/lookup-ancine.json.gz
+```
+
+O comando envia o JSON e o gzip para chaves imutáveis e ativa a versão depois
+de confirmar que os dois objetos existem. O navegador lê o gzip pela sessão
+do editor. O Worker consulta apenas o trecho JSON selecionado ao salvar,
+inclusive quando uma versão mais nova já está ativa. Mantenha as versões
+usadas por formulários abertos. O envio escreve somente no bucket LOOKUP.
+
 ## Contrato para o editor
 
 O conteúdo descomprimido é um array JSON UTF-8, ordenado pela chave `key`.
@@ -55,9 +73,8 @@ Exemplo sintético:
 - Use `normalizeTitle` de `@cartazes/normalize` na consulta. A ordem do array
   é para montagem determinística. O editor define o ranking e a tolerância a
   erros de digitação.
-- Na integração, o envio publica `lookup-<versão>.json.gz` no R2 antes de o
-  editor apontar para a nova versão. A leitura da nova versão alimenta a
-  busca local do navegador. A gravação no Acervo acontece na escolha e no
-  salvamento da ficha.
+- A gravação no Acervo acontece ao salvar a ficha. O export SQLite/SQL v2
+  preserva o vínculo e o snapshot em `external_ids`. O CSV inclui a coluna
+  `ancine_cpb`.
 
 Fonte dos metadados desta etapa: Agência Nacional do Cinema (ANCINE).

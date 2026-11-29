@@ -5,6 +5,7 @@ import { authorizeUpload, readStagedImage, uploadOrigin } from './direct-upload.
 import type { Env } from './env.ts';
 import { pagePolicy, redirect, respond } from './http.ts';
 import { boundedForm, maxImageBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
+import { readLookupRecord } from './lookup.ts';
 import { editorPublicationStatus } from './publication.ts';
 import { editorPage } from './view.ts';
 
@@ -12,7 +13,8 @@ const formOverhead = 32 * 1024;
 
 function editorResponse(request: Request, env: Env, session: string, origin: string | null) {
   const saved = new URL(request.url).searchParams.get('salvo') === '1';
-  const headers: Record<string, string> = origin ? { 'Content-Security-Policy': `${pagePolicy}; connect-src 'self' ${origin}` } : {};
+  const connect = origin ? `'self' ${origin}` : "'self'";
+  const headers = { 'Content-Security-Policy': `${pagePolicy}; connect-src ${connect}` };
   return async (
     data: Record<string, unknown> = {},
     errors: Record<string, string[]> = {},
@@ -30,6 +32,7 @@ function editorResponse(request: Request, env: Env, session: string, origin: str
       saved,
       message,
       directUpload: Boolean(origin),
+      lookupEnabled: Boolean(env.LOOKUP),
     });
     return respond(html, status, headers);
   };
@@ -68,6 +71,11 @@ export async function submitPoster(request: Request, env: Env, session: string, 
 
   const result = posterSchema.safeParse(data, validationPortuguese);
   if (!result.success) return render(data, result.error.flatten().fieldErrors, 422);
+  const reference = result.data.lookup_reference;
+  const lookup = reference ? await readLookupRecord(env.LOOKUP, reference) : null;
+  if (reference && !lookup) {
+    return render({ ...data, lookup_reference: '' }, {}, 422, 'Busque e selecione o filme novamente ou cadastre manualmente.');
+  }
 
   if (origin && result.data.image_file) return render(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
   let staged: ArrayBuffer | undefined;
@@ -77,7 +85,8 @@ export async function submitPoster(request: Request, env: Env, session: string, 
     if (!bytes) return render(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
     staged = bytes;
   }
-  const error = await savePoster(env.DB, env.MASTERS, id, result.data, staged);
-  if (error) return render(data, { image_file: [error] }, 422);
+  const saved = await savePoster(env.DB, env.MASTERS, id, result.data, staged, lookup);
+  if (typeof saved === 'string') return render(data, { image_file: [saved] }, 422);
+  if (saved?.existing) return redirect(`/filmes/${saved.existing}`);
   return redirect('/?salvo=1');
 }

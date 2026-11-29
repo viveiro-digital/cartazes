@@ -4,6 +4,8 @@ import { ulid } from 'ulid';
 import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
 import { restricted } from './publication.ts';
+import { existingFilm } from './lookup.ts';
+import type { LookupRecord } from './lookup.ts';
 
 export interface PosterRow {
   title: string;
@@ -31,9 +33,11 @@ export async function listPosters(db: D1Database) {
 }
 
 export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
-  input: z.infer<typeof posterSchema>, staged?: ArrayBuffer) {
+  input: z.infer<typeof posterSchema>, staged?: ArrayBuffer, lookup?: LookupRecord | null) {
   const exists = () => db.prepare('SELECT id FROM posters WHERE id = ?').bind(id).first();
   if (await exists()) return;
+  const existing = lookup && await existingFilm(db, lookup);
+  if (existing) return { existing };
 
   const filmId = ulid();
   const reproductionId = ulid();
@@ -49,9 +53,13 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime } });
     }
     await db.batch([
-      db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors)
-        VALUES (?, ?, ?, ?, ?, ?)`)
-        .bind(filmId, publicId, input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors)),
+      db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(filmId, publicId, input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors),
+          lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
+          lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
+      ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
+        VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
       db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, editorial_status, is_test)
         VALUES (?, ?, ?, ?, 'published', 1)`).bind(id, filmId, input.caption, input.alt_text),
       db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
@@ -68,6 +76,10 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
     const saved = await db.prepare('SELECT upload_key FROM reproductions WHERE poster_id = ? AND is_displayed = 1')
       .bind(id).first<{ upload_key: string | null }>();
     if (uploadKey && saved?.upload_key !== uploadKey) await masters.delete(uploadKey);
-    if (!saved) throw error;
+    if (!saved) {
+      const existing = lookup && await existingFilm(db, lookup);
+      if (existing) return { existing };
+      throw error;
+    }
   }
 }
