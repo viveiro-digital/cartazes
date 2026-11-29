@@ -24,34 +24,45 @@ assert.equal(config.vars.R2_S3_BUCKET, config.name.replace(/-editor$/, '-masters
 
 const sharp = createRequire(new URL('../../cli/package.json', import.meta.url))('sharp');
 const wrangler = fileURLToPath(new URL('../../editor/node_modules/.bin/wrangler', import.meta.url));
-const tail = spawn(wrangler, ['tail', config.name, '--config', join(dir, 'editor.json'), '--format', 'json'], {
-  env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-  stdio: ['ignore', 'pipe', 'ignore'],
-});
-tail.on('error', () => console.error('Falha ao iniciar wrangler tail.'));
+let tail;
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
-  tail.kill('SIGINT');
+  tail?.kill('SIGINT');
   process.exit(signal === 'SIGINT' ? 130 : 143);
 });
 const requests = new Map();
 const samples = new Map();
 const run = Date.now().toString(36);
-let cookie, failure = false, round = 0, sequence = 0, lines = [];
+let cookie, failure = false, round = 0, sequence = 0;
 let variant = '';
-createInterface({ input: tail.stdout }).on('line', line => {
-  if (line.startsWith('{')) lines = [];
-  lines.push(line);
-  if (line !== '}' && !(line.startsWith('{') && line.endsWith('}'))) return;
-  let event;
-  try { event = JSON.parse(lines.join('\n')); } catch { return; }
-  lines = [];
-  const url = URL.canParse(event.event?.request?.url) && new URL(event.event.request.url);
-  const id = url && [url.searchParams.get('cpu'), event.event.request.headers?.['x-cartazes-cpu']]
-    .find(value => requests.has(value));
-  if (id && requests.has(id) && Number.isFinite(event.cpuTime)) {
-    samples.set(id, { cpu: event.cpuTime, outcome: event.outcome });
+async function startTail() {
+  tail = spawn(wrangler, ['tail', config.name, '--config', join(dir, 'editor.json'), '--format', 'json'], {
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  tail.on('error', () => console.error('Falha ao iniciar wrangler tail.'));
+  let lines = [];
+  createInterface({ input: tail.stdout }).on('line', line => {
+    if (line.startsWith('{')) lines = [];
+    lines.push(line);
+    if (line !== '}' && !(line.startsWith('{') && line.endsWith('}'))) return;
+    let event;
+    try { event = JSON.parse(lines.join('\n')); } catch { return; }
+    lines = [];
+    const url = URL.canParse(event.event?.request?.url) && new URL(event.event.request.url);
+    const id = url && [url.searchParams.get('cpu'), event.event.request.headers?.['x-cartazes-cpu']]
+      .find(value => requests.has(value));
+    if (id && Number.isFinite(event.cpuTime)) samples.set(id, { cpu: event.cpuTime, outcome: event.outcome });
+  });
+  // Use uma sonda descartável para conferir que a conexão nova já entrega eventos.
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const id = `cpu-${run}-${sequence.toString(36)}`;
+    await (await request('GET', '/robots.txt')).text();
+    await sleep(1000);
+    requests.delete(id);
+    if (samples.delete(id)) return;
   }
-});
+  assert.fail('wrangler tail sem eventos de CPU.');
+}
 function label(method, path) {
   return method + ' ' + path.replace(/\/cartazes\/[^/]+/, '/cartazes/<token>')
     .replace(/[0-9A-HJKMNP-TV-Z]{26}/g, '<id>').replace(/[a-f0-9]{64}/g, '<hash>')
@@ -233,15 +244,6 @@ try {
   limit = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./lookup-16mib.mjs', import.meta.url)), limitFile], { encoding: 'utf8' }));
   limitGzip = readFileSync(limitFile);
   unlinkSync(limitFile);
-  // Sonda o tail antes de registrar a série, evitando perder a primeira rodada durante a conexão.
-  for (let attempt = 0; attempt < 15 && !samples.size; attempt++) {
-    await (await request('GET', '/robots.txt')).text();
-    await sleep(1000);
-  }
-  assert.ok(samples.size, 'wrangler tail sem eventos de CPU.');
-  requests.clear();
-  samples.clear();
-
   const complete = () => {
     const groups = Map.groupBy(requests.values(), entry => entry.route);
     const captured = Map.groupBy(samples.keys(), id => requests.get(id).route);
@@ -253,18 +255,21 @@ try {
         .tiff({ compression: 'none' }).toBuffer();
       assert.ok(image.length > 9 * 1024 * 1024 && image.length < 10 * 1024 * 1024);
       prepared = await prepareImage(image);
+      // Sessões longas do tail podem parar de entregar eventos durante o ensaio.
+      await startTail();
       await exercise();
     } catch (error) {
       failure = true;
       console.error(`Rodada ${round}: ${error instanceof assert.AssertionError ? error.message.split('\n')[0] : 'falha no fluxo sintético'}`);
+    } finally {
+      await sleep(1500);
+      tail?.kill('SIGINT');
+      tail = undefined;
     }
-    // O serviço de tail pode perder eventos. Refaça o fluxo com dados novos até obter cinco por rota.
-    await sleep(1500);
     if (round >= 5 && complete()) break;
   }
-  for (let attempt = 0; attempt < 15 && samples.size !== requests.size; attempt++) await sleep(1000);
   summary();
 } finally {
-  tail.kill('SIGINT');
+  tail?.kill('SIGINT');
 }
 if (failure) process.exitCode = 1;
