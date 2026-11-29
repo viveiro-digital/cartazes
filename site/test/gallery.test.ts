@@ -90,7 +90,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(film, /href="\/pagina\/2\/#cartaz-0000013"/);
     assert.match(film, /Letreiramento desenhado à mão/);
     assert.match(film, /#6e4c53 · menos de 0,1%/);
-    assert.match(film, /#e1e1e1 · 100%/);
+    assert.match(film, /#e1e1e1 · mais de 99,9%/);
     assert.doesNotMatch(film, /#111111/);
     assert.match(film, /rel="canonical" href="https:\/\/cartazes\.example\/filmes\/filme-13\/"/);
     assert.match(film, /property="og:image" content="https:\/\/cartazes\.example\/p\/[a-f0-9]+\/share\.jpg"/);
