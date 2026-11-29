@@ -78,12 +78,9 @@ export function readPosterDesign(db: D1Database, id: string) {
     WHERE p.id = ?`).bind(id).first<{ id: string; title: string; design: string }>();
 }
 
-export async function listDesignNotes(db: D1Database) {
-  const result = await db.prepare(`SELECT p.id, f.title, note.key AS field, note.value AS note
-    FROM posters p JOIN films f ON f.id = p.film_id
-    JOIN json_each(p.design, '$.manual_notes') note
-    WHERE note.type = 'text'
-    ORDER BY f.title_normalized, p.id, note.key`).all<{ id: string; title: string; field: string; note: string }>();
+export async function listDesignedPosters(db: D1Database) {
+  const result = await db.prepare(`SELECT p.id, f.title, p.design FROM posters p JOIN films f ON f.id = p.film_id
+    WHERE p.design <> '{}' ORDER BY f.title_normalized, p.id`).all<{ id: string; title: string; design: string }>();
   return result.results;
 }
 

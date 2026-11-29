@@ -337,6 +337,34 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const revisedReview = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
   assert.match(await revisedReview.text(), /Nenhuma nota para revisar/);
 
+  // Triage removed a value and a whole field after this poster was described.
+  await env.DB.prepare(`UPDATE posters SET design = json_set(design, '$.technique', 'xilogravura', '$.title_color', 'vermelho')
+    WHERE id = ?`).bind(posterId).run();
+  const retiredHtml = await getDesign();
+  assert.match(retiredHtml, /<option value="xilogravura" selected>Valor fora do vocabulário: xilogravura<\/option>/);
+  const storedDesign2 = async () => JSON.parse((await env.DB.prepare('SELECT design FROM posters WHERE id = ?')
+    .bind(posterId).first<{ design: string }>())!.design);
+  const untouched = new URLSearchParams();
+  untouched.set('token', retiredHtml.match(/name="token" value="([^"]+)"/)![1]);
+  untouched.set('technique', 'xilogravura');
+  untouched.set('title_case', 'alta');
+  assert.equal((await postEncoded(untouched)).status, 303);
+  assert.deepEqual(await storedDesign2(), { technique: 'xilogravura', title_color: 'vermelho', title_case: 'alta' });
+  const retiredReview = await (await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env)).text();
+  assert.match(retiredReview, /Técnica<\/strong>\s*<p class="review-note" dir="auto">Valor fora do vocabulário: xilogravura/);
+  assert.match(retiredReview, /title_color<\/strong>\s*<p class="review-note" dir="auto">Campo fora do vocabulário: &quot;vermelho&quot;/);
+  assert.equal((await designSnapshot()).archive.posters.find(row => row.id === posterId)?.design, '{"title_case":"alta"}');
+  const replaced = new URLSearchParams(untouched);
+  replaced.set('token', (await getDesign()).match(/name="token" value="([^"]+)"/)![1]);
+  replaced.set('technique', 'gravura');
+  assert.equal((await postEncoded(replaced)).status, 303);
+  assert.deepEqual(await storedDesign2(), { technique: 'gravura', title_color: 'vermelho', title_case: 'alta' });
+  assert.doesNotMatch(await getDesign(), /value="xilogravura"/);
+  const misuse = new URLSearchParams(replaced);
+  misuse.set('token', (await getDesign()).match(/name="token" value="([^"]+)"/)![1]);
+  misuse.set('technique', 'xilogravura');
+  assert.equal((await postEncoded(misuse)).status, 422);
+
   const before = verification.mock.callCount();
   for (let attempt = 1; attempt <= 20; attempt++) {
     assert.equal((await login('test-accepted', 'wrong password', '192.0.2.2')).status, attempt <= 5 ? 401 : 429);

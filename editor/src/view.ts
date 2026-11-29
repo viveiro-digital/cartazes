@@ -1,4 +1,4 @@
-import { designFields, designGroups, designNoteLimit, designOptions, other } from '@cartazes/publication/design';
+import { designFields, designGroups, designNoteLimit, designOptions, other, readDesign } from '@cartazes/publication/design';
 import type { PosterRow } from './archive.ts';
 
 export function escape(value: unknown) {
@@ -147,18 +147,18 @@ function formField(data: Record<string, unknown>, errors: FormErrors, message: s
   }
 }
 
-function designControls(field: ReturnType<typeof formField>) {
+function designControls(field: ReturnType<typeof formField>, stored: Record<string, unknown> = {}) {
   return `<p class="hint">Todos os campos são opcionais. Use “Outro” para sugerir um valor e deixar uma nota para revisão.</p>
   ${designGroups.map(group => `<fieldset><legend>${escape(group.label)}</legend><div class="fields">
     ${group.fields.map(config => `<div class="design-field">
-      ${field(config.key, escape(config.label), '', '', false, designOptions(config), !config.values)}
+      ${field(config.key, escape(config.label), '', '', false, designOptions(config, stored[config.key]), !config.values)}
       <div class="design-note">${field(config.key + '_note', `Nota para “Outro” · ${escape(config.label)}`,
         `maxlength="${designNoteLimit}" rows="2"`, '', true)}</div>
     </div>`).join('')}
   </div></fieldset>`).join('')}`;
 }
 
-export function designEditorPage(poster: { id: string; title: string }, token: string, data: Record<string, unknown>,
+export function designEditorPage(poster: { id: string; title: string; design: string }, token: string, data: Record<string, unknown>,
   errors: FormErrors = {}, saved = false, message = '') {
   return page(`<div class="design-edit">
     <p><a href="/">Voltar ao editor</a> · <a href="/notas-de-design">Notas de design</a></p>
@@ -168,7 +168,7 @@ export function designEditorPage(poster: { id: string; title: string }, token: s
     ${saved ? '<p class="notice" role="status" tabindex="-1" autofocus>Metadados de design salvos.</p>' : ''}
     <form action="/design/${escape(poster.id)}" method="post" aria-labelledby="edit-design">
       <input type="hidden" name="token" value="${escape(token)}">
-      ${designControls(formField(data, errors, message))}
+      ${designControls(formField(data, errors, message), readDesign(poster.design))}
       ${message ? '' : '<button type="submit">Salvar metadados</button>'}
     </form>
   </div>`, true);
@@ -180,7 +180,7 @@ export function designNotesPage(notes: { id: string; title: string; field: strin
     <h1>Notas de design</h1>
     ${notes.length ? `<ul class="posters" role="list">${notes.map(note => `<li>
       <a href="/design/${escape(note.id)}">Editar design de ${escape(note.title)}</a>
-      <strong>${escape(designFields.find(field => field.key === note.field)?.label ?? note.field)}</strong>
+      <strong>${escape(note.field)}</strong>
       <p class="review-note" dir="auto">${escape(note.note)}</p>
     </li>`).join('')}</ul>` : '<p class="empty">Nenhuma nota para revisar.</p>'}
   </div>`, true);

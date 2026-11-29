@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import config from '../../../config/vocabularies.json' with { type: 'json' };
-import { designEntries, designFields, designOptions, publicDesign, readDesign } from '../src/design.ts';
+import { designEntries, designFields, designOptions, designReview, publicDesign, readDesign } from '../src/design.ts';
 
 // Stored designs reference these slugs. Labels and order may change; a slug may not.
 const lockedSlugs: Record<string, string[]> = {
@@ -36,14 +36,25 @@ test('design vocabulary keeps fixed slugs and offers "não avaliado" and "outro"
   assert.deepEqual(designFields.map(field => field.key).toSorted(), Object.keys(lockedSlugs).toSorted());
 });
 
-test('public design omits notes, "outro" and empty fields and shows current labels', () => {
+test('public design omits notes, "outro", removed values or fields and empty fields and shows current labels', () => {
   const stored = JSON.stringify({
-    technique: 'other', title_type_class: 'serifada', has_tagline: 'absent', palette: ['#000'],
-    manual_notes: { technique: 'Nota privada' },
+    technique: 'other', title_type_class: 'serifada', has_tagline: 'absent', layout: 'removido', title_color: 'vermelho',
+    title_case: '', manual_notes: { technique: 'Nota privada' },
   });
   const published = publicDesign(stored);
-  assert.deepEqual(JSON.parse(published), { title_type_class: 'serifada', has_tagline: 'absent', palette: ['#000'] });
+  assert.deepEqual(JSON.parse(published), { title_type_class: 'serifada', has_tagline: 'absent' });
   assert.equal(publicDesign('{}'), '{}');
   assert.deepEqual(designEntries(readDesign(published)).map(({ field, value }) => [field.label, value.label]),
     [['Classe tipográfica', 'Serifada'], ['Frase de chamada', 'Ausente']]);
+  assert.deepEqual(designReview(readDesign(stored)), [
+    { field: 'Técnica', note: 'Nota privada' },
+    { field: 'Composição', note: 'Valor fora do vocabulário: removido' },
+    { field: 'title_color', note: 'Campo fora do vocabulário: "vermelho"' },
+  ]);
+});
+
+test('a stored value removed from the vocabulary stays selectable until replaced', () => {
+  const layout = designFields.find(field => field.key === 'layout')!;
+  assert.deepEqual(designOptions(layout, 'removido').at(-1), { slug: 'removido', label: 'Valor fora do vocabulário: removido' });
+  assert.equal(designOptions(layout, 'grade').length, designOptions(layout).length);
 });

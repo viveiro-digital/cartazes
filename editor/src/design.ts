@@ -1,12 +1,12 @@
-import { designEntries, designFields, designNoteLimit, designOptions, other, readDesign } from '@cartazes/publication/design';
-import { listDesignNotes, readPosterDesign, updatePosterDesign } from './archive.ts';
+import { designFields, designNoteLimit, designOptions, designReview, other, readDesign } from '@cartazes/publication/design';
+import { listDesignedPosters, readPosterDesign, updatePosterDesign } from './archive.ts';
 import { sessionSeconds, sign, toHex, verify } from './auth.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
 import { boundedForm, maxMetadataBytes } from './input.ts';
 import { designEditorPage, designNotesPage } from './view.ts';
 
-export function designInput(data: Record<string, unknown>) {
+export function designInput(data: Record<string, unknown>, stored: Record<string, unknown> = {}) {
   const errors: Record<string, string[]> = {};
   const values: Record<string, string | null> = {};
   const notes: Record<string, string | null> = {};
@@ -16,7 +16,7 @@ export function designInput(data: Record<string, unknown>) {
     const note = typeof data[noteKey] === 'string' ? data[noteKey].replaceAll('\r\n', '\n').trim() : '';
     values[field.key] = null;
     notes[field.key] = null;
-    if (!designOptions(field).some(option => option.slug === value)) {
+    if (!designOptions(field, stored[field.key]).some(option => option.slug === value)) {
       errors[field.key] = ['Escolha um valor da lista.'];
     } else if (value) {
       values[field.key] = String(value);
@@ -39,14 +39,16 @@ export function designInput(data: Record<string, unknown>) {
 
 export function designFormData(json: string | null) {
   const design = readDesign(json);
-  return Object.fromEntries(designEntries(design).flatMap(({ field, value }) => [
-    [field.key, value.slug],
-    [field.key + '_note', value.slug === other.slug ? design.manual_notes?.[field.key] ?? '' : ''],
-  ]));
+  return Object.fromEntries(designFields.flatMap(field => {
+    const slug = typeof design[field.key] === 'string' ? design[field.key] : '';
+    return [[field.key, slug], [field.key + '_note', slug === other.slug ? design.manual_notes?.[field.key] ?? '' : '']];
+  }));
 }
 
 export async function showDesignNotes(env: Env) {
-  return respond(designNotesPage(await listDesignNotes(env.DB)));
+  const posters = await listDesignedPosters(env.DB);
+  return respond(designNotesPage(posters.flatMap(poster =>
+    designReview(readDesign(poster.design)).map(item => ({ id: poster.id, title: poster.title, ...item })))));
 }
 
 export async function editPosterDesign(request: Request, env: Env, session: string, designId: string) {
@@ -71,7 +73,7 @@ export async function editPosterDesign(request: Request, env: Env, session: stri
   }
   const conflict = () => respond(designEditorPage(poster, token, data, {}, false, 'Os metadados mudaram em outra aba ou sessão.'), 409);
   if (submittedRevision !== revision) return conflict();
-  const design = designInput(data);
+  const design = designInput(data, readDesign(poster.design));
   if (Object.keys(design.errors).length) return respond(designEditorPage(poster, token, data, design.errors), 422);
   if (!await updatePosterDesign(env.DB, designId, poster.design, design.patch)) return conflict();
   return redirect(`/design/${designId}?salvo=1`);
