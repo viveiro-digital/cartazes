@@ -1,9 +1,9 @@
 ┌──────────┬──────────┬───────┐
 │ (index)  │ medianMs │ p95Ms │
 ├──────────┼──────────┼───────┤
-│ cold     │ 326.3    │ 335.3 │
-│ color    │ 41       │ 53.2  │
-│ combined │ 33.4     │ 38.3  │
-│ query    │ 33.4     │ 37.2  │
+│ cold     │ 533.5    │ 758.7 │
+│ color    │ 51.2     │ 69.1  │
+│ combined │ 34.9     │ 51    │
+│ query    │ 33.4     │ 34.9  │
 └──────────┴──────────┴───────┘
 Combinação, teclado, celular, erro/recuperação, URL, Voltar, rótulo e paginação sem JS passaram.

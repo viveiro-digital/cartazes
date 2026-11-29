@@ -1,13 +1,13 @@
 # Ticket 12 · Recortes na galeria
 
-Ensaio local de `04793b4` com 10.000 Cartazes sintéticos do ticket 09, seis Derivados por Cartaz e 60.000 hashes distintos. Chrome 158.0.8127.37 em Apple M2 Pro, perfil Pixel 5 (393 × 727 CSS px, DPR 2,75), CPU 4× mais lenta e rede local. O tempo vai do evento ao segundo quadro depois da aplicação do filtro, como no ticket 09.
+Ensaio local de `ae472a4` com 10.000 Cartazes sintéticos do ticket 09, seis Derivados por Cartaz e 60.000 hashes distintos. Chrome 158.0.8127.37 em Apple M2 Pro, perfil Pixel 5 (393 × 727 CSS px, DPR 2,75), CPU 4× mais lenta e rede local. O tempo vai do evento ao segundo quadro depois da aplicação do filtro, como no ticket 09.
 
 | Interação | Amostras | Mediana | p95 |
 | --- | ---: | ---: | ---: |
-| Índice carregado, cor | 20 | 41,0 ms | 53,2 ms |
-| Índice carregado, cor + técnica + década | 20 | 33,4 ms | 38,3 ms |
-| Índice carregado, busca | 20 | 33,4 ms | 37,2 ms |
-| Primeira combinação, inclui os dois JSONs | 5 | 326,3 ms | 335,3 ms |
+| Índice carregado, cor | 20 | 51,2 ms | 69,1 ms |
+| Índice carregado, cor + técnica + década | 20 | 34,9 ms | 51,0 ms |
+| Índice carregado, busca | 20 | 33,4 ms | 34,9 ms |
+| Primeira combinação, inclui os dois JSONs | 5 | 533,5 ms | 758,7 ms |
 
 As medições quentes de cor mostram 48 Cartazes em cada modo. O p95 combinado ficou abaixo dos 84 ms obtidos com cor e dos 100 ms da meta no [ensaio do ticket 09](https://github.com/viveiro-digital/cartazes/tree/f01479f6853abc905ee976aeab14cf35214f041f/rodada-1). A busca quente do 09 ficou em 35 ms no p95. O ensaio frio mede aplicação de um estado combinado a partir da galeria recém-aberta, sem os JSONs em memória. O 09 mediu a primeira busca textual nessa condição, com mediana de 576,8 ms.
 
