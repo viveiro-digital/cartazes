@@ -3,6 +3,7 @@ import { normalizeTitle } from '@cartazes/normalize';
 import { ulid } from 'ulid';
 import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
+import { restricted } from './publication.ts';
 
 export interface PosterRow {
   title: string;
@@ -11,15 +12,19 @@ export interface PosterRow {
   image_status: string;
   image_error: string | null;
   image_kind: string;
+  awaiting: number;
+  publication_blocked: number;
 }
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
     SELECT f.title, f.year, p.editorial_status, r.image_status, r.image_error,
+           (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
     FROM posters p
     JOIN films f ON f.id = p.film_id
     JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
+    LEFT JOIN publication_queue q ON q.poster_id = p.id
     ORDER BY p.created_at DESC, p.id DESC
   `).all<PosterRow>();
   return result.results;
@@ -55,7 +60,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         VALUES (?, ?, 'other', ?, ?, '["identification"]')`).bind(ulid(), id, input.source_name, input.source_url || null),
       db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
         VALUES (?, ?, 'other', ?, ?, '["reproduction"]')`)
-        .bind(ulid(), reproductionId, input.image_url ? 'Link informado no editor' : input.image_source_name,
+        .bind(ulid(), reproductionId, input.image_url ? 'Procedência não identificada' : input.image_source_name,
           input.image_url || input.image_source_url || null),
     ]);
   } catch (error) {

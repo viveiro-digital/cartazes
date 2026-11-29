@@ -168,7 +168,8 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
-  poster.image_status === 'ready' ? 'Imagem pronta' : 'Aguardando publicação'}</span>
+  poster.publication_blocked ? 'Publicação bloqueada pela origem' :
+  poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação'}</span>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 </li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>

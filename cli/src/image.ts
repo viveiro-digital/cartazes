@@ -10,6 +10,7 @@ import sharp from 'sharp';
 export const maxBytes = 10 * 1024 * 1024;
 const maxPixels = 40_000_000;
 export class ImageError extends Error {}
+export class RetryableImageError extends Error {}
 export const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 export async function collect(body: AsyncIterable<Uint8Array>, length?: string | null) {
@@ -83,8 +84,8 @@ async function readLink(raw: string, signal: AbortSignal, redirects = 0): Promis
       return await readLink(next.href, signal, redirects + 1);
     }
     if (status !== 200) {
-      if (status >= 500 || status === 429) throw new Error('Resposta temporária da origem.');
-      throw new ImageError('O endereço não retornou uma imagem disponível.');
+      if (status >= 500 || status === 429 || status === 408) throw new Error('Resposta temporária da origem.');
+      throw new ImageError('O link não retornou uma imagem disponível. Baixe a imagem de uma fonte autorizada e anexe o arquivo no editor.');
     }
     return await collect(response, response.headers['content-length']);
   } finally {
@@ -99,7 +100,7 @@ export async function downloadImage(url: string) {
       return await readLink(url, signal);
     } catch (error) {
       if (error instanceof ImageError) throw error;
-      if (attempt === 3) throw new ImageError('Não foi possível baixar a imagem após três tentativas.');
+      if (attempt === 3) throw new RetryableImageError('Não foi possível baixar a imagem agora. Continua na fila para a próxima publicação.');
     }
   }
 }
