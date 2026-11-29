@@ -1,0 +1,42 @@
+
+> cartazes@ test /Users/luma/orca/workspaces/cartazes/acervo-20
+> node --test '**/*.test.ts'
+
+✔ the dump reconstructs SQLite and a multiline caption changes one physical line (6.236292ms)
+✔ o export grava o CPB literal no SQLite e no CSV (11.946125ms)
+✔ transient DNS and HTTP failures remain retryable while stable responses are rejected (10.223667ms)
+✔ lookup upload exige origem de teste e valida o registro antes de conectar (323.720458ms)
+✔ publication reconciles uncertain deploys and rolls back a confirmed deploy before pushing only the export (1732.380208ms)
+✔ editor rejects a cross-origin write before accessing bindings (2.659167ms)
+✔ editor redirects visitors to login and blocks indexing (0.294709ms)
+Editor request failed Error
+✔ editor queues uploads and links with local D1 and R2 bindings (3533.156792ms)
+ℹ Base de apoio: b15e0c699b2191e7e9b5e56b9b392bdbb0e94eac1466cdfcfeb9a142f979e60b
+Nenhuma diferença nos snapshots.
+ℹ Base de apoio: b1c78a33587e103fbc988c4e70e684f19daff569b56f32eb948b8a08853db88f
+"Janela Vazia" (01M8MDR52KWDAX8A4MAQ8W1QHW) · ancine:B030000320000 · Registro: "Janela Vazia" → ausente na Base de apoio
+"Título corrigido" (01M8MDR4YG57WRAAJ8YRD508QJ) · ancine:B0300003200000 · Título: "Sinal de Água" → "Sinal de Fogo"
+"Título corrigido" (01M8MDR4YG57WRAAJ8YRD508QJ) · ancine:B0300003200000 · Ano: null → 2020
+"Título corrigido" (01M8MDR4YG57WRAAJ8YRD508QJ) · ancine:B0300003200000 · Duração (min): 12.5 → 12
+ℹ Base de apoio ativa: b1c78a33587e103fbc988c4e70e684f19daff569b56f32eb948b8a08853db88f · 3 filmes.
+ℹ D1, snapshots e bytes de archive.csv, archive.sql e archive.sqlite preservados.
+✔ ranking põe o título exato primeiro e tolera um erro no início do título (3.79175ms)
+✔ casos da spec: Macunaíma, Pixote, Dona Flor e Cidade; Campo (1.262ms)
+✔ títulos de pontuação exigem correspondência literal completa (0.09475ms)
+✔ a CLI monta a Base de apoio com coproduções, CPB literal e resultados reproduzíveis (280.526917ms)
+✔ a CLI recusa CPB fora do contrato antes de escrever o gzip (111.807ms)
+✔ normalizeTitle folds case and accents, replacing punctuation with word boundaries (1.56925ms)
+✔ normalizeTitle treats ampersands as the Portuguese conjunction (1.336458ms)
+✔ displayName tira os nomes da caixa alta e mantém partículas em minúsculas (0.61225ms)
+✔ design vocabulary keeps fixed slugs and offers "não avaliado" and "outro" in every field (0.943625ms)
+✔ public design omits notes, "outro", removed values or fields and empty fields and shows current labels (0.333708ms)
+✔ a stored value removed from the vocabulary stays selectable until replaced (0.086417ms)
+✔ permanent URLs return a noindex 301 and assets and misses inherit noindex (16.813375ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3808.969625
