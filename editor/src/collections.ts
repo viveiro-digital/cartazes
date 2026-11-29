@@ -145,7 +145,8 @@ export async function editCollection(request: Request, env: Env, session: string
 
   const revision = crypto.randomUUID().replaceAll('-', '');
   if (changesVisibility) {
-    if (!stored || unpublished !== (command === 'republish')) return conflict();
+    if (!stored) return render(400, 'Salve a Coleção antes de alterar a publicação.');
+    if (unpublished !== (command === 'republish')) return conflict();
     const result = await db.prepare('UPDATE collections SET unpublished_at = ?, revision = ? WHERE id = ? AND revision = ?')
       .bind(unpublished ? null : new Date().toISOString(), revision, stored.id, submitted).run();
     if (!result.meta.changes) return conflict();

@@ -1,9 +1,9 @@
-PASS: editor móvel e teclado, conflito e recuperação, efeito apenas na Publicação, URLs reservadas, aviso 200/noindex, listagem, ficha, sitemap e SQLite.
-ℹ tests 55
+PASS: Coleção inédita ausente da projeção pública e data de aviso conferida, editor móvel e teclado, conflito e recuperação, efeito apenas na Publicação, URLs reservadas, aviso 200/noindex, listagem, ficha, sitemap e SQLite.
+ℹ tests 56
 ℹ suites 0
-ℹ pass 55
+ℹ pass 56
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 6219.196708
+ℹ duration_ms 6805.956291

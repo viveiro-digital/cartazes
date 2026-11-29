@@ -193,6 +193,9 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.equal(sparse.about.countryOfOrigin, undefined);
     assert.deepEqual(artwork.about.countryOfOrigin, [{ '@type': 'Country', name: 'Brasil' }]);
     assert.match(film, /href="\/colecoes\/ordem-curada\/"[^>]*>Ordem curada/);
+    const collectionListing = output('colecoes/index.html');
+    assert.match(collectionListing, /href="\/colecoes\/ordem-curada\/"/);
+    assert.doesNotMatch(collectionListing, /href="\/colecoes\/(?:sem-cartazes|cartazes-indisponiveis|retirada)\/"/);
     const collection = output('colecoes/ordem-curada/index.html');
     assert.match(collection, /name="description" content="Um texto curto."/);
     assert.match(collection, /rel="canonical" href="https:\/\/cartazes\.example\/colecoes\/ordem-curada\/"/);

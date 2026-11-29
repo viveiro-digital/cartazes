@@ -56,6 +56,7 @@ function exported(hidden) {
       const notice = db.prepare('SELECT * FROM withdrawal_notices WHERE slug = ?').get('selecao-de-ensaio');
       assert.deepEqual(Object.keys(notice).sort(), ['at', 'kind', 'public_id', 'slug']);
       assert.equal(notice.kind, 'collection');
+      assert.equal(notice.at, new Date().toISOString().slice(0, 10));
       assert.equal('/id/' + notice.public_id + '/', permanent);
       const replacement = db.prepare('SELECT slug, public_id FROM collections WHERE title = ?').get(collection);
       assert.match(replacement.slug, /^selecao-de-ensaio-[a-z0-9]{7}$/);
@@ -96,10 +97,10 @@ async function assertPublic(hidden) {
   exported(hidden);
 }
 
-async function createCollection(mark) {
+async function createCollection(mark, name = collection) {
   await page.goto(editor + '/colecoes');
   await page.getByRole('link', { name: 'Criar Coleção' }).click();
-  await page.getByLabel('Título da Coleção').fill(collection);
+  await page.getByLabel('Título da Coleção').fill(name);
   await page.getByLabel('Texto curto').fill('Texto da seleção sintética.');
   if (mark) await page.getByLabel('Coleção de teste').press('Space');
   await page.getByLabel('Escolher Cartaz publicado').selectOption({ label: title + ' (2024)' });
@@ -129,9 +130,15 @@ try {
   await publicPage.goto(site);
   film = await publicPage.getByRole('link', { name: title + ' (2024)' }).getAttribute('href');
 
+  await createCollection(false, 'Seleção Inédita');
+  await button('Despublicar Coleção').press('Enter');
+  await page.getByRole('status').getByText('Despublicação marcada para a próxima Publicação.').waitFor();
   await createCollection(true);
   const editUrl = page.url().split('?')[0];
   await publish();
+  assert.equal((await canReach(site + '/colecoes/selecao-inedita/')).status(), 404);
+  const shipped = await readFile('site/.astro/publication-worker.mjs', 'utf8');
+  assert.ok(!shipped.includes('/colecoes/selecao-inedita/'));
   await publicPage.goto(site + collectionPath);
   permanent = await publicPage.getByRole('link', { name: 'Link permanente' }).getAttribute('href');
   await assertPublic(false);
@@ -172,7 +179,7 @@ try {
   await assertPublic(false);
   await publicPage.goto(site + permanent);
   await shot(publicPage, '06-colecao-republicada');
-  console.log('PASS: editor móvel e teclado, conflito e recuperação, efeito apenas na Publicação, URLs reservadas, aviso 200/noindex, listagem, ficha, sitemap e SQLite.');
+  console.log('PASS: Coleção inédita ausente da projeção pública e data de aviso conferida, editor móvel e teclado, conflito e recuperação, efeito apenas na Publicação, URLs reservadas, aviso 200/noindex, listagem, ficha, sitemap e SQLite.');
 } finally {
   if (server && server.exitCode === null) {
     server.kill();
