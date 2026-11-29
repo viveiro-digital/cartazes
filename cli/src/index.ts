@@ -129,6 +129,11 @@ async function main() {
     const journalEntry = /^(intent|confirmed) ([a-f0-9]{64})(?: (\d{4}-\d{2}-\d{2}))?$/.exec(recorded ?? '');
     const snapshotPath = journalEntry?.[3] ? `snapshot?withdrawalDate=${journalEntry[3]}` : 'snapshot';
     let snapshot = await json<Snapshot>(snapshotPath);
+    if (!recorded && !snapshot.ready.length) {
+      if (current.masterErasuresPending) await eraseMasters();
+      console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
+      return;
+    }
     let dump = archiveDump(snapshot.archive);
     let digest = sha256(dump);
     if (journalEntry?.[3] && digest !== journalEntry[2]) {
@@ -138,11 +143,6 @@ async function main() {
       digest = sha256(dump);
     }
     const { archive, ready: revisions, withdrawalIds, withdrawalDate } = snapshot;
-    if (!recorded && !revisions.length) {
-      if (current.masterErasuresPending) await eraseMasters();
-      console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
-      return;
-    }
     const confirmedDigest = journalEntry?.[1] === 'confirmed' ? journalEntry[2]
       : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
     if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
