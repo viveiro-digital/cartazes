@@ -32,8 +32,11 @@ for (const [route, list] of Object.entries(routes).sort(([, a], [, b]) =>
   Math.max(...b.map(item => item.cpu)) - Math.max(...a.map(item => item.cpu)))) {
   const maximum = Math.max(...list.map(item => item.cpu));
   if (!cpuGate(route, maximum, vars)) process.exitCode = 1;
+  const cpu = list.map(item => item.cpu).sort((a, b) => a - b);
+  const median = (cpu[Math.floor((cpu.length - 1) / 2)] + cpu[Math.floor(cpu.length / 2)]) / 2;
   console.log(JSON.stringify({
-    route, requests: list.length, cpu_max_ms: maximum,
+    route, requests: list.length, cpu_median_ms: median, cpu_max_ms: maximum,
+    within_limit: cpu.filter(value => value <= 10).length, over_limit: cpu.filter(value => value > 10).length,
     wall_max_ms: Math.max(...list.map(item => item.wall)), largest_body: Math.max(...list.map(item => item.bytes)),
     outcomes: [...new Set(list.map(item => item.outcome))].join('/'),
   }));

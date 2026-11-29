@@ -59,6 +59,31 @@ else
   fail "derivatives --all" "$(tail -1 "$OUT/derivatives.log")"
 fi
 
+# Sem o HD configurado, nenhuma Matriz sai do R2, nem na Publicação nem na limpeza.
+publication() { curl -fsS --max-time 60 -H @- "$EDITOR_URL/api/publication/$1" <<< "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN"; }
+r2_count() {
+  [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${BUCKET_PREFIX:-}" ] || { echo '?'; return; }
+  curl -fsS --max-time 60 -H @- \
+    "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_PREFIX-masters/objects?prefix=$1&per_page=1000" \
+    <<< "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -er 'if .result_info.is_truncated then error("lista truncada") else .result | length end'
+}
+r2_inventory() {
+  local inputs legacy
+  inputs=$(publication master-inputs | jq -er '[.[] | select(.master != null)] | length') || return 1
+  legacy=$(publication legacy-masters | jq -er '.names | length') || return 1
+  printf 'entradas=%s matrizes=%s uploads/=%s masters/=%s\n' "$inputs" "$legacy" "$(r2_count uploads/)" "$(r2_count masters/)"
+}
+r2_before=$(r2_inventory)
+cli cleanup-masters > "$OUT/cleanup-sem-hd.log" 2>&1
+code=$?
+r2_after=$(r2_inventory)
+if [ -n "$r2_before" ] && [ "${r2_before#entradas=0 }" = "$r2_before" ] && [ "$r2_before" = "$r2_after" ] &&
+   grep -q 'preservad' "$OUT/publish.log" "$OUT/cleanup-sem-hd.log"; then
+  pass "Matrizes no R2 sem o HD" "$r2_after; limpeza saiu com $code"
+else
+  fail "Matrizes no R2 sem o HD" "antes $r2_before; depois $r2_after; saída $code"
+fi
+
 # A recuperação e o fixity usam apenas um volume APFS descartável.
 config_dir=$(dirname "$CARTAZES_CONFIG")
 scratch=$(mktemp -d "$config_dir/hd-sintetico.XXXXXX") || exit 1
@@ -110,7 +135,15 @@ code=$?
 mv "$OUT/.original" "$MASTERS/$victim"
 if [ "$code" = 1 ] && grep -q "Cópia boa: HD externo" "$OUT/fixity-alterada.log"; then pass "fixity detecta Matriz alterada" "saída 1"; else fail "fixity detecta Matriz alterada" "saída $code"; fi
 cp "$CHECKOUT"/data/reports/fixity-*.md "$OUT/" 2>/dev/null
-cli fixity > /dev/null 2>&1 || fail "fixity após restaurar" ""
+
+# Com o HD configurado e o backup conferido, a limpeza tira as Matrizes do R2.
+if [ -s "$hd/ultima-copia" ] && cli cleanup-masters > "$OUT/cleanup-com-hd.log" 2>&1 &&
+   r2_final=$(r2_inventory) && [ "$r2_final" = 'entradas=0 matrizes=0 uploads/=0 masters/=0' ]; then
+  pass "Matrizes fora do R2 com o HD" "antes $r2_after; depois $r2_final"
+else
+  fail "Matrizes fora do R2 com o HD" "depois ${r2_final:-?}; $(tail -2 "$OUT/cleanup-com-hd.log" | tr '\n' ' ')"
+fi
+if cli fixity > "$OUT/fixity-final.log" 2>&1; then pass "fixity após a limpeza" "$(tail -1 "$OUT/fixity-final.log")"; else fail "fixity após a limpeza" "$(tail -2 "$OUT/fixity-final.log" | tr '\n' ' ')"; fi
 
 # lookup diff não altera o Acervo nem a Base ativa.
 before_status=$(curl -s -H "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" "$EDITOR_URL/api/publication/snapshot" | shasum -a 256)

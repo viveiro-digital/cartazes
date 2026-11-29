@@ -1,5 +1,5 @@
 // Uso: HOMOLOG_DIR=<ambiente montado pelo ambiente.sh> CLOUDFLARE_API_TOKEN=… node scripts/homologacao/cpu-editor.mjs
-// Execute em um ambiente descartável cartazes-cpu-* vazio. O tail bruto fica em memória.
+// Execute em um ambiente descartável vazio, cartazes-cpu-* ou <lote>-cpu. O tail bruto fica em memória.
 import { cpuGate } from './cpu-gate.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -18,7 +18,8 @@ assert.ok(dir && process.env.CLOUDFLARE_API_TOKEN, 'Defina HOMOLOG_DIR e CLOUDFL
 const read = name => readFileSync(join(dir, name), 'utf8').trim();
 const config = JSON.parse(read('editor.json'));
 const origin = read('cli.toml').match(/^editor_url = "(https:\/\/[^"]+)"$/m)?.[1];
-assert.match(config.name, /^cartazes-cpu-[a-z0-9-]+-editor$/);
+// Ambiente descartável só para a medição: cartazes-cpu-* ou o -cpu de um lote (cartazes-lote2-cpu).
+assert.match(config.name, /^cartazes-(cpu-[a-z0-9-]+|lote[0-9]+-cpu)-editor$/);
 assert.match(origin ?? '', new RegExp(`^https://${config.name}\\.[a-z0-9-]+\\.workers\\.dev$`));
 assert.equal(config.vars.LOOKUP_WRITE_ENV, 'test');
 assert.equal(config.vars.TURNSTILE_SITE_KEY, '1x00000000000000000000AA');
@@ -254,15 +255,15 @@ function summary() {
     }), null, 2) + '\n', { mode: 0o600 });
   }
   const groups = Map.groupBy([...requests], ([, entry]) => entry.route);
-  console.log('| Rota | Mediana (ms) | Máximo (ms) | Amostras/tentativas | HTTP | Tail |');
-  console.log('| --- | ---: | ---: | ---: | --- | --- |');
+  console.log('| Rota | Mediana (ms) | Máximo (ms) | Amostras/tentativas | Amostras ≤ 10 ms | HTTP | Tail |');
+  console.log('| --- | ---: | ---: | ---: | ---: | --- | --- |');
   for (const [route, entries] of groups) {
     const received = entries.map(([id]) => samples.get(id)).filter(Boolean);
     const cpu = received.map(sample => sample.cpu).sort((a, b) => a - b);
     const median = cpu.length ? (cpu[Math.floor((cpu.length - 1) / 2)] + cpu[Math.floor(cpu.length / 2)]) / 2 : '—';
     const statuses = [...new Set(entries.map(([, entry]) => entry.status))].join(', ');
     const outcomes = [...new Set(received.map(sample => sample.outcome))].join(', ');
-    console.log(`| ${route.replaceAll('<', '&lt;')} | ${median} | ${cpu.at(-1) ?? '—'} | ${cpu.length}/${entries.length} | ${statuses} | ${outcomes || '—'} |`);
+    console.log(`| ${route.replaceAll('<', '&lt;')} | ${median} | ${cpu.at(-1) ?? '—'} | ${cpu.length}/${entries.length} | ${cpu.filter(value => value <= 10).length}/${cpu.length} | ${statuses} | ${outcomes || '—'} |`);
     if (!cpuGate(route, cpu.at(-1), config.vars)) failure = true;
     if (cpu.length < 5 || received.some(sample => sample.outcome !== 'ok')) failure = true;
   }

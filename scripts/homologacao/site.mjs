@@ -109,7 +109,8 @@ try {
       const response = await get(site + path);
       assert.equal(response.status, 200, path);
       assert.equal(response.headers.get('content-type'), path.endsWith('.avif') ? 'image/avif' : 'image/jpeg', path);
-      assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable', path);
+      // ADR-0005: revalidação a cada uso para que a Retirada passe a responder 404.
+      assert.equal(response.headers.get('cache-control'), 'public, no-cache', path);
       assert.equal(response.headers.get('x-robots-tag'), 'noindex', path);
       assert.ok(response.headers.get('etag'), `${path}: ETag`);
       const bytes = Buffer.from(await response.arrayBuffer());
