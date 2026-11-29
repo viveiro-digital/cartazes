@@ -40,14 +40,17 @@ fi
 etags() {
   sqlite3 "$sqlite" "SELECT value FROM reproductions, json_each(reproductions.derivatives)" |
     node -e 'for (const line of require("fs").readFileSync(0, "utf8").trim().split("\n")) console.log(JSON.parse(line).path)' |
-    sort | while read -r path; do
-      printf '%s %s\n' "$path" "$(curl -sI "$SITE_URL/$path" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag"{print $2}')"
-    done
+    SITE_URL="$SITE_URL" xargs -P 16 -I '{}' bash -o pipefail -c '
+      etag=$(curl -fsSI --max-time 30 "$SITE_URL/$1" | tr -d "\r" | awk -F": " "tolower(\$1)==\"etag\"{print \$2}") || exit 1
+      [ -n "$etag" ] || exit 1
+      printf "%s %s\n" "$1" "$etag"
+    ' _ '{}' | LC_ALL=C sort
 }
-etags > "$OUT/etags-antes.txt"
+if ! etags > "$OUT/etags-antes.txt" || [ ! -s "$OUT/etags-antes.txt" ]; then
+  fail "derivatives --all" "falha ao consultar os ETags iniciais"
+fi
 if cli derivatives --all > "$OUT/derivatives.log" 2>&1; then
-  etags > "$OUT/etags-depois.txt"
-  if cmp -s "$OUT/etags-antes.txt" "$OUT/etags-depois.txt" && ! grep -q ' $' "$OUT/etags-antes.txt"; then
+  if etags > "$OUT/etags-depois.txt" && cmp -s "$OUT/etags-antes.txt" "$OUT/etags-depois.txt"; then
     pass "derivatives --all" "$(head -1 "$OUT/derivatives.log"); $(wc -l < "$OUT/etags-antes.txt" | tr -d ' ') URLs e ETags iguais"
   else
     fail "derivatives --all" "URLs ou ETags mudaram"

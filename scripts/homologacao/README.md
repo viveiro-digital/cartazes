@@ -4,6 +4,7 @@ Roteiro único para ensaiar a `main` num ambiente Cloudflare de homologação, c
 
 | Arquivo | Papel |
 | --- | --- |
+| `ambiente.sh` | Monta, reaproveita e desmonta os recursos do lote |
 | `roteiro.sh` | Executa tudo em ordem e devolve código 1 se algum passo falhar |
 | `fixtures.mjs` | Gera os Cartazes sintéticos (um JPEG com EXIF e GPS falsos, um PNG para o link e os de preenchimento) |
 | `editor.mjs` | Playwright no editor, com asserções e capturas |
@@ -14,25 +15,27 @@ Roteiro único para ensaiar a `main` num ambiente Cloudflare de homologação, c
 
 ## Ambiente
 
-Use um prefixo próprio por lote, por exemplo `cartazes-loteN`. Crie na conta do projeto:
+Use um checkout descartável da `main`, em uma branch, com `pnpm install --frozen-lockfile` já executado. A CLI grava e publica os exports a partir desse checkout. A montagem usa `jq`, `curl`, Git, o Node de `.node-version` e o Wrangler instalado no projeto. A conta precisa ter R2 e um subdomínio `workers.dev` ativos. Use um prefixo exclusivo por lote e um diretório privado fora do checkout.
 
-- D1 `<prefixo>-editor`, com `wrangler d1 migrations apply DB --remote`.
-- R2 `<prefixo>-masters` (privado, CORS só para a origem do editor com `PUT` e `Content-Type`, expiração de 1 dia em `staging/`), `<prefixo>-derivatives` e `<prefixo>-lookup`.
-- Worker `<prefixo>-editor` com os bindings `DB`, `MASTERS`, `DERIVATIVES` e `LOOKUP`, as variáveis `TURNSTILE_SITE_KEY=1x00000000000000000000AA`, `LOOKUP_WRITE_ENV=test`, `EDITOR_EMAIL`, `R2_S3_ENDPOINT` e `R2_S3_BUCKET`, e os segredos `EDITOR_PASSWORD_HASH`, `SESSION_SECRET`, `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`, `PUBLICATION_TOKEN`, `LOOKUP_UPLOAD_TOKEN`, `R2_S3_ACCESS_KEY_ID` e `R2_S3_SECRET_ACCESS_KEY` (token R2 limitado ao bucket de Matrizes).
-- Worker `<prefixo>-site`, criado no primeiro `cartazes` pela configuração `site.json` (ver [cli/README.md](../../cli/README.md)).
-
-Mantenha fora do repositório uma pasta privada (`chmod 700`), indicada em `HOMOLOG_DIR`:
-
-```
-HOMOLOG_DIR/
-  secrets/password, publication-token, lookup-token   (permissão 600)
-  cli.toml        repo apontando para este checkout, masters = "masters",
-                  git_remote para um repositório bare local de teste
-  editor.json, site.json   configurações Wrangler com os nomes do prefixo
-  masters/
+```sh
+CLOUDFLARE_API_TOKEN="$(security find-generic-password -s cartazes-cloudflare -w)" \
+CLOUDFLARE_ACCOUNT_ID=<conta> HOMOLOG_DIR=<pasta privada> \
+scripts/homologacao/ambiente.sh cartazes-lote2
 ```
 
-O checkout é descartável: clone a `main` num diretório temporário e rode `pnpm install --frozen-lockfile`. O roteiro cadastra Macunaíma e Pixote, então espera um D1 sem esses Filmes. Para repetir, recrie o D1 e esvazie os buckets do prefixo, ou use um prefixo novo.
+O script cria ou reaproveita o D1 do editor, aplica as migrações, prepara os três buckets privados e implanta o Worker do editor. O bucket de Matrizes aceita `PUT` com `Content-Type` apenas da origem do editor via CORS e expira objetos em `staging/` após um dia. O token S3 fica limitado a esse bucket, e o token de administração da Cloudflare precisa poder criá-lo e revogá-lo. O Worker do site nasce na primeira Publicação pela CLI.
+
+O script imprime `EDITOR_URL`, `SITE_URL` e `HOMOLOG_EMAIL` para o comando de execução. O e-mail sintético padrão é `<prefixo>@example.test`. Se passar `HOMOLOG_EMAIL` na montagem, use o mesmo valor no roteiro. O diretório fica com permissão `700` e guarda `cli.toml`, `editor.json`, `site.json`, os segredos com permissão `600`, `masters/` e o remoto bare `export.git`. Repetir a montagem com o mesmo diretório e checkout preserva os dados e as credenciais.
+
+Para desmontar, use a mesma conta, diretório e checkout.
+
+```sh
+CLOUDFLARE_API_TOKEN="$(security find-generic-password -s cartazes-cloudflare -w)" \
+CLOUDFLARE_ACCOUNT_ID=<conta> HOMOLOG_DIR=<pasta privada> \
+scripts/homologacao/ambiente.sh --destroy cartazes-lote2
+```
+
+O comando esvazia e remove os três buckets, apaga os Workers e o D1 do prefixo, revoga o token S3 e remove o remoto Git e os arquivos locais da montagem, incluindo as cópias de Matrizes. As evidências do roteiro ficam preservadas. Para repetir o roteiro, use um lote novo ou desmonte o atual e monte com outro diretório vazio e um checkout limpo. O roteiro cadastra Macunaíma e Pixote e espera um D1 sem esses Filmes.
 
 A imagem do cadastro por link precisa de uma URL HTTPS pública. Publique `fixtures/link.png` gerado por `fixtures.mjs` na branch de evidências do lote e use o endereço `raw.githubusercontent.com` dela.
 
