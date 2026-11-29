@@ -1,0 +1,118 @@
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:52:48 [types] Generated 35ms
+17:52:48 [build] output: "static"
+17:52:48 [build] mode: "static"
+17:52:48 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:52:48 [build] Collecting build info...
+17:52:48 [build] ✓ Completed in 54ms.
+17:52:48 [build] Building static entrypoints...
+17:52:48 [vite] ✓ built in 149ms
+17:52:48 [vite] ✓ built in 10ms
+17:52:48 [build] Rearranging server assets...
+
+ generating static routes 
+17:52:48   ├─ /404.html (+7ms) 
+17:52:48   ├─ /filmes/copia-compartilhada-2001/index.html (+6ms) 
+17:52:48   ├─ /filmes/matriz-exclusiva-2001/index.html (+1ms) 
+17:52:48   ├─ /filmes/o-sinal-de-papel-2001/index.html (+1ms) 
+17:52:48   ├─ /sitemap.xml (+2ms) 
+17:52:48   ├─ /sobre/index.html (+1ms) 
+17:52:48   ├─ /index.html (+2ms) 
+17:52:48 ✓ Completed in 32ms.
+
+17:52:48 [build] ✓ Completed in 215ms.
+17:52:48 [build] 6 page(s) built in 275ms
+17:52:48 [build] Complete!
+Publicação concluída · 3 imagens prontas · 0 com erro · 0 para tentar novamente.
+HTML inicial ETag: "a2977d1d7e34b5de50c3a3e901c5aabf"
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:52:54 [types] Generated 25ms
+17:52:54 [build] output: "static"
+17:52:54 [build] mode: "static"
+17:52:54 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:52:54 [build] Collecting build info...
+17:52:54 [build] ✓ Completed in 42ms.
+17:52:54 [build] Building static entrypoints...
+17:52:55 [vite] ✓ built in 89ms
+17:52:55 [vite] ✓ built in 9ms
+17:52:55 [build] Rearranging server assets...
+
+ generating static routes 
+17:52:55   ├─ /404.html (+7ms) 
+17:52:55   ├─ /filmes/copia-compartilhada-2001/index.html (+6ms) 
+17:52:55   ├─ /filmes/matriz-exclusiva-2001/index.html (+1ms) 
+17:52:55   ├─ /filmes/o-sinal-de-papel-2001/index.html (+1ms) 
+17:52:55   ├─ /sitemap.xml (+1ms) 
+17:52:55   ├─ /sobre/index.html (+1ms) 
+17:52:55   ├─ /index.html (+1ms) 
+17:52:55 ✓ Completed in 34ms.
+
+17:52:55 [build] ✓ Completed in 154ms.
+17:52:55 [build] 6 page(s) built in 200ms
+17:52:55 [build] Complete!
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:52:57 [types] Generated 23ms
+17:52:57 [build] output: "static"
+17:52:57 [build] mode: "static"
+17:52:57 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:52:57 [build] Collecting build info...
+17:52:57 [build] ✓ Completed in 40ms.
+17:52:57 [build] Building static entrypoints...
+17:52:57 [vite] ✓ built in 89ms
+17:52:57 [vite] ✓ built in 8ms
+17:52:57 [build] Rearranging server assets...
+
+ generating static routes 
+17:52:57   ├─ /404.html (+7ms) 
+17:52:57   ├─ /filmes/copia-compartilhada-2001/index.html (+6ms) 
+17:52:57   ├─ /filmes/matriz-exclusiva-2001/index.html (+1ms) 
+17:52:57   ├─ /filmes/o-sinal-de-papel-2001/index.html (+1ms) 
+17:52:57   ├─ /sitemap.xml (+2ms) 
+17:52:57   ├─ /sobre/index.html (+1ms) 
+17:52:57   ├─ /index.html (+2ms) 
+17:52:57 ✓ Completed in 30ms.
+
+17:52:57 [build] ✓ Completed in 150ms.
+17:52:57 [build] 6 page(s) built in 193ms
+17:52:57 [build] Complete!
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
+Exclusão da Matriz pendente · Matriz Exclusiva · Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:52:58 [types] Generated 22ms
+17:52:58 [build] output: "static"
+17:52:58 [build] mode: "static"
+17:52:58 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:52:58 [build] Collecting build info...
+17:52:58 [build] ✓ Completed in 40ms.
+17:52:58 [build] Building static entrypoints...
+17:52:58 [vite] ✓ built in 94ms
+17:52:58 [vite] ✓ built in 8ms
+17:52:58 [build] Rearranging server assets...
+
+ generating static routes 
+17:52:58   ├─ /404.html (+9ms) 
+17:52:58   ├─ /filmes/copia-compartilhada-2001/index.html (+6ms) 
+17:52:58   ├─ /filmes/matriz-exclusiva-2001/index.html (+1ms) 
+17:52:58   ├─ /filmes/o-sinal-de-papel-2001/index.html (+1ms) 
+17:52:58   ├─ /sitemap.xml (+2ms) 
+17:52:58   ├─ /sobre/index.html (+1ms) 
+17:52:58   ├─ /index.html (+1ms) 
+17:52:58 ✓ Completed in 31ms.
+
+17:52:58 [build] ✓ Completed in 156ms.
+17:52:58 [build] 6 page(s) built in 199ms
+17:52:58 [build] Complete!
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
+Exclusão da Matriz pendente · Matriz Exclusiva · Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.
+Exclusão da Matriz concluída · Matriz Exclusiva
+Nenhum Filme publicado · 0 imagens com erro · 0 para tentar novamente.
+OK: direitos, teclado, celular, contato, retirada, cache, compartilhamento, export e Matriz no HD, Mac e R2.
