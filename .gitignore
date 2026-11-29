@@ -1,0 +1,21 @@
+# Dependências e artefatos locais
+node_modules/
+dist/
+.wrangler/
+.astro/
+*.tsbuildinfo
+coverage/
+
+# Configuração privada
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# Insumos locais e banco gerado
+.scratch/
+ancine/
+*.zip
+*.csv
+!/data/archive.csv
+/data/archive.sqlite*
