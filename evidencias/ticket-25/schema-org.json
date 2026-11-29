@@ -1,0 +1,54 @@
+[
+  {
+    "page": "index.html",
+    "errors": 0,
+    "warnings": 0,
+    "items": 1,
+    "groupErrors": [
+      {
+        "type": "CollectionPage",
+        "numErrors": 0,
+        "numWarnings": 0
+      }
+    ]
+  },
+  {
+    "page": "filmes/filme-1/index.html",
+    "errors": 0,
+    "warnings": 0,
+    "items": 1,
+    "groupErrors": [
+      {
+        "type": "VisualArtwork",
+        "numErrors": 0,
+        "numWarnings": 0
+      }
+    ]
+  },
+  {
+    "page": "design/estudio-sintetico/index.html",
+    "errors": 0,
+    "warnings": 0,
+    "items": 1,
+    "groupErrors": [
+      {
+        "type": "ProfilePage",
+        "numErrors": 0,
+        "numWarnings": 0
+      }
+    ]
+  },
+  {
+    "page": "colecoes/amostras-curadas/index.html",
+    "errors": 0,
+    "warnings": 0,
+    "items": 1,
+    "groupErrors": [
+      {
+        "type": "CollectionPage",
+        "numErrors": 0,
+        "numWarnings": 0
+      }
+    ]
+  }
+]

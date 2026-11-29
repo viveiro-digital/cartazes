@@ -1,0 +1,53 @@
+[
+  {
+    "url": "http://127.0.0.1:8825/colecoes/amostras-curadas/",
+    "scores": {
+      "performance": 1,
+      "accessibility": 1,
+      "seo": 0.61
+    },
+    "indexable": 0,
+    "auditFailures": [
+      "is-crawlable",
+      "robots-txt"
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:8825/design/estudio-sintetico/",
+    "scores": {
+      "performance": 1,
+      "accessibility": 1,
+      "seo": 0.61
+    },
+    "indexable": 0,
+    "auditFailures": [
+      "is-crawlable",
+      "robots-txt"
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:8825/filmes/filme-1/",
+    "scores": {
+      "performance": 1,
+      "accessibility": 1,
+      "seo": 0.61
+    },
+    "indexable": 0,
+    "auditFailures": [
+      "is-crawlable",
+      "robots-txt"
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:8825/",
+    "scores": {
+      "performance": 0.8,
+      "accessibility": 1,
+      "seo": 0.69
+    },
+    "indexable": 0,
+    "auditFailures": [
+      "is-crawlable"
+    ]
+  }
+]
