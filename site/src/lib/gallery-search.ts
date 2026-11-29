@@ -35,19 +35,37 @@ function scorePalette(palette: Swatch[], target: Oklab, cutoff: number) {
   return score;
 }
 
+// Common sequel numerals I–XXXIX. A final token avoids interpreting words such as “mix”.
+const romanValues: Record<string, number> = { i: 1, v: 5, x: 10 };
+function titleQuery(text: string) {
+  return text.replace(/^(?:o|a|os|as|um|uma|uns|umas) (?=\S)/, '')
+    .replace(/(?:^| )((?:x{1,3}(?:ix|iv|v?i{0,3})|ix|iv|v?i{1,3}|v))$/, (ending, roman: string) => {
+      const values = [...roman].map(letter => romanValues[letter]);
+      const number = values.reduce((sum, value, index) => sum + (value < values[index + 1] ? -value : value), 0);
+      return ending.startsWith(' ') ? ` ${number}` : String(number);
+    });
+}
+
 export function createGallerySearch(entries: GalleryEntry[]) {
   let search: MiniSearch | undefined;
   function searchText(text: string) {
     if (!search) {
       search = new MiniSearch({
-        fields: ['title', 'directors', 'credits'],
+        fields: ['title', 'aliases', 'directors', 'credits'],
         searchOptions: { fuzzy: term => term.length >= 4 ? .2 : false, prefix: (term, index, terms) => term.length >= 3 && index === terms.length - 1, combineWith: 'AND', boost: { title: 2 } },
       });
-      search.addAll(entries.map(([, title, , directors, , , credits], id) => ({
-        id, title, directors, credits,
-      })));
+      search.addAll(entries.map(([, title, , directors, , , credits, altTitles], id) => {
+        const titles = [title, ...(altTitles ?? [])];
+        const aliases = new Set(titles.flatMap(value => [value, titleQuery(value)]));
+        aliases.delete(title);
+        return { id, title, directors, credits, aliases: [...aliases].join(' ') };
+      }));
     }
-    return search.search(text).map(({ id }) => id as number);
+    const hits = search.search(text).map(({ id }) => id as number);
+    const equivalent = titleQuery(text);
+    return equivalent === text ? hits : [...new Set([
+      ...hits, ...search.search(equivalent, { fields: ['title', 'aliases'] }).map(({ id }) => id as number),
+    ])];
   }
   const allIds = entries.map((_, id) => id);
   const scoresByColor = new Map<string, Float64Array>();
