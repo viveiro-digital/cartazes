@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { normalizeTitle } from '@cartazes/normalize';
+
+const cli = fileURLToPath(new URL('../src/build-lookup.ts', import.meta.url));
+const archive = 'obras-nao-pub-brasileiras-csv.zip';
+
+function fixture(t: TestContext, works: string) {
+  const directory = mkdtempSync(join(tmpdir(), 'cartazes-lookup-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const worksFile = 'obras-nao-pub-brasileiras-2026.csv';
+  writeFileSync(join(directory, worksFile),
+    '\uFEFFTITULO_ORIGINAL;CPB;TIPO_OBRA;ORGANIZACAO_TEMPORAL;ANO_PRODUCAO_INICIAL;DURACAO_TOTAL_MINUTOS\r\n' + works);
+  execFileSync('zip', ['-q', archive, worksFile], { cwd: directory });
+  writeFileSync(join(directory, 'diretores-de-obras-nao-publicitarias-brasileiras.csv'),
+    'DIRETOR;PAIS_DIRETOR;TITULO_ORIGINAL;CPB\nANA DA SILVA;BRASIL;OUTRO TÍTULO;0000123456789\n'
+    + '***********;BRASIL;OUTRO TÍTULO;0000123456789\nBIA LUZ;BRASIL;OUTRO TÍTULO;0000123456789\n');
+  writeFileSync(join(directory, 'paises-de-origem-das-obras-nao-publicitarias-brasileiras.csv'),
+    'PAIS_ORIGEM;TITULO_ORIGINAL;CPB\nARGENTINA;OUTRO TÍTULO;0000123456789\nBRASIL;OUTRO TÍTULO;0000123456789\n'
+    + 'BRASIL;SÉRIE;SERIE\nBRASIL;CLIP;CLIP\nFRANCA;ESTRANGEIRO;FORA\n'
+    + 'BRASIL;DOC;DOC\nBRASIL;ANIMAÇÃO;ANIM\n');
+  return directory;
+}
+
+test('a CLI monta a Base de apoio com coproduções, CPB literal e resultados reproduzíveis', (t) => {
+  const directory = fixture(t,
+    'SÉRIE;SERIE;FICÇÃO;SERIADA;2026;30\r\nCLIP;CLIP;VÍDEOMUSICAL;NÃO SERIADA;2026;3\r\n'
+    + 'ESTRANGEIRO;FORA;FICÇÃO;NÃO SERIADA;2026;90\r\nSEM ORIGEM;SEM;FICÇÃO;NÃO SERIADA;2026;90\r\n'
+    + 'DOC;DOC;DOCUMENTÁRIO;NÃO SERIADA;;\r\nANIMAÇÃO;ANIM;ANIMAÇÃO;NÃO SERIADA;205;1\r\n'
+    + '"CIDADE; ""CAMPO""";0000123456789;FICÇÃO;NÃO SERIADA;2024;3,5\r\n');
+
+  const build = () => execFileSync(process.execPath, [cli, directory]);
+  const output = build();
+  assert.deepEqual(build(), output);
+  const records = JSON.parse(gunzipSync(output).toString('utf8'));
+  assert.deepEqual(records.map((record: { key: string; work_type: string }) => [record.key, record.work_type]),
+    [['ancine:0000123456789', 'fiction'], ['ancine:ANIM', 'animation'], ['ancine:DOC', 'documentary']]);
+  assert.deepEqual(records[0], {
+    key: 'ancine:0000123456789',
+    title: 'Cidade; "Campo"',
+    title_normalized: normalizeTitle('cidade campo'),
+    title_source: 'ancine',
+    year: 2024,
+    directors: ['ANA DA SILVA', 'BIA LUZ'],
+    countries: ['AR', 'BR'],
+    work_type: 'fiction',
+    runtime_min: 3.5,
+    ids: { ancine: '0000123456789' },
+    poster_suggestions: [],
+  });
+  assert.equal(normalizeTitle('CIDADE; CAMPO'), 'cidade campo');
+  assert.equal(records[1].year, null);
+  assert.equal(records[2].year, null);
+  assert.equal(records[2].runtime_min, null);
+});

@@ -3,7 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "lookup:build": "node src/build-lookup.ts"
+  },
   "dependencies": {
-    "@cartazes/normalize": "workspace:*"
+    "@cartazes/normalize": "workspace:*",
+    "csv-parse": "6.1.0"
   }
 }
