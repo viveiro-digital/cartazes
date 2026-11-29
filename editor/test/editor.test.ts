@@ -873,12 +873,14 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const lookupUrl = origin + '/base-de-apoio';
   const fromBase = () => worker.fetch(new Request(lookupUrl, { headers: { Cookie: cookie } }), lookupEnv);
   assert.equal((await fromBase()).headers.get('X-Lookup-TMDB-Fetched-At'), wiki.tmdb_fetched_at);
-  upload.set('lookup_reference', `tmdb:${wikiVersion}:1:${Buffer.byteLength(JSON.stringify(wiki))}`);
-  upload.set('title', wiki.title);
-  upload.set('year', String(wiki.year));
-  upload.set('directors', 'Ana da Luz');
-  upload.set('image_url', 'https://image.tmdb.org/t/p/original/sintetico.jpg');
-  assert.equal((await post(await action(), upload, lookupEnv)).status, 303);
+  const wikiForm = new FormData();
+  for (const [name, value] of upload) wikiForm.append(name, value);
+  wikiForm.set('lookup_reference', `tmdb:${wikiVersion}:1:${Buffer.byteLength(JSON.stringify(wiki))}`);
+  wikiForm.set('title', wiki.title);
+  wikiForm.set('year', String(wiki.year));
+  wikiForm.set('directors', 'Ana da Luz');
+  wikiForm.set('image_url', 'https://image.tmdb.org/t/p/original/sintetico.jpg');
+  assert.equal((await post(await action(), wikiForm, lookupEnv)).status, 303);
   const wikiLink = await env.DB.prepare("SELECT film_id, snapshot FROM external_ids WHERE source = 'wikidata' AND external_id = 'Q9001'")
     .first<{ film_id: string; snapshot: string }>();
   assert.ok(wikiLink);
