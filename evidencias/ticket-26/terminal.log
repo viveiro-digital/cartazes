@@ -20,47 +20,47 @@ Saída: 1
 ## Backup integral
 $ cartazes backup
 Acervo exportado.
-HD: 2 Matrizes copiadas · 0 já presentes · 0 com divergência · marcador: 2026-11-29T22:12:53.796Z.
+HD: 2 Matrizes copiadas · 0 já presentes · 0 com divergência · marcador: 2026-11-29T22:14:21.607Z.
 Saída: 0
 
 ## Repetição incremental
 $ cartazes backup
 Acervo exportado.
-HD: 0 Matrizes copiadas · 2 já presentes · 0 com divergência · marcador: 2026-11-29T22:12:55.235Z.
+HD: 0 Matrizes copiadas · 2 já presentes · 0 com divergência · marcador: 2026-11-29T22:14:23.047Z.
 Saída: 0
 
 ## Atualização incremental do dump do Editor
 $ cartazes backup
 Acervo exportado.
-HD: 0 Matrizes copiadas · 2 já presentes · 0 com divergência · marcador: 2026-11-29T22:12:57.783Z.
+HD: 0 Matrizes copiadas · 2 já presentes · 0 com divergência · marcador: 2026-11-29T22:14:25.522Z.
 Saída: 0
 
 ## Matriz divergente
 $ cartazes backup
 Acervo exportado.
-HD: 0 Matrizes copiadas · 1 já presentes · 1 com divergência · marcador: 2026-11-29T22:12:57.783Z.
-Matriz divergente no HD: f71a479d5d01cc3fa0bd62129fb7053ff1b75faba51db6d184be90e1d91a52fd.png. Execute cartazes fixity.
+HD: 0 Matrizes copiadas · 1 já presentes · 1 com divergência · marcador: 2026-11-29T22:14:25.522Z.
+Matriz divergente no HD: 48b18312d3f2331d831d3c87cc78f475e79e988ff1db9c801587ce306a294ba3.png. Execute cartazes fixity.
 A cópia externa contém Matrizes divergentes.
 Saída: 1
 
 ## HD cheio
 $ cartazes backup
 Acervo exportado.
-HD: 0 Matrizes copiadas · 1 já presentes · 0 com divergência · marcador: 2026-11-29T22:12:57.783Z.
+HD: 0 Matrizes copiadas · 0 já presentes · 0 com divergência · marcador: 2026-11-29T22:14:25.522Z.
 ENOSPC: no space left on device, write
 Saída: 1
 
 ## Redirecionamento de arquivo para fora do HD
 $ cartazes backup
 Acervo exportado.
-HD: 1 Matrizes copiadas · 1 já presentes · 0 com divergência · marcador: 2026-11-29T22:12:57.783Z.
+HD: 1 Matrizes copiadas · 1 já presentes · 0 com divergência · marcador: 2026-11-29T22:14:25.522Z.
 Arquivo inválido no HD: /Volumes/HD-Acervo-Sintetico/backup/uploads/00000000000000000000000005.
 Saída: 1
 
 ## Retomada após corrigir os erros
 $ cartazes backup
 Acervo exportado.
-HD: 0 Matrizes copiadas · 2 já presentes · 0 com divergência · marcador: 2026-11-29T22:13:03.567Z.
+HD: 0 Matrizes copiadas · 2 já presentes · 0 com divergência · marcador: 2026-11-29T22:14:31.621Z.
 Saída: 0
 
 ## Fixity após backup

@@ -11,6 +11,7 @@ import { setTimeout } from 'node:timers/promises';
 const repo = process.cwd();
 const root = mkdtempSync(join(tmpdir(), 'cartazes-26-'));
 const port = 8820;
+const inspector = 8821;
 const token = 'ticket-26-token-local-totalmente-sintetico';
 const origin = `http://127.0.0.1:${port}`;
 const config = join(root, 'backup.toml');
@@ -61,7 +62,9 @@ const uploadKey = `uploads/${id(5)}`;
 const readyUploadKey = `uploads/${id(2)}`;
 let server;
 try {
-  assert.equal(command('lsof', ['-i', `:${port}`]).status, 1, 'Porta reservada indisponível.');
+  for (const reserved of [port, inspector]) {
+    assert.equal(command('lsof', ['-i', `:${reserved}`]).status, 1, `Porta ${reserved} indisponível.`);
+  }
   mkdirSync(mac);
   mkdirSync(state);
   mkdirSync(join(root, '.wrangler'));
@@ -91,7 +94,7 @@ try {
   wrangler('r2', 'object', 'put', `cartazes-masters-local/${uploadKey}`, ...local, '--file', r2);
 
   server = spawn('pnpm', ['--dir', 'editor', 'exec', 'wrangler', 'dev', '--local', '--persist-to', state,
-    '--port', String(port), '--var', `PUBLICATION_TOKEN:${token}`, '--show-interactive-dev-session=false'], {
+    '--port', String(port), '--inspector-port', String(inspector), '--var', `PUBLICATION_TOKEN:${token}`, '--show-interactive-dev-session=false'], {
     env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverLog = '';
