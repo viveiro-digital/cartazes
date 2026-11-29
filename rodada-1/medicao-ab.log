@@ -1,0 +1,48 @@
+Amostra 1/30
+Amostra 2/30
+Amostra 3/30
+Amostra 4/30
+Amostra 5/30
+Amostra 6/30
+Amostra 7/30
+Amostra 8/30
+Amostra 9/30
+Amostra 10/30
+Amostra 11/30
+Amostra 12/30
+Amostra 13/30
+Amostra 14/30
+Amostra 15/30
+Amostra 16/30
+Amostra 17/30
+Amostra 18/30
+Amostra 19/30
+Amostra 20/30
+Amostra 21/30
+Amostra 22/30
+Amostra 23/30
+Amostra 24/30
+Amostra 25/30
+Amostra 26/30
+Amostra 27/30
+Amostra 28/30
+Amostra 29/30
+Amostra 30/30
+┌─────────┬─────────┬────────┐
+│ (index) │ raw     │ gzip   │
+├─────────┼─────────┼────────┤
+│ main    │ 3142973 │ 749488 │
+│ facets  │ 360430  │ 37700  │
+│ pr      │ 3142973 │ 749488 │
+└─────────┴─────────┴────────┘
+┌─────────────────┬────────────────────┬────────────────────┐
+│ (index)         │ p95                │ max                │
+├─────────────────┼────────────────────┼────────────────────┤
+│ main.cold       │ 309.6000000014901  │ 331                │
+│ main.warm       │ 53.5               │ 54                 │
+│ pr.cold         │ 340.5              │ 344.8999999985099  │
+│ pr.warm         │ 53.69999999552965  │ 86.40000000596046  │
+│ pr.coldCombined │ 427                │ 431.59999999403954 │
+│ pr.warmCombined │ 50.100000001490116 │ 50.600000001490116 │
+└─────────────────┴────────────────────┴────────────────────┘
+Diferença do p95 frio de cor: 0.09980620154509423
