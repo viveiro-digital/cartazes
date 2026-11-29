@@ -1,0 +1,3 @@
+ok   exclusão da Matriz exige confirmação · HTTP 422, motivo preservado
+ok   retirada com exclusão confirmada
+ok   cancelamento da exclusão da Matriz · Cartaz segue retirado, Matriz preservada

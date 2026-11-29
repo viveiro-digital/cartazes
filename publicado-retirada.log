@@ -1,0 +1,4 @@
+ok   aviso de retirada com HTTP 200 e noindex · /filmes/filme-sintetico-02-2002/ e /id/s92gw7m/ 301
+ok   Derivados exclusivos 404 · 9 Derivados
+ok   fora da galeria, da busca, das Coleções e do sitemap · galeria estática, JSON, busca, Coleção e sitemap
+ok   fora do export · aviso 2026-11-29 no SQLite; ausente do CSV e do dump

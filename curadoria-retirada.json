@@ -1,0 +1,16 @@
+[
+  {
+    "step": "exclusão da Matriz exige confirmação",
+    "ok": true,
+    "detail": "HTTP 422, motivo preservado"
+  },
+  {
+    "step": "retirada com exclusão confirmada",
+    "ok": true
+  },
+  {
+    "step": "cancelamento da exclusão da Matriz",
+    "ok": true,
+    "detail": "Cartaz segue retirado, Matriz preservada"
+  }
+]
