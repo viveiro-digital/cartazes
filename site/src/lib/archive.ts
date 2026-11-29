@@ -156,6 +156,10 @@ export function readCollections() {
   }
 }
 
+export function readListedCollections(films = readFilms()) {
+  const posterIds = new Set(films.map(film => film.poster_id));
+  return readCollections().filter(collection => collection.posterIds.some(id => posterIds.has(id)));
+}
 
 export function readWithdrawalNotices(kind?: WithdrawalNotice['kind']) {
   const { db, version } = openArchive();

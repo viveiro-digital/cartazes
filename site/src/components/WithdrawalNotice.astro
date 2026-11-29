@@ -7,7 +7,7 @@ const { notice } = Astro.props;
 const copy = {
   agent: { title: 'Página indisponível', message: 'Esta página está indisponível no acervo.' },
   poster: { title: 'Cartaz retirado', message: 'Este cartaz foi retirado do acervo em' },
-  collection: { title: 'Coleção retirada', message: 'Esta coleção foi retirada do acervo em' },
+  collection: { title: 'Coleção despublicada', message: 'Esta Coleção foi despublicada em' },
 }[notice.kind];
 const day = notice.at.slice(0, 10);
 const date = day && new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(day));

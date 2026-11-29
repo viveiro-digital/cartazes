@@ -57,6 +57,7 @@ export interface Snapshot {
   ready: { id: string; revision: string }[];
   withdrawalIds?: string[];
   withdrawalDate?: string;
+  collectionPublications?: { id: string; unpublishedOn: string | null }[];
 }
 export interface WithdrawalCleanup {
   masters: string[];
@@ -109,4 +110,8 @@ export interface ReproductionColor {
   contrast: 'low' | 'medium' | 'high';
   saturation: 'desaturated' | 'moderate' | 'saturated';
   design_reviewed?: boolean;
+}
+
+export function testCollectionIds(collections: readonly { id: string; is_test: number }[]): string[] {
+  return collections.filter(collection => collection.is_test === 1).map(collection => collection.id);
 }
