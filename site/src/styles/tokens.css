@@ -1,0 +1,21 @@
+:root {
+  --ink: #000;
+  --paper: #fff;
+  --type: system-ui, sans-serif;
+  --line-height: 1.5;
+  --heading-size: clamp(1.75rem, 5vw, 3rem);
+  --heading-line-height: 1.15;
+  --page-width: 72rem;
+  --page-gutter: clamp(1rem, 4vw, 3rem);
+  --space: 1rem;
+  --caption-gap: .5rem;
+  --gallery-gap: 1.5rem;
+  --film-gap: 3rem;
+  --target-size: 2.75rem;
+  --rule: 1px solid currentColor;
+  --focus-width: 2px;
+  --link-offset: .2em;
+  --label-weight: 600;
+  --palette-gap: .75rem;
+  --palette-text-size: .8rem;
+}

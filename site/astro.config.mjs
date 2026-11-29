@@ -11,7 +11,9 @@ export default defineConfig({
   integrations: [{
     name: 'cartazes-publication-worker',
     hooks: {
-      'astro:build:done': async () => {
+      'astro:build:done': async ({ dir: output }) => {
+        // Wrangler serves dist. Custom output directories are independent builds.
+        if (output.href !== new URL('./dist/', import.meta.url).href) return;
         const ids = Object.fromEntries(readFilms().map(film => [film.public_id, filmPath(film.slug)]));
         const dir = new URL('./.astro/', import.meta.url);
         await mkdir(dir, { recursive: true });
