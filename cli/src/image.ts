@@ -13,6 +13,7 @@ import { measureColor } from './color.ts';
 
 export const maxBytes = 10 * 1024 * 1024;
 const maxPixels = 40_000_000;
+const maxAvifDimension = 16_384;
 export class ImageError extends Error {}
 export class RetryableImageError extends Error {}
 export const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -120,9 +121,16 @@ export async function prepareImage(bytes: Buffer) {
     metadata = await input.metadata();
     if (!metadata.format || !Object.hasOwn(extensions, metadata.format) ||
         !metadata.width || !metadata.height || (metadata.pages ?? 1) > 1) throw new Error('Unsupported image');
+    const { width, height } = metadata.autoOrient;
+    const largestResponsiveWidth = responsiveWidths(width).at(-1)!;
+    // Sharp's HEIF encoder caps each side at 16,384 pixels.
+    if (Math.ceil(height * largestResponsiveWidth / width) > maxAvifDimension) {
+      throw new ImageError('As proporções da imagem excedem o limite de 16.384 pixels por lado das variantes AVIF.');
+    }
     // Force full decoding before processing so truncated inputs remain terminal errors.
     await input.clone().stats();
-  } catch {
+  } catch (error) {
+    if (error instanceof ImageError) throw error;
     throw new ImageError('O arquivo não é uma imagem JPEG, PNG, TIFF ou WebP válida de até 40 megapixels.');
   }
 

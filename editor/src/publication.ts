@@ -117,16 +117,23 @@ const imageResult = z.discriminatedUnion('image_status', [
     })).min(1).max(20),
   }),
 ]);
-function validDerivatives({ master, derivatives }: Extract<z.infer<typeof imageResult>, { image_status: 'ready' }>) {
+function matchesAspectRatio(width: number, height: number, sourceWidth: number, sourceHeight: number) {
+  if (width === sourceWidth) return height === sourceHeight;
+  // Sharp can round a fractional target height differently depending on the decoder.
+  return Math.abs(height - sourceHeight * width / sourceWidth) <= 1;
+}
+
+function validDerivatives({ master, derivatives, color }: Extract<z.infer<typeof imageResult>, { image_status: 'ready' }>) {
   const original = [[master.width, master.height], [master.height, master.width]];
   const [first] = derivatives;
   if (derivatives.length === 1 && first.path === `p/${master.sha256.slice(0, 12)}/${derivativeFilename(first)}`) {
     return first.format === 'jpeg' && !first.kind && original.some(([width, height]) => {
       const expectedWidth = Math.min(960, width);
-      return first.width === expectedWidth && first.height === Math.max(1, Math.round(height * expectedWidth / width));
+      return first.width === expectedWidth && matchesAspectRatio(first.width, first.height, width, height);
     });
   }
 
+  if (!color) return false;
   const filenames = new Map(derivatives.map(item => [derivativeFilename(item), item]));
   if (filenames.size !== derivatives.length || derivatives.some(item => item.path !== `p/${item.sha256}/${derivativeFilename(item)}`)) return false;
   const share = filenames.get('share.jpg');
@@ -136,7 +143,7 @@ function validDerivatives({ master, derivatives }: Extract<z.infer<typeof imageR
     const zoom = zoomWidth(width);
     const matches = (size: number, format: 'jpeg' | 'avif', kind?: 'zoom') => {
       const item = filenames.get(derivativeFilename({ width: size, format, kind }));
-      return item && item.kind === kind && item.height === Math.max(1, Math.round(height * size / width));
+      return item && item.kind === kind && matchesAspectRatio(size, item.height, width, height);
     };
     return filenames.size === 1 + responsive.length * 2 + Number(Boolean(zoom)) &&
       responsive.every(size => matches(size, 'jpeg') && matches(size, 'avif')) &&

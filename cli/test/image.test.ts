@@ -118,3 +118,23 @@ test('restauração legada exige largura, tamanho e SHA publicados', async () =>
     await assert.rejects(prepareLegacyDerivative(input, { ...derivative, ...change }));
   }
 });
+
+test('classifica dimensões acima do limite de AVIF e formatos fora do contrato como entrada inválida', async () => {
+  const source = { width: 1, channels: 3 as const, background: '#fff' };
+  const extreme = await sharp({ create: { ...source, height: 16385 } }).png().toBuffer();
+  await assert.rejects(prepareImage(extreme), ImageError);
+
+  const withinLimit = await sharp({ create: { ...source, height: 16384 } }).png().toBuffer();
+  const { derivatives } = await prepareImage(withinLimit);
+  assert.equal(derivatives.find(({ derivative }) => derivative.format === 'avif')?.derivative.height, 16384);
+
+  const unsupported = await sharp({ create: { ...source, height: 2 } }).gif().toBuffer();
+  await assert.rejects(prepareImage(unsupported), ImageError);
+});
+
+test('registra as dimensões produzidas pelo Sharp em altura fracionária', async () => {
+  const input = await sharp({ create: { width: 2432, height: 1558, channels: 3, background: '#fff' } }).png().toBuffer();
+  const { derivatives } = await prepareImage(input);
+  assert.deepEqual(derivatives.filter(({ derivative }) => derivative.width === 1440)
+    .map(({ derivative }) => derivative.height), [922, 922]);
+});

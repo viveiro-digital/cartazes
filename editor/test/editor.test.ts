@@ -228,8 +228,22 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     { ...derivative, format: 'avif', path: `p/${jpegHash}/1.avif` },
     { ...derivative, kind: 'share', width: 1200, height: 630, path: `p/${jpegHash}/share.jpg` },
   ];
-  const markWith = (derivatives: unknown[]) => api(`images/${reproduction.id}`, 'POST', JSON.stringify({ ...report, derivatives }));
+  const markWith = (derivatives: unknown[], overrides: Record<string, unknown> = {}) =>
+    api(`images/${reproduction.id}`, 'POST', JSON.stringify({ ...report, derivatives, ...overrides }));
   assert.equal((await markWith(modern)).status, 409); // Valid manifest, missing objects.
+  assert.equal((await markWith(modern, { color: undefined })).status, 400);
+  assert.equal((await markWith([derivative], { color: undefined })).status, 409);
+  const resized = [
+    ...[[320, 205], [480, 308], [640, 410], [960, 615], [1440, 922]].flatMap(([width, height]) => [
+      { ...modern[0], width, height, path: `p/${jpegHash}/${width}.jpg` },
+      { ...modern[1], width, height, path: `p/${jpegHash}/${width}.avif` },
+    ]),
+    { ...modern[0], width: 2400, height: 1537, kind: 'zoom', path: `p/${jpegHash}/2400.jpg` },
+    modern[2],
+  ];
+  const resizedMaster = { ...report.master, width: 2432, height: 1558 };
+  assert.equal((await markWith(resized, { master: resizedMaster })).status, 409);
+  assert.equal((await markWith([{ ...resized[0], height: 215 }, ...resized.slice(1)], { master: resizedMaster })).status, 400);
   for (const invalid of [
     modern.slice(0, 1), [derivative, ...modern.slice(1)], [...modern, { ...modern[0], sha256: '0'.repeat(64), path: `p/${'0'.repeat(64)}/1.jpg` }],
     [{ ...modern[0], height: 2 }, ...modern.slice(1)],
