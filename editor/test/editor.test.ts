@@ -58,7 +58,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     TURNSTILE_SITE_KEY: 'synthetic-site-key',
     TURNSTILE_SECRET_KEY: 'synthetic-secret-key',
   };
-  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql']) {
+  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql', '0004_publication.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }

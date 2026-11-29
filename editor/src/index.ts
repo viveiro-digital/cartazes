@@ -6,11 +6,14 @@ import { listPosters, savePoster } from './archive.ts';
 import { authorizeUpload, directUploadScript, readStagedImage, uploadOrigin } from './direct-upload.ts';
 import type { UploadConfig } from './direct-upload.ts';
 import { boundedForm, maxImageBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
+import { editorPublicationStatus, publicationApi } from './publication.ts';
 import { editorPage, loginPage } from './view.ts';
 
 export interface Env extends AuthConfig, UploadConfig {
   DB: D1Database;
   MASTERS: R2Bucket;
+  DERIVATIVES?: R2Bucket;
+  PUBLICATION_TOKEN?: string;
 }
 
 const cookieName = '__Host-cartazes_session';
@@ -75,6 +78,9 @@ async function handle(request: Request, env: Env) {
   const url = new URL(request.url);
   const path = url.pathname;
   const { method } = request;
+  if (path.startsWith('/api/publication/')) {
+    return publicationApi(request, env, path.slice('/api/publication'.length));
+  }
   if (method !== 'GET' && request.headers.get('Origin') !== url.origin) {
     return respond('Origem da requisição recusada.', 403);
   }
@@ -104,7 +110,8 @@ async function handle(request: Request, env: Env) {
   const origin = uploadOrigin(env);
   const editor = async (data: Record<string, unknown> = {}, errors = {}, status = 200, message = '') => {
     const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), sessionSeconds);
-    const html = editorPage(await listPosters(env.DB), token, data, errors, url.searchParams.get('salvo') === '1', message, Boolean(origin));
+    const [posters, publication] = await Promise.all([listPosters(env.DB), editorPublicationStatus(env.DB)]);
+    const html = editorPage(posters, publication, token, data, errors, url.searchParams.get('salvo') === '1', message, Boolean(origin));
     return respond(html, status, origin ? { 'Content-Security-Policy': `${pagePolicy}; connect-src 'self' ${origin}` } : {});
   };
 

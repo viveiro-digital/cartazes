@@ -1,0 +1,23 @@
+import { defineConfig } from 'astro/config';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { filmPath, readFilms } from './src/lib/archive.ts';
+
+const site = process.env.CARTAZES_SITE_URL || undefined;
+
+export default defineConfig({
+  site,
+  trailingSlash: 'always',
+  build: { inlineStylesheets: 'never' },
+  integrations: [{
+    name: 'cartazes-publication-worker',
+    hooks: {
+      'astro:build:done': async () => {
+        const ids = Object.fromEntries(readFilms().map(film => [film.public_id, filmPath(film.slug)]));
+        const dir = new URL('./.astro/', import.meta.url);
+        await mkdir(dir, { recursive: true });
+        await writeFile(new URL('publication-worker.mjs', dir),
+          `import { siteWorker } from '../worker.ts';\nexport default siteWorker(${JSON.stringify(ids)});\n`);
+      },
+    },
+  }],
+});

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { siteWorker } from '../worker.ts';
+
+test('permanent URLs return a noindex 301 and assets and misses inherit noindex', async () => {
+  const worker = siteWorker({ abc1234: '/filmes/filme-2026/' });
+  const env = { ASSETS: { fetch: async () => new Response('Não encontrado', { status: 404 }) } };
+  const hit = await worker.fetch(new Request('https://site.test/id/abc1234/'), env);
+  assert.equal(hit.status, 301);
+  assert.equal(hit.headers.get('Location'), '/filmes/filme-2026/');
+  assert.equal(hit.headers.get('X-Robots-Tag'), 'noindex');
+  const miss = await worker.fetch(new Request('https://site.test/id/ausente/'), env);
+  assert.equal(miss.status, 404);
+  assert.equal(miss.headers.get('X-Robots-Tag'), 'noindex');
+});

@@ -99,7 +99,7 @@ ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}<
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`);
 }
 
-export function editorPage(posters: PosterRow[], token: string, data: Record<string, unknown> = {},
+export function editorPage(posters: PosterRow[], publication: { lastPublishedAt?: string; awaiting: number }, token: string, data: Record<string, unknown> = {},
   errors: Record<string, string[] | undefined> = {}, saved = false, message = '', directUpload = false) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
   const reselectFile = Boolean((firstError || message) && (data.image_file instanceof File || data.upload_receipt));
@@ -117,15 +117,20 @@ export function editorPage(posters: PosterRow[], token: string, data: Record<str
     </div>`;
   }
 
-  const pending = posters.filter(poster => poster.editorial_status === 'published' && poster.image_status === 'pending').length;
-  const count = new Intl.NumberFormat('pt-BR').format(pending);
+  const { awaiting, lastPublishedAt } = publication;
+  const lastPublication = lastPublishedAt
+    ? `<time datetime="${escape(lastPublishedAt)}">${new Intl.DateTimeFormat('pt-BR', {
+      dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Belem',
+    }).format(new Date(lastPublishedAt))}</time>`
+    : 'nenhuma';
+  const count = new Intl.NumberFormat('pt-BR').format(awaiting);
   return page(`<div class="editor">
 <div>
 <h1 id="new">Cadastrar cartaz</h1>
 ${saved && !firstError && !message ? '<p class="notice" role="status" tabindex="-1" autofocus>Cartaz salvo na fila da próxima publicação.</p>' : ''}
 <div class="publication">
-<p class="meta">Pré-lançamento. Última publicação: nenhuma.</p>
-<a class="queue-link" href="#fila">${count} ${pending === 1 ? 'cartaz aguardando publicação' : 'cartazes aguardando publicação'}</a>
+<p class="meta">Pré-lançamento. Última publicação: ${lastPublication}</p>
+<a class="queue-link" href="#fila">${count} ${awaiting === 1 ? 'cartaz aguardando publicação' : 'cartazes aguardando publicação'}</a>
 </div>
 ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
 <form id="poster-form" aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data" autocomplete="off">
@@ -164,6 +169,7 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
   poster.image_status === 'ready' ? 'Imagem pronta' : 'Aguardando publicação'}</span>
+${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 </li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>
 </div>`, true);

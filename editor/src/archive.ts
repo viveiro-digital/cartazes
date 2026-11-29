@@ -9,12 +9,13 @@ export interface PosterRow {
   year: number | null;
   editorial_status: string;
   image_status: string;
+  image_error: string | null;
   image_kind: string;
 }
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT f.title, f.year, p.editorial_status, r.image_status,
+    SELECT f.title, f.year, p.editorial_status, r.image_status, r.image_error,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
     FROM posters p
     JOIN films f ON f.id = p.film_id

@@ -1,0 +1,58 @@
+import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { schemaVersion } from '@cartazes/publication';
+import type { Derivative } from '@cartazes/publication';
+
+export const filmPath = (slug: string) => `/filmes/${slug}/`;
+export const permanentPath = (id: string) => `/id/${id}/`;
+
+interface FilmRow {
+  slug: string;
+  public_id: string;
+  title: string;
+  year: number | null;
+  directors: string;
+  runtime_min: number | null;
+  work_type: string | null;
+  countries: string;
+  caption: string;
+  alt_text: string;
+  rights_statement: string;
+  rights_holder: string | null;
+  reproduction_credit: string | null;
+  derivatives: string;
+  design: string;
+  color: string;
+}
+
+export function readFilms() {
+  const db = new DatabaseSync(resolve(process.env.CARTAZES_ARCHIVE_SQLITE || '../data/archive.sqlite'), { readOnly: true });
+  try {
+    if (db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version !== schemaVersion) {
+      throw new Error('Versão do esquema do Acervo incompatível com o site.');
+    }
+    const rows = db.prepare(`SELECT f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
+        p.caption, p.alt_text, p.rights_statement, p.rights_holder, p.design,
+        r.reproduction_credit, r.derivatives, r.color
+      FROM films f JOIN posters p ON p.film_id = f.id AND p.is_primary = 1
+      JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
+      WHERE p.editorial_status = 'published' AND r.image_status = 'ready'
+      ORDER BY f.title_normalized, f.id`).all() as unknown as FilmRow[];
+    return rows.map(row => {
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug) || !/^[0-9a-hjkmnp-tv-z]{7}$/.test(row.public_id)) {
+        throw new Error('Identificador ou slug do Filme inválido no export.');
+      }
+      const derivatives: Derivative[] = JSON.parse(row.derivatives);
+      const poster = derivatives.find(item => item.format === 'jpeg');
+      if (!poster || !/^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(poster.path) || poster.width < 1 || poster.height < 1) {
+        throw new Error(`Derivado ausente ou inválido para ${row.slug}.`);
+      }
+      return {
+        ...row, directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
+        poster, derivatives,
+      };
+    });
+  } finally {
+    db.close();
+  }
+}

@@ -1,0 +1,10 @@
+---
+import Page from '../layouts/Page.astro';
+import { filmPath, readFilms } from '../lib/archive.ts';
+const films = readFilms();
+---
+<Page title="Filmes">
+  <h1>Filmes</h1>
+  {films.length ? <ul>{films.map(film => <li><a href={filmPath(film.slug)}>{film.title}</a>{film.year && ` (${film.year})`}</li>)}</ul> :
+    <p>Nenhum filme publicado.</p>}
+</Page>
