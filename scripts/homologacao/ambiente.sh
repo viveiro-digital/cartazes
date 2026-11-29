@@ -14,7 +14,7 @@ if [[ ${1:-} == --destroy ]]; then
 fi
 [[ $# == 1 ]] || die 'Uso: ambiente.sh [--destroy] <prefixo>'
 prefix=$1
-[[ $prefix =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ${#prefix} -le 52 &&
+[[ $prefix =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ${#prefix} -le 51 &&
    $prefix =~ -(lote[0-9]*|homolog)(-|$) ]] || die 'Informe um prefixo de homologação com -lote ou -homolog.'
 : "${HOMOLOG_DIR:?}" "${CLOUDFLARE_ACCOUNT_ID:?}" "${CLOUDFLARE_API_TOKEN:?}"
 account=$CLOUDFLARE_ACCOUNT_ID
@@ -153,8 +153,21 @@ for bucket in "${buckets[@]}"; do
   path=r2/buckets/$bucket
   bucket_info=$(api GET "$path")
   if [[ $bucket_info == null ]]; then
-    api POST r2/buckets --data "$(jq -nc --arg name "$bucket" '{name:$name}')" >/dev/null
-    echo "Criado R2 $bucket"
+    payload=$(jq -nc --arg name "$bucket" '{name:$name}')
+    if api POST r2/buckets --data "$payload" >/dev/null; then
+      echo "Criado R2 $bucket"
+    else
+      jq -e 'any(.errors[]?; .code == 10073)' "$lock/api.json" >/dev/null ||
+        die "Não foi possível criar $bucket."
+      bucket_info=$(api GET "$path")
+      if [[ $bucket_info == null ]]; then
+        # O R2 reserva o nome por um minuto após excluir um bucket.
+        echo "Aguardando a liberação do nome de $bucket"
+        sleep 60
+        api POST r2/buckets --data "$payload" >/dev/null
+        echo "Criado R2 $bucket"
+      fi
+    fi
   fi
   domains=$(api GET "$path/domains/custom")
   [[ $(jq -er '.domains | length' <<< "$domains") == 0 ]] || die "$bucket tem domínios públicos personalizados."
