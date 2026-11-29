@@ -167,7 +167,7 @@ try {
     const report = [
       `# Base de apoio · ${date}`, '',
       `- ${records.length} Filmes, com ${ancine.length} CPBs e ${wiki.length} QIDs avaliados.`,
-      `- Wikidata: ${merged.matched} pares, ${merged.exclusive} exclusivos por título e ${merged.ambiguous} casos sem fusão.`,
+      `- Wikidata: ${merged.matched} pares, ${merged.exclusive} exclusivos por título e ano e ${merged.ambiguous} casos sem fusão.`,
       `- Sugestões TMDB: ${suggestions} Filmes (${values['lista-teste'] ? 'só a lista de teste consultada' : values['tmdb-cache'] ? 'Base inteira consultada' : 'TMDB não consultado'}).`, '',
       `## Lista de teste · ${checks.filter(item => item.record).length}/${checks.length} na Base`, '',
       '| Filme | Na Base | Sugestões TMDB |', '| --- | --- | --- |',

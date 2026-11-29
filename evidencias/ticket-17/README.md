@@ -15,7 +15,7 @@ node evidencias/ticket-17/validar.mjs
 | --- | --- |
 | Erro temporário na Base de apoio | [01-erro.png](01-erro.png) |
 | Nova busca e resultado exclusivo do Wikidata | [02-recuperacao.png](02-recuperacao.png) |
-| Grafia do Wikidata, sugestões e buscas externas | [03-sugestao.png](03-sugestao.png) |
+| Grafia do Wikidata, sugestões, atribuição do TMDB e buscas externas | [03-sugestao.png](03-sugestao.png) |
 | Reprodução selecionada por teclado e bloqueada pela origem | [04-bloqueio.png](04-bloqueio.png) |
 | Aviso de renovação no quinto mês | [05-renovacao.png](05-renovacao.png) |
 | Base vencida e recuperação pelo cadastro manual | [06-cadastro-manual.png](06-cadastro-manual.png) |

@@ -44,6 +44,19 @@ test('cruza título, ano e direção, conservando CPB e QID e mantendo Filmes ex
   assert.deepEqual(ambiguous.records, [ancine]);
 });
 
+test('homônimos de décadas diferentes entram como Filmes separados', () => {
+  const recent = { ...ancine, title: 'O CANGACEIRO', title_normalized: 'o cangaceiro', year: 1997 };
+  const older: LookupRecord = { ...recent, key: 'wikidata:Q9501', ids: { wikidata: 'Q9501' },
+    title: 'O Cangaceiro', title_source: 'wikidata', year: 1953, directors: ['Lima Barreto'] };
+  assert.deepEqual(mergeWikidata([recent], [older]), {
+    records: [recent, older], exclusive: 1, matched: 0, ambiguous: 0,
+  });
+  const near = { ...older, year: 1996 };
+  assert.equal(mergeWikidata([recent], [near]).ambiguous, 1);
+  assert.equal(mergeWikidata([recent], [{ ...near, year: 1995 }]).exclusive, 1);
+  assert.equal(mergeWikidata([recent], [{ ...near, year: null }]).ambiguous, 1);
+});
+
 test('TMDB usa cache por requisição, renova no quinto mês e recusa vencido', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'cartazes-tmdb-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -61,7 +74,7 @@ test('TMDB usa cache por requisição, renova no quinto mês e recusa vencido', 
     const url = new URL(String(input));
     requests.push(url.pathname);
     assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer synthetic');
-    if (unavailable) return new Response(null, { status: 429 });
+    if (unavailable) return new Response(null, { status: 429, headers: { 'Retry-After': '30' } });
     if (url.pathname.endsWith('/search/movie')) return Response.json(fixture.search);
     assert.equal(url.searchParams.get('include_image_language'), 'pt,null');
     return Response.json(fixture.images);
@@ -80,7 +93,10 @@ test('TMDB usa cache por requisição, renova no quinto mês e recusa vencido', 
   now = Date.parse('2026-12-30T12:00:00Z');
   assert.equal(cacheAge(renewed.tmdb_fetched_at!, now), 'expired');
   unavailable = true;
+  await writeFile(join(directory, 'a'.repeat(64) + '.json'), '{"fetchedAt":');
+  const warning = t.mock.method(console, 'warn', () => {});
   const expired = await tmdbCache(directory, fetcher, () => now);
+  assert.match(String(warning.mock.calls[0].arguments[0]), /cache corrompido/);
   assert.deepEqual(await readdir(directory), []);
-  await assert.rejects(expired(ancine), /TMDB: HTTP 429/);
+  await assert.rejects(expired(ancine), /TMDB: HTTP 429\. Aguarde 30 s/);
 });

@@ -111,9 +111,8 @@ cartazes lookup build /caminho/para/ancine --wikidata live \
 
 `--wikidata` aceita `live` ou o JSON SPARQL da consulta
 [`sources/wikidata.rq`](sources/wikidata.rq). A grafia vem do Wikidata quando
-há um par único nos dois sentidos por título normalizado, ano ±2 e direção
-(primeiro e último nome, sem sufixos familiares). Filmes sem título
-correspondente na ANCINE entram por QID. Empates e divergências são contados
+há um par único nos dois sentidos por título normalizado, ano ±1 e direção
+(primeiro e último nome, sem sufixos familiares). Filmes sem candidato por título e ano na ANCINE entram por QID. Empates e divergências são contados
 no relatório e ficam sem fusão. Em fichas mistas, `title_source` registra a
 fonte da grafia e o CPB identifica a fonte de ano, direção, países, tipo e
 duração. O QID identifica a origem do eventual ID TMDB.
@@ -122,7 +121,7 @@ Para enriquecer a Base inteira, retire `--lista-teste`. A consulta é sequencial
 com pausa de 250 ms por chamada, e reaproveita respostas válidas. Em HTTP 429,
 aguarde o intervalo indicado pelo serviço e retome com o mesmo diretório.
 O token de leitura Bearer vem de `cartazes-tmdb` no Keychain do macOS ou de
-`TMDB_READ_ACCESS_TOKEN` no ambiente. Cada resposta tem a data da consulta,
+`TMDB_READ_ACCESS_TOKEN` no ambiente (`TMDB_TOKEN` é um apelido). Cada resposta tem a data da consulta,
 é renovada a partir do quinto mês e é descartada se vencer. Mantenha o cache e
 o gzip enriquecido em armazenamento privado e exclua cópias locais vencidas.
 O relatório em Markdown contém apenas contagens e a cobertura da lista de teste.
@@ -130,9 +129,12 @@ O relatório em Markdown contém apenas contagens e a cobertura da lista de test
 O editor avisa a partir do quinto mês e recusa ler versões vencidas. Ao configurar
 o Worker hospedado, mantenha o Cron da configuração do editor. Ele elimina
 diariamente versões enriquecidas a até dois dias do vencimento no bucket LOOKUP.
-O ponteiro passa a exibir estado indisponível se a versão ativa já tiver sido
+O editor indica que a Base venceu se a versão ativa já tiver sido
 removida. Refaça e envie a montagem antes do vencimento. Versões sem TMDB
 continuam disponíveis para cadastros abertos.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+A marca é usada nos termos descritos no [README principal](../README.md#atribuição-do-tmdb).
 
 O editor consulta miniaturas direto no CDN do TMDB e oferece buscas web
 restritas a Cinemateca/BCC, IMP Awards e Posteritati. Os snapshots conservam

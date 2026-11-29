@@ -9,6 +9,7 @@ export const collectionPath = (slug: string) => `/colecoes/${slug}/`;
 export const permanentPath = (id: string) => `/id/${id}/`;
 
 interface FilmRow {
+  film_id: string;
   poster_id: string;
   slug: string;
   public_id: string;
@@ -58,9 +59,35 @@ interface AgentRow {
   name: string;
   name_variants: string;
   kind: 'person' | 'studio';
+  external_ids: string;
 }
 
-type Agent = Omit<AgentRow, 'name_variants'> & { name_variants: string[] };
+type Agent = Omit<AgentRow, 'name_variants' | 'external_ids'> & { name_variants: string[]; sameAs?: string[] };
+
+const wikidataUrl = (qid: unknown) => typeof qid === 'string' && /^Q[1-9]\d*$/.test(qid)
+  ? 'https://www.wikidata.org/wiki/' + qid : undefined;
+
+function readFilmLinks(db: DatabaseSync) {
+  const links = new Map<string, string[]>();
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'external_ids'").get()) return links;
+  const rows = db.prepare(`
+    SELECT film_id, external_id, CASE WHEN json_valid(snapshot) THEN
+      CASE WHEN json_extract(snapshot, '$.ids.wikidata') = external_id
+        THEN json_extract(snapshot, '$.ids.tmdb') END
+      END AS tmdb FROM external_ids WHERE source = 'wikidata' ORDER BY external_id
+  `).all() as { film_id: string; external_id: string; tmdb: unknown }[];
+  for (const row of rows) {
+    const wikidata = wikidataUrl(row.external_id);
+    if (!wikidata) continue;
+    const urls = links.get(row.film_id) ?? [];
+    urls.push(wikidata);
+    if (typeof row.tmdb === 'string' && /^[1-9]\d{0,9}$/.test(row.tmdb)) {
+      urls.push('https://www.themoviedb.org/movie/' + row.tmdb);
+    }
+    links.set(row.film_id, urls);
+  }
+  return links;
+}
 
 interface CreditRow {
   poster_id: string;
@@ -74,10 +101,16 @@ interface CreditRow {
 function readCredits(db: DatabaseSync, version: number) {
   const credits = new Map<string, (CreditRow & { agent: Agent | undefined })[]>();
   if (version < 5) return credits;
-  const agents = new Map((db.prepare('SELECT id, slug, public_id, name, name_variants, kind FROM agents')
-    .all() as unknown as AgentRow[]).map(agent => {
+  const agents = new Map((db.prepare('SELECT id, slug, public_id, name, name_variants, kind, external_ids FROM agents')
+    .all() as unknown as AgentRow[]).map(({ external_ids, ...agent }) => {
     validateAddress(agent.slug, agent.public_id);
-    return [agent.id, { ...agent, name_variants: JSON.parse(agent.name_variants) as string[] }];
+    const ids: unknown = JSON.parse(external_ids ?? '[]');
+    const urls = Array.isArray(ids) ? ids.flatMap(id => {
+      const url = id?.source === 'wikidata' ? wikidataUrl(id.external_id) : undefined;
+      return url ? [url] : [];
+    }) : [];
+    return [agent.id, { ...agent, sameAs: urls.length ? [...new Set(urls)] : undefined,
+      name_variants: JSON.parse(agent.name_variants) as string[] }];
   }));
   for (const credit of db.prepare('SELECT * FROM credits ORDER BY id').all() as unknown as CreditRow[]) {
     const posterCredits = credits.get(credit.poster_id) ?? [];
@@ -90,7 +123,7 @@ function readCredits(db: DatabaseSync, version: number) {
 export function readFilms(includeAdditional = false) {
   const { db, version } = openArchive();
   try {
-    const rows = db.prepare(`SELECT p.id AS poster_id, f.slug, f.public_id, f.title, f.alt_titles, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
+    const rows = db.prepare(`SELECT p.id AS poster_id, f.id AS film_id, f.slug, f.public_id, f.title, f.alt_titles, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
         p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_statement_uri, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id
@@ -98,7 +131,8 @@ export function readFilms(includeAdditional = false) {
       WHERE (${includeAdditional ? '1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
       ORDER BY f.title_normalized, f.id, p.id`).all() as unknown as FilmRow[];
     const credits = readCredits(db, version);
-    return rows.map(row => {
+    const links = readFilmLinks(db);
+    return rows.map(({ film_id, ...row }) => {
       validateAddress(row.slug, row.public_id);
       const derivatives: Derivative[] = JSON.parse(row.derivatives);
       const variants = derivatives.filter(item => !item.kind).sort((a, b) => a.width - b.width);
@@ -109,7 +143,7 @@ export function readFilms(includeAdditional = false) {
       }
       const share = derivatives.find(item => item.kind === 'share') ?? poster;
       return {
-        ...row, directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
+        ...row, sameAs: links.get(film_id), directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
         credits: credits.get(row.poster_id) ?? [],
         altTitles: JSON.parse(row.alt_titles ?? '[]') as string[],
         poster, derivatives, variants, share: { image: share, alt: row.alt_text },

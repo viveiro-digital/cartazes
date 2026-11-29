@@ -52,6 +52,8 @@ export function page(content: string, loggedIn = false) {
   .lookup-results li { margin-block: .65rem; overflow-wrap: anywhere; }
   .lookup-results img { display: block; width: 3rem; height: 4.5rem; object-fit: contain; }
   .lookup-results button:has(img) { margin: .25rem .25rem .25rem 0; }
+  .tmdb-credit { margin-block: .65rem; }
+  .tmdb-credit img { display: block; }
   .lookup-results .meta { display: block; }
   .lookup-results button { background: #fff; color: #000; text-align: start; }
   [hidden] { display: none !important; }
@@ -277,6 +279,10 @@ ${lookupEnabled ? `<div class="lookup">
 <p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da Base de apoio.' : ''}</p>
 <p id="lookup-warning" role="status"></p>
 <ol id="lookup-results" class="lookup-results"></ol>
+<div id="tmdb-credit" class="tmdb-credit meta" hidden>
+  <a href="https://www.themoviedb.org/"><img src="/tmdb.svg" alt="The Movie Database (TMDB)" width="77" height="10" loading="lazy"></a>
+  <p lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+</div>
 </div>` : ''}
 <form id="poster-form" aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data" autocomplete="off">
 ${directUpload ? '<input type="hidden" name="upload_receipt">' : ''}

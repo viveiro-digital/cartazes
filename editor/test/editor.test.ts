@@ -879,7 +879,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   wikiForm.set('title', wiki.title);
   wikiForm.set('year', String(wiki.year));
   wikiForm.set('directors', 'Ana da Luz');
-  wikiForm.set('image_url', 'https://image.tmdb.org/t/p/original/sintetico.jpg');
+  wikiForm.set('image_url', 'https://media.themoviedb.org/t/p/original/sintetico.jpg');
   assert.equal((await post(await action(), wikiForm, lookupEnv)).status, 303);
   const wikiLink = await env.DB.prepare("SELECT film_id, snapshot FROM external_ids WHERE source = 'wikidata' AND external_id = 'Q9001'")
     .first<{ film_id: string; snapshot: string }>();
@@ -901,6 +901,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   try {
     assert.equal((await readLookup(lookupEnv)).status, 410);
     await worker.scheduled(undefined, lookupEnv);
+    assert.equal((await readLookup(lookupEnv)).status, 410);
     assert.equal(await env.LOOKUP!.head(`tmdb-lookup-${wikiVersion}.json.gz`), null);
     assert.equal(await env.LOOKUP!.head(`tmdb-lookup-${wikiVersion}.json`), null);
     assert.ok(await env.LOOKUP!.head(`lookup-${nextVersion}.json.gz`));

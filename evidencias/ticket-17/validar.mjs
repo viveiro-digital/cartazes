@@ -47,7 +47,9 @@ try {
   await page.getByLabel('E-mail').fill('giu@example.test');
   await page.getByLabel('Senha').fill('synthetic password');
   await page.waitForFunction(() => Boolean(document.querySelector('[name=cf-turnstile-response]')?.value), {}, { timeout: 30_000 });
+  const login = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/entrar');
   await page.getByRole('button', { name: 'Entrar' }).click();
+  assert.equal((await login).status(), 303, 'Login local com as chaves oficiais de teste do Turnstile');
   await page.waitForURL(editor + '/');
   const query = page.getByLabel('Buscar filme na Base de apoio');
   const status = page.locator('#lookup-status');
@@ -71,6 +73,10 @@ try {
   await choice.waitFor();
   await page.waitForFunction(() => document.querySelector('#lookup-results img')?.naturalWidth === 1);
   assert.match(await status.innerText(), /fonte original primeiro/);
+  const attribution = page.locator('#tmdb-credit');
+  assert.match(await attribution.innerText(), /This product uses the TMDB API but is not endorsed or certified by TMDB\./);
+  await page.waitForFunction(() => document.querySelector('#tmdb-credit img')?.naturalWidth > 0);
+  assert.equal(await attribution.getByRole('img').getAttribute('src'), '/tmdb.svg');
   assert.equal(await page.getByRole('link', { name: /Procurar em/ }).count(), 3);
   assert.match(await page.locator('#lookup-results').innerText(), /ANCINE \+ Wikidata/);
   await shot('03-sugestao.png');

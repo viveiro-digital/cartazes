@@ -10,13 +10,24 @@ type Cached = { fetchedAt: string; body: unknown };
 type Movie = { id: number; title: string; original_title: string; release_date: string };
 type Poster = { file_path: string; iso_639_1: string | null };
 
+function parseCache(text: string, path: string): Cached | null {
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed?.fetchedAt === 'string' && Object.hasOwn(parsed, 'body')) return parsed as Cached;
+  } catch {
+    // A response interrupted while being stored can be fetched again.
+  }
+  console.warn(`TMDB: cache corrompido em ${path}, será renovado quando consultado.`);
+  return null;
+}
+
 export async function tmdbCache(directory: string, fetcher: typeof fetch = fetch, now = Date.now) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   for (const name of await readdir(directory)) {
     if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
     const path = join(directory, name);
-    const cached = JSON.parse(await readFile(path, 'utf8')) as Cached;
-    if (cacheAge(cached.fetchedAt, now()) === 'expired') await rm(path, { force: true });
+    const cached = parseCache(await readFile(path, 'utf8'), path);
+    if (!cached || cacheAge(cached.fetchedAt, now()) === 'expired') await rm(path, { force: true });
   }
   let token: string | undefined;
 
@@ -28,10 +39,10 @@ export async function tmdbCache(directory: string, fetcher: typeof fetch = fetch
       if (error.code !== 'ENOENT') throw error;
       return null;
     });
-    const cached = stored && JSON.parse(stored) as Cached;
+    const cached = stored !== null && parseCache(stored, path);
     if (cached && cacheAge(cached.fetchedAt, now()) === 'fresh') return cached as Cached & { body: T };
 
-    token ??= process.env.TMDB_READ_ACCESS_TOKEN?.trim() || (() => {
+    token ??= process.env.TMDB_READ_ACCESS_TOKEN?.trim() || process.env.TMDB_TOKEN?.trim() || (() => {
       try {
         return execFileSync('security', ['find-generic-password', '-s', 'cartazes-tmdb', '-w'],
           { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -45,7 +56,10 @@ export async function tmdbCache(directory: string, fetcher: typeof fetch = fetch
     });
     if (!response.ok && !(response.status === 404 && route.startsWith('/movie/'))) {
       await response.body?.cancel();
-      throw new Error(`TMDB: HTTP ${response.status}. Retome a montagem com o mesmo cache.`);
+      const retryAfter = response.status === 429 && response.headers.get('Retry-After');
+      const wait = retryAfter && /^\d+$/.test(retryAfter) ? `Aguarde ${retryAfter} s. `
+        : retryAfter && Number.isFinite(Date.parse(retryAfter)) ? `Aguarde até ${new Date(retryAfter).toISOString()}. ` : '';
+      throw new Error(`TMDB: HTTP ${response.status}. ${wait}Retome a montagem com o mesmo cache.`);
     }
     const body = response.ok ? await response.json() as T : null;
     const next = { fetchedAt: new Date(now()).toISOString(), body };

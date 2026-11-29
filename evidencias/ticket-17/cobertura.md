@@ -1,7 +1,7 @@
 # Base de apoio · 2026-11-29
 
-- 28914 Filmes, com 27751 CPBs e 3121 QIDs avaliados.
-- Wikidata: 896 pares, 1163 exclusivos por título e 1062 casos sem fusão.
+- 29104 Filmes, com 27751 CPBs e 3121 QIDs avaliados.
+- Wikidata: 855 pares, 1353 exclusivos por título e ano e 913 casos sem fusão.
 - Sugestões TMDB: 10 Filmes (só a lista de teste consultada).
 
 ## Lista de teste · 10/10 na Base

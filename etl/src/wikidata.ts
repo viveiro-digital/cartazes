@@ -70,12 +70,13 @@ export function mergeWikidata(ancine: LookupRecord[], wikidata: LookupRecord[]) 
   const proposals = new Map<LookupRecord, LookupRecord[]>();
   const exclusive: LookupRecord[] = [];
   for (const film of wikidata) {
-    const group = titles.get(film.title_normalized);
-    if (!group) {
+    const candidates = (titles.get(film.title_normalized) ?? []).filter(row =>
+      row.year === null || film.year === null || Math.abs(row.year - film.year) <= 1);
+    if (!candidates.length) {
       exclusive.push(film);
       continue;
     }
-    const matches = group.filter(row => row.year !== null && film.year !== null && Math.abs(row.year - film.year) <= 2 &&
+    const matches = candidates.filter(row => row.year !== null && film.year !== null &&
       row.directors.some(a => film.directors.some(b => sameDirector(a, b))));
     if (matches.length !== 1) continue;
     const others = proposals.get(matches[0]) ?? [];

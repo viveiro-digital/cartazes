@@ -59,7 +59,8 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
   const uploadKey = staged || bytes ? `uploads/${reproductionId}` : null;
-  const fromTmdb = URL.parse(input.image_url)?.hostname === new URL(tmdbImageOrigin).hostname;
+  const hostname = URL.parse(input.image_url)?.hostname ?? '';
+  const fromTmdb = /(?:^|\.)(?:tmdb|themoviedb)\.org$/.test(hostname);
   const snapshot = lookup && JSON.stringify({
     ...lookup, poster_suggestions: [], tmdb_fetched_at: undefined,
   });

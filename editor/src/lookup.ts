@@ -76,7 +76,7 @@ export async function readLookup(env: LookupEnv) {
   const version = tmdb ? value?.slice(5) : value;
   if (!version || !versionPattern.test(version)) return new Response(null, { status: 404, headers: privateHeaders });
   const gzip = await env.LOOKUP?.get(versionKey(version, 'gzip', tmdb));
-  if (!gzip) return new Response(null, { status: 404, headers: privateHeaders });
+  if (!gzip) return new Response(null, { status: tmdb ? 410 : 404, headers: privateHeaders });
   const fetched = gzip.customMetadata?.tmdbFetchedAt;
   if (tmdb && (!fetched || cacheAge(fetched) === 'expired')) {
     await gzip.body.cancel();

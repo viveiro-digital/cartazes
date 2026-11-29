@@ -14,6 +14,7 @@ const search = document.querySelector('#lookup-search');
 const query = document.querySelector('#lookup-query');
 const results = document.querySelector('#lookup-results');
 const status = document.querySelector('#lookup-status');
+const attribution = document.querySelector('#tmdb-credit');
 const warning = document.querySelector('#lookup-warning');
 const manual = document.querySelector('#lookup-manual');
 const fields = document.querySelector('#film-fields');
@@ -54,6 +55,7 @@ manual.addEventListener('click', () => {
   year.required = directors.required = true;
   status.textContent = '';
   results.replaceChildren();
+  attribution.hidden = true;
   searchId++;
   openFields();
 });
@@ -71,6 +73,7 @@ async function load() {
 query.addEventListener('input', () => {
   searchId++;
   results.replaceChildren();
+  attribution.hidden = true;
   status.textContent = '';
 });
 search.addEventListener('submit', async event => {
@@ -79,6 +82,7 @@ search.addEventListener('submit', async event => {
   const literal = query.value.trim();
   const key = normalizeTitle(literal);
   results.replaceChildren();
+  attribution.hidden = true;
   status.textContent = '';
   warning.textContent = '';
   if (!literal) {
@@ -123,6 +127,7 @@ search.addEventListener('submit', async event => {
           if (fetched && cacheAge(fetched) === 'expired') {
             dataset = undefined;
             results.replaceChildren();
+            attribution.hidden = true;
             status.textContent = 'A Base de apoio venceu. Use o cadastro manual ou busque após a atualização.';
             query.focus();
             return;
@@ -157,6 +162,7 @@ search.addEventListener('submit', async event => {
           directors.required = row.directors.length > 0;
           status.textContent = row.title + ' selecionado.' + (path ? ' Link do TMDB preenchido.' : '');
           results.replaceChildren();
+          attribution.hidden = true;
           openFields();
           if (path) form.elements.image_url.focus();
         }
@@ -202,7 +208,8 @@ search.addEventListener('submit', async event => {
       return item;
     }));
     status.textContent = matches.length === 1 ? '1 resultado.' : matches.length + ' resultados.';
-    if (matches.some(row => row.poster_suggestions.length)) {
+    attribution.hidden = !matches.some((row, index) => !existing[index] && row.poster_suggestions.length);
+    if (!attribution.hidden) {
       status.textContent += ' Sugestões do TMDB. Procure a mesma peça na fonte original primeiro.';
     }
   } catch (error) {
