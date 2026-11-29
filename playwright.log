@@ -1,0 +1,33 @@
+{
+  browser: '158.0.8127.37',
+  profile: 'Playwright Pixel 5, Chromium com CPU 4× mais lenta, rede local',
+  viewport: { width: 393, height: 727 },
+  deviceScaleFactor: 2.75,
+  entries: 10000,
+  indexBytes: 4885681,
+  indexGzipBytes: 151791,
+  initialCards: 48,
+  color: {
+    samplesMs: [
+      67.6, 49.4, 47.7, 52.3,
+      53.7, 47.5, 49.9, 49.8,
+      47.7, 51.2,   53, 48.1,
+        51, 49.2, 65.3, 51.9,
+      51.9, 50.4, 51.1, 49.6
+    ],
+    medianMs: 50.7,
+    p95Ms: 65.3,
+    maxMs: 67.6
+  },
+  search: {
+    samplesMs: [
+      33.6, 31.2, 32.5,   36, 34.2,
+      32.7, 33.9, 35.7, 35.2, 32.7,
+      34.3, 32.4, 34.6, 33.5, 33.7,
+        33,   34, 33.4, 33.7, 32.5
+    ],
+    medianMs: 33.7,
+    p95Ms: 35.7,
+    maxMs: 36
+  }
+}
