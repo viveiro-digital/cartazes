@@ -42,7 +42,8 @@ export async function lookupUpload(request: Request, env: LookupEnv) {
   if (!isRecords && storedChecksum(await bucket.head(recordsKey)) !== version) return reply(409);
   const key = isRecords ? recordsKey : versionKey(version, 'gzip');
   try {
-    if (!await storeVerified(bucket, key, fixedUpload(size, request.body), size, digest)) return reply(409);
+    // Reenviar a versão ativa permite completar os checksums das Bases antigas.
+    if (!await storeVerified(bucket, key, fixedUpload(size, request.body), size, digest, {}, true)) return reply(409);
   } catch (error) {
     if (checksumError(error)) return reply(422);
     throw error;

@@ -13,6 +13,7 @@ export function checksumError(error: unknown) {
 export async function storeVerified(
   bucket: R2Bucket, key: string, stream: ReadableStream, size: number, sha256: string,
   metadata: { httpMetadata?: R2Object['httpMetadata']; customMetadata?: Record<string, string> } = {},
+  allowUnmarkedLegacy = false,
 ) {
   const existing = await bucket.head(key);
   const digest = storedChecksum(existing);
@@ -21,7 +22,8 @@ export async function storeVerified(
     return digest === sha256 && existing?.size === size;
   }
   // An older object can gain a native checksum when the trusted writer resends its bytes.
-  if (existing && (existing.size !== size || existing.customMetadata?.sha256 !== sha256)) {
+  if (existing && (existing.size !== size ||
+      ((existing.customMetadata?.sha256 || !allowUnmarkedLegacy) && existing.customMetadata?.sha256 !== sha256))) {
     void stream.cancel().catch(() => {});
     return false;
   }
