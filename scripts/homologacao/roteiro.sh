@@ -65,6 +65,34 @@ SITE_URL=$SITE_URL EDITOR_URL=$EDITOR_URL OUT=$out ARCHIVE_SQLITE=$checkout/data
   MASTERS_S3_ENDPOINT=https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com MASTERS_BUCKET=$BUCKET_PREFIX-masters \
   node "$here/site.mjs" | tee "$out/site.log" || status=1
 
+echo '# Curadoria: Créditos, direitos e Coleção'
+EDITOR_URL=$EDITOR_URL HOMOLOG_EMAIL=$HOMOLOG_EMAIL HOMOLOG_PASSWORD_FILE=$HOMOLOG_DIR/secrets/password \
+  OUT=$out node "$here/curadoria.mjs" colecao | tee "$out/curadoria-colecao.log" || status=1
+cli > "$out/publish-colecao.log" 2>&1 || status=1
+tail -1 "$out/publish-colecao.log"
+SITE_URL=$SITE_URL ARCHIVE_SQLITE=$checkout/data/archive.sqlite EXPORT_DIR=$checkout/data \
+  OUT=$out node "$here/publicado.mjs" colecao | tee "$out/publicado-colecao.log" || status=1
+
+echo '# Retirada com exclusão da Matriz cancelada'
+cp "$checkout/data/archive.sqlite" "$HOMOLOG_DIR/archive-antes-retirada.sqlite"
+withdrawn_master=$(sqlite3 "$HOMOLOG_DIR/archive-antes-retirada.sqlite" "SELECT json_extract(r.master, '$.sha256') FROM reproductions r
+  JOIN posters p ON p.id = r.poster_id JOIN films f ON f.id = p.film_id WHERE f.title = '${RETIRAR_TITULO:-Filme Sintético 02}'")
+EDITOR_URL=$EDITOR_URL HOMOLOG_EMAIL=$HOMOLOG_EMAIL HOMOLOG_PASSWORD_FILE=$HOMOLOG_DIR/secrets/password \
+  OUT=$out node "$here/curadoria.mjs" retirada | tee "$out/curadoria-retirada.log" || status=1
+cli > "$out/publish-retirada.log" 2>&1 || status=1
+tail -1 "$out/publish-retirada.log"
+SITE_URL=$SITE_URL ARCHIVE_SQLITE=$checkout/data/archive.sqlite EXPORT_DIR=$checkout/data \
+  ARCHIVE_ANTES=$HOMOLOG_DIR/archive-antes-retirada.sqlite \
+  OUT=$out node "$here/publicado.mjs" retirada | tee "$out/publicado-retirada.log" || status=1
+if [ -n "$withdrawn_master" ] && curl -fsS -H @- "$EDITOR_URL/api/publication/masters" \
+     <<< "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" | grep -q "$withdrawn_master" &&
+   compgen -G "$HOMOLOG_DIR/masters/$withdrawn_master.*" > /dev/null; then
+  echo 'ok   Matriz do Cartaz retirado preservada após o cancelamento' | tee "$out/retirada-matriz.log"
+else
+  echo 'FAIL Matriz do Cartaz retirado preservada após o cancelamento' | tee "$out/retirada-matriz.log"
+  status=1
+fi
+
 echo '# CLI de manutenção'
 CHECKOUT=$checkout SITE_URL=$SITE_URL EDITOR_URL=$EDITOR_URL MASTERS=$HOMOLOG_DIR/masters \
   LOOKUP_GZ=$HOMOLOG_DIR/lookup.json.gz OUT=$out CPB=B0300003200000 FILM_TITLE='Macunaíma' \
@@ -74,4 +102,5 @@ CHECKOUT=$checkout SITE_URL=$SITE_URL EDITOR_URL=$EDITOR_URL MASTERS=$HOMOLOG_DI
 kill $tail_pid 2>/dev/null
 node "$here/cpu.mjs" "$HOMOLOG_DIR/tail-editor.jsonl" "$HOMOLOG_DIR/editor.json" > "$out/cpu-editor.log" || status=1
 head -4 "$out/cpu-editor.log"
+grep -E '"over_limit":[1-9]' "$out/cpu-editor.log"
 exit $status

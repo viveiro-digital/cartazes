@@ -1,6 +1,6 @@
 # Homologação hospedada por lote
 
-Roteiro único para ensaiar a `main` num ambiente Cloudflare de homologação, com dados sintéticos e as chaves oficiais de teste do Turnstile. Ele cobre o editor (login, Base de apoio, cadastro por upload e por link, design com “Outro” e nota), a Publicação pela CLI, o site publicado (galeria paginada, página do Filme, Open Graph, sitemap, `/id/`, `noindex`, `robots.txt`, cabeçalhos), a manutenção (`derivatives --all`, `backup`, `fixity`, `lookup diff`) e o tempo de CPU do editor pelo `wrangler tail`.
+Roteiro único para ensaiar a `main` num ambiente Cloudflare de homologação, com dados sintéticos e as chaves oficiais de teste do Turnstile. Ele cobre o editor (login, Base de apoio, cadastro por upload e por link, design com “Outro” e nota), a Publicação pela CLI, o site publicado (galeria paginada, página do Filme, Open Graph, sitemap, `/id/`, `noindex`, `robots.txt`, cabeçalhos), a curadoria (Créditos e página do Agente, direitos visíveis, Coleções e Retirada), a galeria com busca e filtro de cor, a Paleta e os Derivados da receita A, a manutenção (`derivatives --all`, Matrizes no R2 com e sem o HD, `backup`, `cleanup-masters`, `fixity`, `lookup diff`) e o tempo de CPU do editor pelo `wrangler tail`.
 
 | Arquivo | Papel |
 | --- | --- |
@@ -9,10 +9,13 @@ Roteiro único para ensaiar a `main` num ambiente Cloudflare de homologação, c
 | `fixtures.mjs` | Gera os Cartazes sintéticos (um JPEG com EXIF e GPS falsos, um PNG para o link e os de preenchimento) |
 | `editor.mjs` | Playwright no editor, com asserções e capturas |
 | `site.mjs` | Playwright e HTTP no site e no editor |
-| `cli.sh` | CPB literal, Matriz, `derivatives --all`, `backup`, `fixity`, `lookup diff`, buckets e MDN HTTP Observatory |
+| `curadoria.mjs` | Playwright no editor: `colecao` registra Créditos, direitos e uma Coleção reordenada; `retirada` retira um Cartaz, recusa a exclusão da Matriz sem confirmação, confirma e cancela o pedido |
+| `publicado.mjs` | Site depois de cada etapa da curadoria: `colecao` confere Coleção (ordem, assinatura, `/id/`, nenhum nome de pessoa), direitos, Créditos, página do Agente, galeria (prefixo, erro de digitação, Crédito, `?cor=` e `?familia=`, corte 0,10, JSON só no primeiro uso), Paleta e receita A; `retirada` confere aviso 200 com `noindex`, Derivados 404 e a ausência na galeria, na busca, na Coleção, no sitemap e no export |
+| `curadoria-dados.mjs` | Nomes e textos sintéticos compartilhados pelos dois roteiros |
+| `cli.sh` | CPB literal, Matriz, `derivatives --all`, Matrizes preservadas no R2 sem o HD, `backup`, `fixity`, `cleanup-masters` com o HD sintético, `lookup diff`, buckets e MDN HTTP Observatory |
 | `lookup-16mib.mjs` | Monta uma Base sintética com exatamente 16 MiB descomprimidos para medir o PUT no limite |
-| `cpu.mjs` | Resume o `wrangler tail` por rota e falha se o máximo observado superar 10 ms |
-| `cpu-editor.mjs` | Mede todas as rotas no prefixo descartável `cartazes-cpu-lote*`, exige cinco amostras por cenário e aplica o limite de 10 ms |
+| `cpu.mjs` | Resume o `wrangler tail` por rota (mediana, máximo, amostras dentro e acima de 10 ms) e falha se o máximo superar 10 ms |
+| `cpu-editor.mjs` | Mede todas as rotas num ambiente descartável `cartazes-cpu-*` ou `<lote>-cpu`, exige cinco amostras por cenário e aplica o limite de 10 ms |
 
 ## Ambiente
 
@@ -54,6 +57,8 @@ PLAYWRIGHT_CORE=<pasta do pacote playwright-core> CHROME="/Applications/Google C
 OBSERVATORY=1 bash scripts/homologacao/roteiro.sh
 ```
 
+Depois da primeira Publicação, o roteiro executa `curadoria.mjs colecao`, publica, executa `publicado.mjs colecao`, guarda uma cópia do export em `$HOMOLOG_DIR/archive-antes-retirada.sqlite`, executa `curadoria.mjs retirada`, publica de novo e executa `publicado.mjs retirada`. O Cartaz retirado é `Filme Sintético 02`; para outro, defina `RETIRAR_TITULO`. O `cli.sh` só passa se a Publicação e um `cleanup-masters` sem HD preservarem todas as entradas no R2 e se, com a imagem APFS montada, o UUID configurado e o `backup` conferido, o `cleanup-masters` esvaziar `uploads/` e `masters/` no bucket. A imagem é desmontada e apagada ao sair.
+
 `OBSERVATORY=1` envia os hostnames do site e do editor ao MDN HTTP Observatory. As capturas, os logs e os JSON de resultado ficam em `$HOMOLOG_DIR/out`. Antes de publicar as evidências, confira que nenhum log contém token ou IP. O `tail-editor.jsonl` bruto tem IPs e não deve ser publicado: publique só `cpu-editor.log`.
 
-Para o ensaio dedicado, execute `cpu-editor.mjs` com `HOMOLOG_DIR` e o token no comando, conforme o cabeçalho do script. O ensaio usa uma Base de 16 MiB e uma Matriz de 40 MP. Com Access desligado, o custo conhecido do PBKDF2 em `POST /entrar` gera um aviso. Todas as outras rotas continuam sujeitas ao máximo de 10 ms. Defina `CPU_SAMPLES_PATH` para guardar a ordem e a CPU de cada amostra sem IPs nem cabeçalhos.
+Para o ensaio dedicado, monte um segundo ambiente, por exemplo `ambiente.sh cartazes-lote2-cpu` com outro `HOMOLOG_DIR` e outro checkout, e execute `cpu-editor.mjs` com esse `HOMOLOG_DIR` e o token no comando, conforme o cabeçalho do script. Desmonte-o ao final. O ensaio usa uma Base de 16 MiB e uma Matriz de 40 MP. Com Access desligado, o custo conhecido do PBKDF2 em `POST /entrar` gera um aviso. Todas as outras rotas continuam sujeitas ao máximo de 10 ms. Defina `CPU_SAMPLES_PATH` para guardar a ordem e a CPU de cada amostra sem IPs nem cabeçalhos.
