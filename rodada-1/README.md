@@ -14,6 +14,8 @@ Os tempos medem até o quadro após a atualização da lista. O caminho Limpar �
 
 O roteiro funcional registrou as amostras visuais, os nomes acessíveis das etiquetas, a mensagem de limite, a remoção sem envio do rascunho de busca e a recuperação de erro. A árvore de acessibilidade foi inspecionada pelo Chromium.
 
+O roteiro de regressão do ticket 09 passou com p95 de 70,9 ms para uma cor e 68,6 ms para busca textual. A primeira busca textual da série após o uso de cor levou 233,7 ms, incluindo a construção do índice de texto sob demanda.
+
 ## Reproduzir
 
 Use o ambiente local descrito no README da raiz desta branch. Execute `scripts/homologacao/galeria-cores-desempenho.mjs` com `SITE_URL`, `OUT` e `PLAYWRIGHT_CORE`. Para repetir a linha de base, sirva um build do SHA inicial e execute o mesmo roteiro com `BASELINE=1`.

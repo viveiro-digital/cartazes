@@ -1,0 +1,312 @@
+{
+  "browser": "158.0.8127.37",
+  "profile": "Playwright Pixel 5, Chromium com CPU 4× mais lenta, rede local",
+  "viewport": {
+    "width": 393,
+    "height": 727
+  },
+  "deviceScaleFactor": 2.75,
+  "entries": 10000,
+  "index": {
+    "raw": 3142973,
+    "gzip": 748543
+  },
+  "cards": {
+    "raw": 8479418,
+    "gzip": 3110110
+  },
+  "cold": [
+    {
+      "controlsReadyMs": 124.1,
+      "firstResultMs": 443.1,
+      "longTasksMs": [
+        88,
+        213
+      ],
+      "requests": [
+        {
+          "path": "/gallery-cards.json",
+          "durationMs": 90.8,
+          "encodedBodyBytes": 8479418
+        },
+        {
+          "path": "/gallery-index.json",
+          "durationMs": 10.5,
+          "encodedBodyBytes": 3142973
+        }
+      ],
+      "shell": [
+        {
+          "path": "/",
+          "raw": 28184,
+          "gzip": 6349
+        },
+        {
+          "path": "/_astro/Page.Dpkp-mvS.css",
+          "raw": 1098,
+          "gzip": 530
+        },
+        {
+          "path": "/_astro/PosterImage.BoGD1K1F.css",
+          "raw": 71,
+          "gzip": 91
+        },
+        {
+          "path": "/_astro/Gallery.CLpe2mq9.css",
+          "raw": 2817,
+          "gzip": 761
+        },
+        {
+          "path": "/_astro/Gallery.astro_astro_type_script_index_0_lang.5Lk8pMam.js",
+          "raw": 25380,
+          "gzip": 10114
+        }
+      ]
+    },
+    {
+      "controlsReadyMs": 117.1,
+      "firstResultMs": 408.5,
+      "longTasksMs": [
+        80,
+        60,
+        197
+      ],
+      "requests": [
+        {
+          "path": "/gallery-cards.json",
+          "durationMs": 36.8,
+          "encodedBodyBytes": 8479418
+        },
+        {
+          "path": "/gallery-index.json",
+          "durationMs": 9.8,
+          "encodedBodyBytes": 3142973
+        }
+      ],
+      "shell": [
+        {
+          "path": "/",
+          "raw": 28184,
+          "gzip": 6349
+        },
+        {
+          "path": "/_astro/Page.Dpkp-mvS.css",
+          "raw": 1098,
+          "gzip": 530
+        },
+        {
+          "path": "/_astro/PosterImage.BoGD1K1F.css",
+          "raw": 71,
+          "gzip": 91
+        },
+        {
+          "path": "/_astro/Gallery.CLpe2mq9.css",
+          "raw": 2817,
+          "gzip": 761
+        },
+        {
+          "path": "/_astro/Gallery.astro_astro_type_script_index_0_lang.5Lk8pMam.js",
+          "raw": 25380,
+          "gzip": 10114
+        }
+      ]
+    },
+    {
+      "controlsReadyMs": 108.4,
+      "firstResultMs": 412.7,
+      "longTasksMs": [
+        86,
+        198
+      ],
+      "requests": [
+        {
+          "path": "/gallery-cards.json",
+          "durationMs": 86.8,
+          "encodedBodyBytes": 8479418
+        },
+        {
+          "path": "/gallery-index.json",
+          "durationMs": 9.9,
+          "encodedBodyBytes": 3142973
+        }
+      ],
+      "shell": [
+        {
+          "path": "/",
+          "raw": 28184,
+          "gzip": 6349
+        },
+        {
+          "path": "/_astro/Page.Dpkp-mvS.css",
+          "raw": 1098,
+          "gzip": 530
+        },
+        {
+          "path": "/_astro/PosterImage.BoGD1K1F.css",
+          "raw": 71,
+          "gzip": 91
+        },
+        {
+          "path": "/_astro/Gallery.CLpe2mq9.css",
+          "raw": 2817,
+          "gzip": 761
+        },
+        {
+          "path": "/_astro/Gallery.astro_astro_type_script_index_0_lang.5Lk8pMam.js",
+          "raw": 25380,
+          "gzip": 10114
+        }
+      ]
+    },
+    {
+      "controlsReadyMs": 117.9,
+      "firstResultMs": 423.5,
+      "longTasksMs": [
+        87,
+        205
+      ],
+      "requests": [
+        {
+          "path": "/gallery-cards.json",
+          "durationMs": 89.8,
+          "encodedBodyBytes": 8479418
+        },
+        {
+          "path": "/gallery-index.json",
+          "durationMs": 9.9,
+          "encodedBodyBytes": 3142973
+        }
+      ],
+      "shell": [
+        {
+          "path": "/",
+          "raw": 28184,
+          "gzip": 6349
+        },
+        {
+          "path": "/_astro/Page.Dpkp-mvS.css",
+          "raw": 1098,
+          "gzip": 530
+        },
+        {
+          "path": "/_astro/PosterImage.BoGD1K1F.css",
+          "raw": 71,
+          "gzip": 91
+        },
+        {
+          "path": "/_astro/Gallery.CLpe2mq9.css",
+          "raw": 2817,
+          "gzip": 761
+        },
+        {
+          "path": "/_astro/Gallery.astro_astro_type_script_index_0_lang.5Lk8pMam.js",
+          "raw": 25380,
+          "gzip": 10114
+        }
+      ]
+    },
+    {
+      "controlsReadyMs": 116.4,
+      "firstResultMs": 420,
+      "longTasksMs": [
+        85,
+        202
+      ],
+      "requests": [
+        {
+          "path": "/gallery-cards.json",
+          "durationMs": 87.1,
+          "encodedBodyBytes": 8479418
+        },
+        {
+          "path": "/gallery-index.json",
+          "durationMs": 10.4,
+          "encodedBodyBytes": 3142973
+        }
+      ],
+      "shell": [
+        {
+          "path": "/",
+          "raw": 28184,
+          "gzip": 6349
+        },
+        {
+          "path": "/_astro/Page.Dpkp-mvS.css",
+          "raw": 1098,
+          "gzip": 530
+        },
+        {
+          "path": "/_astro/PosterImage.BoGD1K1F.css",
+          "raw": 71,
+          "gzip": 91
+        },
+        {
+          "path": "/_astro/Gallery.CLpe2mq9.css",
+          "raw": 2817,
+          "gzip": 761
+        },
+        {
+          "path": "/_astro/Gallery.astro_astro_type_script_index_0_lang.5Lk8pMam.js",
+          "raw": 25380,
+          "gzip": 10114
+        }
+      ]
+    }
+  ],
+  "initialCards": 12,
+  "batchSize": 48,
+  "color": {
+    "samplesMs": [
+      65.3,
+      69.9,
+      66.6,
+      69.7,
+      70,
+      69.4,
+      67.7,
+      69.2,
+      68,
+      86.1,
+      68.2,
+      64.5,
+      64,
+      68.4,
+      66.4,
+      69.5,
+      62.7,
+      70.9,
+      67.4,
+      66.9
+    ],
+    "medianMs": 68.1,
+    "p95Ms": 70.9,
+    "maxMs": 86.1
+  },
+  "search": {
+    "samplesMs": [
+      233.7,
+      64.8,
+      65.8,
+      64.3,
+      66.7,
+      68.6,
+      64.4,
+      66.4,
+      66.7,
+      67.9,
+      64.4,
+      66.7,
+      64.8,
+      67.8,
+      64.8,
+      66.9,
+      64.8,
+      66.4,
+      66.9,
+      64.5
+    ],
+    "medianMs": 66.4,
+    "p95Ms": 68.6,
+    "maxMs": 233.7
+  }
+}
