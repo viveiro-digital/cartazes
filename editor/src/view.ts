@@ -40,6 +40,9 @@ export function page(content: string, loggedIn = false) {
   legend { padding: 0; font-size: 1.125rem; font-weight: 700; }
   .fields { display: grid; gap: 1rem; border-block-start: 1px solid; padding-block-start: .75rem; margin-block-start: .4rem; }
   .field { min-inline-size: 0; }
+  .image-choice { display: grid; gap: .65rem; }
+  .image-choice .hint { overflow-wrap: anywhere; }
+  .choice-divider { font-size: .9rem; font-weight: 600; }
   .login .field { margin-block: 1rem; }
   label { display: block; font-weight: 600; margin-block-end: .25rem; }
   input, textarea, button { font: inherit; font-size: max(1rem, 1em); }
@@ -98,7 +101,8 @@ ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}<
 
 export function editorPage(posters: PosterRow[], token: string, data: Record<string, unknown> = {},
   errors: Record<string, string[] | undefined> = {}, saved = false, message = '') {
-  const firstError = Object.keys(errors)[0];
+  const firstError = Object.keys(errors).find(name => errors[name]?.length);
+  const reselectFile = Boolean((firstError || message) && data.image_file instanceof File);
   function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
     const error = errors[name]?.[0];
     const description = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ');
@@ -124,7 +128,6 @@ ${saved && !firstError && !message ? '<p class="notice" role="status" tabindex="
 <a class="queue-link" href="#fila">${count} ${pending === 1 ? 'cartaz aguardando publicação' : 'cartazes aguardando publicação'}</a>
 </div>
 ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
-${(firstError || message) && data.image_file instanceof File ? '<p class="notice">Selecione o arquivo novamente antes de salvar.</p>' : ''}
 <form aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data" autocomplete="off">
 <fieldset><legend>Filme</legend><div class="fields film-fields">
 ${field('title', 'Título do filme', 'required maxlength="300"')}
@@ -132,15 +135,19 @@ ${field('year', 'Ano', 'required inputmode="numeric" pattern="[0-9]{4}" maxlengt
 ${field('directors', 'Direção', 'required maxlength="500" rows="2"', 'Um nome por linha.', true)}
 </div></fieldset>
 <fieldset><legend>Imagem</legend><div class="fields">
-<p class="hint">Escolha um arquivo ou cole o link da imagem.</p>
-${field('image_file', 'Arquivo', 'type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,image/jpeg,image/png,image/tiff,image/webp"', 'JPEG, PNG, TIFF ou WebP de até 10 MiB.')}
-${field('image_url', 'Link da imagem', 'type="url" maxlength="2048"', 'Use um endereço HTTPS.')}
-${field('source_name', 'Fonte do cartaz', 'required maxlength="300"', 'Nome do acervo, coleção ou outra fonte que identifica o cartaz.')}
+<div class="image-choice">
+<p>Preencha uma das opções abaixo.</p>
+${field('image_file', 'Arquivo da imagem', 'type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,image/jpeg,image/png,image/tiff,image/webp"',
+  reselectFile ? 'Selecione o arquivo novamente. Use JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.' : 'JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.')}
+<p class="choice-divider">ou</p>
+${field('image_url', 'Link da imagem', 'type="url" maxlength="2048" spellcheck="false" autocapitalize="none"', 'Use um endereço HTTPS.')}
+</div>
+${field('source_name', 'Fonte do cartaz', 'required maxlength="300"', 'Nome do acervo, coleção ou outra fonte.')}
 ${field('source_url', 'Link da fonte (opcional)', 'type="url" maxlength="2048"')}
 </div></fieldset>
 <fieldset><legend>Ficha pública</legend><div class="fields">
 ${field('caption', 'Legenda', 'required maxlength="1000" rows="2"', '', true)}
-${field('alt_text', 'Descrição visual', 'required maxlength="1000" rows="3"', 'Descreva o que aparece no cartaz para quem usa leitor de tela.', true)}
+${field('alt_text', 'Descrição visual', 'required maxlength="1000" rows="3"', 'Descreva o que aparece no cartaz.', true)}
 </div></fieldset>
 <button type="submit">Marcar para publicar</button>
 </form>
