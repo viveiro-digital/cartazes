@@ -23,6 +23,7 @@ interface FilmRow {
   poster_year: number | null;
   alt_text: string;
   rights_statement: string;
+  rights_statement_uri: string | null;
   rights_holder: string | null;
   reproduction_credit: string | null;
   derivatives: string;
@@ -90,7 +91,7 @@ export function readFilms(includeAdditional = false) {
   const { db, version } = openArchive();
   try {
     const rows = db.prepare(`SELECT p.id AS poster_id, f.slug, f.public_id, f.title, f.alt_titles, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
-        p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_holder, p.design,
+        p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_statement_uri, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1

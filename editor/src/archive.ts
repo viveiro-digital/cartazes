@@ -14,6 +14,7 @@ import { existingFilm } from './lookup.ts';
 export interface PosterRow {
   id: string;
   reproduction_id: string;
+  film_id: string;
   color: string;
   title: string;
   year: number | null;
@@ -29,7 +30,7 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT p.id, r.id AS reproduction_id, r.color, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
+    SELECT p.id, r.id AS reproduction_id, r.color, f.id AS film_id, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
            p.editorial_status, p.withdrawn_at, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
@@ -71,9 +72,9 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime }, customMetadata: { sha256 }, sha256 });
     }
     await db.batch([
-      db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(filmId, publicId, input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors),
+      db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, alt_titles, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(filmId, publicId, input.title, normalizeTitle(input.title), JSON.stringify(input.alt_titles), input.year, JSON.stringify(input.directors),
           input.year !== null && lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
           lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
       ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)

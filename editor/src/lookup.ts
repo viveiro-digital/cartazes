@@ -9,7 +9,6 @@ import { respond } from './http.ts';
 import { boundedBytes } from './input.ts';
 import { fixedUpload } from './fixed-upload.ts';
 import { checksumError, storedChecksum, storeVerified } from './r2.ts';
-import { filmPage } from './view.ts';
 
 export interface LookupEnv {
   DB: D1Database;
@@ -116,15 +115,6 @@ export async function existingFilm(db: D1Database, record: LookupIdentity & { ti
     ) ORDER BY id
   `).bind(record.year).all<{ id: string; title: string }>();
   return legacy.results.find(candidate => normalizeTitle(candidate.title) === record.title_normalized)?.id;
-}
-
-export async function showFilm(db: D1Database, filmId: string) {
-  const film = await db.prepare(`
-    SELECT f.title, f.year, f.directors, e.external_id AS cpb, p.caption, p.id AS poster_id
-    FROM films f LEFT JOIN external_ids e ON e.film_id = f.id AND e.source = 'ancine'
-    LEFT JOIN posters p ON p.film_id = f.id AND p.is_primary = 1 WHERE f.id = ?
-  `).bind(filmId).first<Parameters<typeof filmPage>[0]>();
-  return film ? respond(filmPage(film)) : respond('Filme não encontrado.', 404);
 }
 
 export async function lookupMatches(request: Request, db: D1Database) {

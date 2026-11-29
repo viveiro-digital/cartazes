@@ -59,8 +59,8 @@ try {
   const image = artwork.image;
   assert.equal(image.creditText, 'Arquivo sintético');
   assert.equal(image.copyrightNotice, 'Detentora sintética');
-  assert.equal(image.acquireLicensePage, url('/sobre/#correcao-ou-retirada'));
-  assert.equal(image.usageInfo, 'https://rightsstatements.org/vocab/InC/1.0/');
+  assert.equal(await page.getByRole('link', { name: 'Pedir correção ou retirada' }).getAttribute('href'), '/sobre/#correcao-ou-retirada');
+  assert.equal(image.acquireLicensePage, undefined);
   assert.equal(image.license, undefined);
   assert.ok((await page.request.get(image.contentUrl)).ok());
 
@@ -71,8 +71,7 @@ try {
   const selection = await assertPage('04-colecao', collection);
   const unevaluated = selection.image[1];
   assert.equal(unevaluated.creditText, 'Arquivo sintético');
-  assert.equal(unevaluated.acquireLicensePage, image.acquireLicensePage);
-  for (const key of ['usageInfo', 'copyrightNotice', 'license']) assert.equal(unevaluated[key], undefined);
+  for (const key of ['acquireLicensePage', 'copyrightNotice', 'license']) assert.equal(unevaluated[key], undefined);
   await page.getByRole('link', { name: title, exact: true }).press('Enter');
   assert.equal(page.url(), url(film));
 

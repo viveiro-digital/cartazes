@@ -5,7 +5,7 @@ import { rightsStatement } from '@cartazes/publication/rights';
 import { designEntries, publicDesign, readDesign } from '@cartazes/publication/design';
 import Page from '../layouts/Page.astro';
 import { agentPath, collectionPath, filmPath, permanentPath, type PublishedFilm, type readCollections } from '../lib/archive.ts';
-import { creditedImages, rightsContactPath } from '../lib/image-metadata.ts';
+import { imageMetadata, rightsContactPath } from '../lib/image-metadata.ts';
 import { galleryPath, posterAnchor } from '../lib/gallery.ts';
 
 interface Props {
@@ -42,7 +42,7 @@ const structuredData = site && {
   url: new URL(filmPath(film.slug), site).href,
   name: `Cartaz de ${film.title}`,
   description: film.caption,
-  image: creditedImages([film], site)[0] ?? new URL(`/${film.poster.path}`, site).href,
+  image: imageMetadata(film, site),
   dateCreated: film.poster_year == null ? undefined : String(film.poster_year),
   creator: creators.length ? creators : undefined,
   about: {

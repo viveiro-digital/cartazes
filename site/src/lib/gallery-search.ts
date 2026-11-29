@@ -37,7 +37,7 @@ function scorePalette(palette: Swatch[], target: Oklab, cutoff: number) {
 
 // Common sequel numerals I–XXXIX. A final token avoids interpreting words such as “mix”.
 const romanValues: Record<string, number> = { i: 1, v: 5, x: 10 };
-function titleQuery(text: string) {
+function equivalentTitle(text: string) {
   return text.replace(/^(?:o|a|os|as|um|uma|uns|umas) (?=\S)/, '')
     .replace(/(?:^| )((?:x{1,3}(?:ix|iv|v?i{0,3})|ix|iv|v?i{1,3}|v))$/, (ending, roman: string) => {
       const values = [...roman].map(letter => romanValues[letter]);
@@ -56,13 +56,13 @@ export function createGallerySearch(entries: GalleryEntry[]) {
       });
       search.addAll(entries.map(([, title, , directors, , , credits, altTitles], id) => {
         const titles = [title, ...(altTitles ?? [])];
-        const aliases = new Set(titles.flatMap(value => [value, titleQuery(value)]));
+        const aliases = new Set(titles.flatMap(value => [value, equivalentTitle(value)]));
         aliases.delete(title);
         return { id, title, directors, credits, aliases: [...aliases].join(' ') };
       }));
     }
     const hits = search.search(text).map(({ id }) => id as number);
-    const equivalent = titleQuery(text);
+    const equivalent = equivalentTitle(text);
     return equivalent === text ? hits : [...new Set([
       ...hits, ...search.search(equivalent, { fields: ['title', 'aliases'] }).map(({ id }) => id as number),
     ])];
