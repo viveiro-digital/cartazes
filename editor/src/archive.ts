@@ -1,4 +1,5 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import { tmdbImageOrigin } from '@cartazes/lookup';
 import type { LookupRecord } from '@cartazes/lookup';
 import { normalizeTitle } from '@cartazes/normalize';
 import { defaultRightsStatement } from '@cartazes/publication/rights';
@@ -58,6 +59,10 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
   const uploadKey = staged || bytes ? `uploads/${reproductionId}` : null;
+  const fromTmdb = URL.parse(input.image_url)?.hostname === new URL(tmdbImageOrigin).hostname;
+  const snapshot = lookup && JSON.stringify({
+    ...lookup, poster_suggestions: [], tmdb_fetched_at: undefined,
+  });
   const draft = input.year === null || !input.directors.length;
 
   try {
@@ -75,10 +80,13 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, alt_titles, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(filmId, publicId, input.title, normalizeTitle(input.title), JSON.stringify(input.alt_titles), input.year, JSON.stringify(input.directors),
-          input.year !== null && lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
-          lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
-      ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
-        VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
+          input.year !== null && lookup?.year === input.year ? (lookup.ids.ancine ? 'production' : 'release') : 'unknown', JSON.stringify(lookup?.countries ?? []),
+          lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? lookup.ids.ancine ? 'ancine' : 'wikidata' : 'unknown'),
+      ...(['ancine', 'wikidata'] as const).flatMap(source => {
+        const externalId = lookup?.ids[source];
+        return externalId ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
+          VALUES (?, ?, ?, ?, ?)`).bind(ulid(), filmId, source, externalId, snapshot)] : [];
+      }),
       db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, design, editorial_status, rights_statement, is_test)
         VALUES (?, ?, ?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, design, draft ? 'in_review' : 'published', defaultRightsStatement),
       db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
@@ -87,10 +95,10 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         .bind(id, `staging/${staged.id}`)] : []),
       db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
         VALUES (?, ?, 'other', ?, ?, '["identification"]')`).bind(ulid(), id, input.source_name, input.source_url || null),
-      db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
-        VALUES (?, ?, 'other', ?, ?, '["reproduction"]')`)
-        .bind(ulid(), reproductionId, input.image_url ? 'Procedência não identificada' : input.image_source_name,
-          input.image_url || input.image_source_url || null),
+      db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses, provenance)
+        VALUES (?, ?, 'other', ?, ?, '["reproduction"]', ?)`)
+        .bind(ulid(), reproductionId, fromTmdb ? 'tmdb' : input.image_url ? 'Procedência não identificada' : input.image_source_name,
+          fromTmdb ? tmdbImageOrigin : input.image_url || input.image_source_url || null, fromTmdb ? 'tmdb_api' : 'unknown'),
       ...(draft ? [db.prepare('DELETE FROM publication_queue WHERE poster_id = ?').bind(id)] : []),
     ]);
   } catch (error) {

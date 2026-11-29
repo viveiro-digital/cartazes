@@ -84,7 +84,7 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
     credits: `poster_id IN (${publishable})`,
     agents: `id IN (SELECT agent_id FROM credits WHERE agent_id IS NOT NULL AND poster_id IN (${publishable}))`,
-    external_ids: `source = 'ancine' AND film_id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
+    external_ids: `source IN ('ancine', 'wikidata') AND film_id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
   };
   const [, , ...results] = await db.batch<ArchiveRow>([
     db.prepare(`UPDATE OR IGNORE agents SET slug = slug_seed WHERE slug IS NULL AND ${scopes.agents}`),
@@ -340,7 +340,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const { results } = await db.prepare(`
       SELECT f.id AS film_id, f.title, e.source, e.external_id, e.snapshot
       FROM external_ids e JOIN films f ON f.id = e.film_id
-      WHERE e.source = 'ancine' ORDER BY e.source, e.external_id
+      WHERE e.source IN ('ancine', 'wikidata') ORDER BY e.source, e.external_id
     `).all();
     return respond(results);
   }

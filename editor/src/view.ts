@@ -50,6 +50,8 @@ export function page(content: string, loggedIn = false) {
   .lookup { margin-block-end: 1rem; }
   .lookup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
   .lookup-results li { margin-block: .65rem; overflow-wrap: anywhere; }
+  .lookup-results img { display: block; width: 3rem; height: 4.5rem; object-fit: contain; }
+  .lookup-results button:has(img) { margin: .25rem .25rem .25rem 0; }
   .lookup-results .meta { display: block; }
   .lookup-results button { background: #fff; color: #000; text-align: start; }
   [hidden] { display: none !important; }
@@ -272,7 +274,8 @@ ${lookupEnabled ? `<div class="lookup">
 <div class="lookup-actions"><button type="submit">Buscar</button>
 <button type="button" id="lookup-manual">Não encontrei</button></div>
 </form>
-<p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da ANCINE.' : ''}</p>
+<p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da Base de apoio.' : ''}</p>
+<p id="lookup-warning" role="status"></p>
 <ol id="lookup-results" class="lookup-results"></ol>
 </div>` : ''}
 <form id="poster-form" aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data" autocomplete="off">
@@ -287,6 +290,7 @@ ${alternateTitlesField(field)}
 <fieldset><legend>Imagem</legend><div class="fields">
 <div class="image-choice">
 <p>Preencha uma das opções abaixo.</p>
+${lookupEnabled ? '<p class="meta">Se reconheceu o Cartaz no TMDB, procure a mesma peça na fonte original (imprensa, site oficial, distribuidora ou acervo). Uma Reprodução do TMDB exige autorização antes da Publicação.</p>' : ''}
 ${field('image_file', 'Arquivo da imagem', 'type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,image/jpeg,image/png,image/tiff,image/webp"',
   reselectFile ? 'Selecione o arquivo novamente. Use JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.' : 'JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.')}
 ${field('image_source_name', 'Procedência do arquivo', 'maxlength="300"', 'Para arquivo, indique de quem ou de onde veio a imagem.')}

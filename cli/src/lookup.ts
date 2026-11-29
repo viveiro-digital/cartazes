@@ -1,7 +1,7 @@
 
 import { readFile, stat } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import { lookupSnapshot, maxLookupBytes, validateLookupRecords } from '@cartazes/lookup';
+import { cacheAge, lookupSnapshot, maxLookupBytes, validateLookupRecords } from '@cartazes/lookup';
 import { loadConfig } from './config.ts';
 import { sha256 } from './image.ts';
 
@@ -37,18 +37,26 @@ export async function diffLookup(args: string[]) {
     throw new Error(`O editor recusou a consulta dos snapshots (HTTP ${response.status}).`);
   }
   const links = await response.json() as LookupSnapshot[];
-  const current = new Map(records.map(record => [record.key, record]));
+  const current = new Map(records.flatMap(record => (['ancine', 'wikidata'] as const).flatMap(source => {
+    const id = record.ids[source];
+    return id ? [[source + ':' + id, record] as const] : [];
+  })));
   const lines: string[] = [];
   for (const link of links) {
     const key = `${link.source}:${link.external_id}`;
     const before = lookupSnapshot.parse(JSON.parse(link.snapshot));
-    if (before.key !== key) throw new Error(`Snapshot com vínculo divergente (${key}).`);
+    if ((link.source !== 'ancine' && link.source !== 'wikidata') || before.ids[link.source] !== link.external_id) throw new Error(`Snapshot com vínculo divergente (${key}).`);
     const after = current.get(key);
     const prefix = `${JSON.stringify(link.title)} (${link.film_id}) · ${key}`;
     if (!after) {
       lines.push(`${prefix} · Registro: ${JSON.stringify(before.title)} → ausente na Base de apoio`);
       continue;
     }
+    if (link.source === 'ancine' && before.ids.wikidata !== after.ids.wikidata) {
+      lines.push(`${prefix} · Wikidata: ${before.ids.wikidata ?? 'ausente'} → ${after.ids.wikidata ?? 'ausente'}`);
+    }
+    // Um registro misto tem dois vínculos e um snapshot. Compare campos uma vez se ainda estiverem unidos.
+    if (link.source === 'wikidata' && before.ids.ancine && current.get('ancine:' + before.ids.ancine) === after) continue;
     for (const [field, label] of sourceFields) {
       const previous = JSON.stringify(before[field]);
       const next = JSON.stringify(after[field]);
@@ -81,10 +89,13 @@ export async function uploadLookup(args: string[]) {
 
   const { compressed, bytes, records, version } = await readLookupFile(path);
   const gzipHash = sha256(compressed);
+  const fetched = records.flatMap(row => row.tmdb_fetched_at ?? []).sort()[0];
+  if (fetched && cacheAge(fetched) !== 'fresh') throw new Error('Renove o cache do TMDB antes de enviar a Base de apoio.');
   for (const [suffix, data] of [['/records', bytes], ['', compressed]] as const) {
     const response = await fetch(`${origin}/api/lookup/${version}${suffix}`, {
       method: 'PUT', body: new Uint8Array(data), redirect: 'error', signal: AbortSignal.timeout(60_000),
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'X-Gzip-SHA256': gzipHash },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'X-Gzip-SHA256': gzipHash,
+        ...(fetched ? { 'X-Lookup-TMDB-Fetched-At': fetched } : {}) },
     });
     await response.body?.cancel();
     if (!response.ok) throw new Error(`O editor recusou a Base de apoio (HTTP ${response.status}).`);
