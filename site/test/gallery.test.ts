@@ -46,8 +46,17 @@ test('the static site paginates ready posters and gives each film a way back to 
         .run(id, id, number === 14 ? 'Legenda de teste\r\nSegunda linha' : 'Legenda de teste', number === 16 ? 'draft' : 'published');
       db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color)
         VALUES (?, ?, 1, ?, ?, '{}')`).run(id, id, number === 15 ? 'pending' : 'ready', derivatives);
-      if (number === 13) db.prepare('UPDATE posters SET design = ? WHERE id = ?')
-        .run(JSON.stringify({ title_lettering: 'mao' }), id);
+      if (number === 13) {
+        db.prepare('UPDATE posters SET design = ? WHERE id = ?')
+          .run(JSON.stringify({ title_lettering: 'mao' }), id);
+        db.prepare('UPDATE reproductions SET color = ? WHERE id = ?').run(JSON.stringify({
+          palette: [
+            { hex: '#e1e1e1', proportion: .9998 },
+            { hex: '#6e4c53', proportion: .0002 },
+            { hex: '#111111', proportion: 0 },
+          ],
+        }), id);
+      }
     }
     db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
       'colecao', '0000020', 'ordem-curada', 'Ordem curada', 'Um texto curto.', JSON.stringify(['0000014', '0000013', '0000015']));
@@ -107,6 +116,9 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(film, /vocab\/CNE\/1.0\/[\s\S]*href="\/sobre\/"[\s\S]*<picture/);
     assert.match(film, /href="\/pagina\/2\/#cartaz-0000013"/);
     assert.match(film, /Letreiramento desenhado à mão/);
+    assert.match(film, /#6e4c53 · menos de 0,1%/);
+    assert.match(film, /#e1e1e1 · mais de 99,9%/);
+    assert.doesNotMatch(film, /#111111/);
     assert.match(film, /rel="canonical" href="https:\/\/cartazes\.example\/filmes\/filme-13\/"/);
     assert.match(film, /property="og:image" content="https:\/\/cartazes\.example\/p\/[a-f0-9]+\/share\.jpg"/);
     assert.doesNotMatch(film, /<script(?!\s+type="application\/ld\+json")/i);
