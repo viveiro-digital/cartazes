@@ -50,6 +50,16 @@ O modo local confirma a Publicação após o build. Para validar o HTTP, sirva o
 - O site lê `data/archive.sqlite` e verifica `archive_metadata.schema_version`. O dump `data/archive.sql` é determinístico e tem um INSERT por registro. Recrie o banco com `sqlite3 novo.sqlite < data/archive.sql`. O CSV derivado tem uma linha por Cartaz. O export inclui apenas Cartazes publicados com imagem pronta e exclui os caminhos de upload, erros, credenciais e dados EXIF.
 - `/id/<public_id>/` redireciona por meio de um mapa gerado no build. Toda resposta do Worker serve `X-Robots-Tag: noindex`, inclusive redirects, erros e Derivados. `/robots.txt` bloqueia todo o site.
 
+## Comparar a Base de apoio
+
+Use o gzip do [ETL](../etl/README.md) e a mesma configuração de acesso da Publicação:
+
+```sh
+cartazes lookup diff /caminho/para/lookup-ancine.json.gz
+```
+
+O relatório mostra a versão da Base e compara os campos da ANCINE pelo CPB literal de cada vínculo, inclusive em rascunhos. O título atual identifica o Filme no relatório. Os valores anteriores vêm do snapshot preservado na seleção. A comparação pode ser feita antes do upload e consulta o Acervo em modo de leitura.
+
 ## Contratos para os próximos tickets
 
 - **04** usa `@cartazes/normalize` para a busca e o ETL. A seleção no editor continua gravando o Filme no batch de `savePoster`; `films.slug` inicia nulo e a Publicação o preenche. Use `films.metadata_origin` para a origem dos metadados e `sources.provenance` para a da fonte. Campos de origem desconhecida ficam como `unknown`. A publicação exclui conteúdo identificado como vindo da API do TMDB até haver um fluxo de autorização. Acrescente os identificadores externos permitidos à projeção explícita de `@cartazes/publication` e ao snapshot D1. Registre alterações nas tabelas novas na fila por Cartaz, caso ocorram fora do batch inicial.
