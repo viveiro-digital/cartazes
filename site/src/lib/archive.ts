@@ -1,9 +1,10 @@
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { derivativePath, schemaVersion } from '@cartazes/publication';
+import { creditRoles, creditCertainties, derivativePath, schemaVersion } from '@cartazes/publication';
 import type { Derivative, ReproductionColor, WithdrawalNotice } from '@cartazes/publication';
 
 export const filmPath = (slug: string) => `/filmes/${slug}/`;
+export const agentPath = (slug: string) => `/design/${slug}/`;
 export const collectionPath = (slug: string) => `/colecoes/${slug}/`;
 export const permanentPath = (id: string) => `/id/${id}/`;
 
@@ -48,16 +49,53 @@ function validateAddress(slug: string, publicId: string) {
   }
 }
 
-export function readFilms() {
-  const { db } = openArchive();
+interface AgentRow {
+  id: string;
+  slug: string;
+  public_id: string;
+  name: string;
+  name_variants: string;
+  kind: 'person' | 'studio';
+}
+
+type Agent = Omit<AgentRow, 'name_variants'> & { name_variants: string[] };
+
+interface CreditRow {
+  poster_id: string;
+  agent_id: string | null;
+  name_as_recorded: string;
+  role: keyof typeof creditRoles;
+  certainty: keyof typeof creditCertainties;
+  attribution_source: string;
+}
+
+function readCredits(db: DatabaseSync, version: number) {
+  const credits = new Map<string, (CreditRow & { agent: Agent | undefined })[]>();
+  if (version < 5) return credits;
+  const agents = new Map((db.prepare('SELECT id, slug, public_id, name, name_variants, kind FROM agents')
+    .all() as unknown as AgentRow[]).map(agent => {
+    validateAddress(agent.slug, agent.public_id);
+    return [agent.id, { ...agent, name_variants: JSON.parse(agent.name_variants) as string[] }];
+  }));
+  for (const credit of db.prepare('SELECT * FROM credits ORDER BY id').all() as unknown as CreditRow[]) {
+    const posterCredits = credits.get(credit.poster_id) ?? [];
+    posterCredits.push({ ...credit, agent: credit.agent_id ? agents.get(credit.agent_id) : undefined });
+    credits.set(credit.poster_id, posterCredits);
+  }
+  return credits;
+}
+
+export function readFilms(includeAdditional = false) {
+  const { db, version } = openArchive();
   try {
     const rows = db.prepare(`SELECT p.id AS poster_id, f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
         p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
-      WHERE p.is_primary = 1 AND p.editorial_status = 'published' AND r.image_status = 'ready'
+      WHERE (${includeAdditional ? '1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
       ORDER BY f.title_normalized, f.id`).all() as unknown as FilmRow[];
+    const credits = readCredits(db, version);
     return rows.map(row => {
       validateAddress(row.slug, row.public_id);
       const derivatives: Derivative[] = JSON.parse(row.derivatives);
@@ -70,6 +108,7 @@ export function readFilms() {
       const share = derivatives.find(item => item.kind === 'share') ?? poster;
       return {
         ...row, directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
+        credits: credits.get(row.poster_id) ?? [],
         poster, derivatives, variants, share: { image: share, alt: row.alt_text },
         color: JSON.parse(row.color) as Partial<ReproductionColor>,
       };
@@ -80,6 +119,19 @@ export function readFilms() {
 }
 
 export type PublishedFilm = ReturnType<typeof readFilms>[number];
+
+export function readDesigners(films = readFilms(true)) {
+  const designers = new Map<string, Agent & { films: PublishedFilm[] }>();
+  for (const film of films) {
+    const agents = new Map(film.credits.flatMap(credit => credit.agent ? [[credit.agent.id, credit.agent] as const] : []));
+    for (const [id, agent] of agents) {
+      const designer = designers.get(id) ?? { ...agent, films: [] };
+      designer.films.push(film);
+      designers.set(id, designer);
+    }
+  }
+  return [...designers.values()];
+}
 
 interface CollectionRow {
   slug: string;
@@ -122,6 +174,7 @@ export function permanentLinks() {
   return Object.fromEntries([
     ...readFilms().map(film => [film.public_id, filmPath(film.slug)]),
     ...readWithdrawalNotices().map(notice => [notice.public_id, (notice.kind === 'collection' ? collectionPath : filmPath)(notice.slug)]),
+    ...readDesigners().map(agent => [agent.public_id, agentPath(agent.slug)]),
     ...readCollections().map(collection => [collection.public_id, collectionPath(collection.slug)]),
   ]);
 }

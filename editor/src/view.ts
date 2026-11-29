@@ -304,6 +304,7 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${posterStatus(poster)}</span>
+<a class="meta" href="/creditos/${escape(poster.id)}">Créditos de ${escape(poster.title)}</a>
 <a class="meta" href="/direitos/${escape(poster.id)}">Direitos e retirada de ${escape(poster.title)}</a>
 <a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
@@ -322,11 +323,12 @@ ${Object.entries(colorFamilies).map(([key, label]) =>
 </div>`, true);
 }
 
-export function filmPage(film: { title: string; year: number | null; directors: string; cpb: string | null; caption: string | null }) {
+export function filmPage(film: { title: string; year: number | null; directors: string; cpb: string | null; caption: string | null; poster_id: string | null }) {
   const directors: string[] = JSON.parse(film.directors);
   return page(`<p><a href="/">Voltar ao editor</a></p>
 <h1>${escape(film.title)}</h1>
 <p>${escape(film.year ?? 'Ano não registrado')} · ${escape(directors.join(', ') || 'Direção não registrada')}</p>
 ${film.cpb ? `<p>CPB (ANCINE) <code>${escape(film.cpb)}</code></p>` : ''}
-${film.caption ? `<p>${escape(film.caption)}</p>` : ''}`, true);
+${film.caption ? `<p>${escape(film.caption)}</p>` : ''}
+${film.poster_id ? `<p><a href="/creditos/${escape(film.poster_id)}">Créditos do Cartaz</a></p>` : ''}`, true);
 }

@@ -1,4 +1,4 @@
-export const schemaVersion = 4;
+export const schemaVersion = 5;
 
 export const archiveSchema = {
   films: 'id TEXT PRIMARY KEY, public_id TEXT UNIQUE, slug TEXT, slug_history TEXT, merged_into TEXT, title TEXT, title_normalized TEXT, alt_titles TEXT, year INTEGER, year_kind TEXT, directors TEXT, countries TEXT, work_type TEXT, runtime_min INTEGER',
@@ -6,8 +6,19 @@ export const archiveSchema = {
   reproductions: 'id TEXT PRIMARY KEY, poster_id TEXT, is_displayed INTEGER, image_status TEXT, master TEXT, derivatives TEXT, physical_dimensions_cm TEXT, reproduction_credit TEXT, color TEXT',
   sources: 'id TEXT PRIMARY KEY, poster_id TEXT, reproduction_id TEXT, kind TEXT, name TEXT, url TEXT, identifier TEXT, uses TEXT, accessed_at TEXT, provenance TEXT',
   collections: 'id TEXT PRIMARY KEY, public_id TEXT UNIQUE, slug TEXT UNIQUE, title TEXT, description TEXT, poster_ids TEXT',
+  agents: 'id TEXT PRIMARY KEY, public_id TEXT UNIQUE, slug TEXT UNIQUE, name TEXT, name_variants TEXT, kind TEXT, external_ids TEXT',
+  credits: 'id TEXT PRIMARY KEY, poster_id TEXT, agent_id TEXT, name_as_recorded TEXT, role TEXT, attribution_source TEXT, certainty TEXT',
   external_ids: 'id TEXT PRIMARY KEY, film_id TEXT, source TEXT, external_id TEXT, snapshot TEXT, linked_at TEXT',
 };
+
+export const creditRoles = {
+  design: 'Design', illustration: 'Ilustração', photography: 'Fotografia', art_direction: 'Direção de arte',
+  printer: 'Gráfica', studio: 'Estúdio', other: 'Outro',
+} as const;
+
+export const creditCertainties = {
+  recorded: 'Registrado na fonte', signature_visible: 'Assinatura visível', attributed: 'Atribuído por fonte secundária',
+} as const;
 
 export type Table = keyof typeof archiveSchema;
 export type ArchiveRow = Record<string, string | number | null>;

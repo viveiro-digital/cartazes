@@ -80,9 +80,12 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     reproductions: `poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'`,
     sources: `NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
+    credits: `poster_id IN (${publishable})`,
+    agents: `id IN (SELECT agent_id FROM credits WHERE poster_id IN (${publishable}))`,
     external_ids: `source = 'ancine' AND film_id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
   };
-  const results = await db.batch<ArchiveRow>([
+  const [, ...results] = await db.batch<ArchiveRow>([
+    db.prepare(`UPDATE agents SET slug = slug_seed || '-' || public_id WHERE slug IS NULL AND ${scopes.agents}`),
     ...tables.map(table => {
       if (table === 'collections') {
         return db.prepare(`SELECT id, public_id, slug, title, description,

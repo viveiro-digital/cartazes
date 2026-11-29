@@ -121,7 +121,7 @@ export async function existingFilm(db: D1Database, record: LookupIdentity & { ti
 
 export async function showFilm(db: D1Database, filmId: string) {
   const film = await db.prepare(`
-    SELECT f.title, f.year, f.directors, e.external_id AS cpb, p.caption
+    SELECT f.title, f.year, f.directors, e.external_id AS cpb, p.caption, p.id AS poster_id
     FROM films f LEFT JOIN external_ids e ON e.film_id = f.id AND e.source = 'ancine'
     LEFT JOIN posters p ON p.film_id = f.id AND p.is_primary = 1 WHERE f.id = ?
   `).bind(filmId).first<Parameters<typeof filmPage>[0]>();

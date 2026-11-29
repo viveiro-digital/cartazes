@@ -29,11 +29,11 @@ export function colorScore(palette: Swatch[], [l, a, b]: OKLab, cutoff = limits.
 
 export function createGallerySearch(entries: GalleryEntry[]) {
   const search = new MiniSearch({
-    fields: ['title', 'directors'],
+    fields: ['title', 'directors', 'credits'],
     searchOptions: { fuzzy: term => term.length >= 4 ? .2 : false, prefix: (term, index, terms) => term.length >= 3 && index === terms.length - 1, combineWith: 'AND', boost: { title: 2 } },
   });
-  search.addAll(entries.map(([, title, , directors], id) => ({
-    id, title, directors,
+  search.addAll(entries.map(([, title, , directors, , , credits], id) => ({
+    id, title, directors, credits,
   })));
 
   return ({ query, color, family }: GalleryFilters) => {

@@ -68,7 +68,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql']) {
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql', '0011_credits.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -366,6 +366,64 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.ok(linkReproduction);
   assert.equal((await api(`images/${linkReproduction.id}`, 'POST', JSON.stringify(report))).status, 200);
   const designSnapshot = async () => await (await api('snapshot')).json() as Snapshot;
+  const creditPath = (await (await get()).text()).match(/href="(\/creditos\/[0-9A-Z]{26})">Créditos de Maré de Papel/)?.[1];
+  assert.ok(creditPath);
+  const creditForm = async (path: string, overrides: Record<string, string> = {}) => {
+    const response = await worker.fetch(new Request(origin + path, { headers: { Cookie: cookie } }), env);
+    const token = (await response.text()).match(/name="token" value="([^"]+)"/)?.[1];
+    assert.ok(token);
+    const body = new FormData();
+    for (const [name, value] of Object.entries({
+      token, action: 'save', name_as_recorded: 'A', role: 'design', certainty: 'recorded',
+      attribution_source: 'Fonte sintética', agent_id: '', agent_name: '', agent_kind: 'person', agent_variants: '',
+      ...overrides,
+    })) body.set(name, value);
+    return body;
+  };
+  const formA = await creditForm(creditPath);
+  assert.equal((await post(creditPath, formA)).status, 303);
+  assert.equal((await post(creditPath, formA)).status, 303);
+  const formStudio = await creditForm(creditPath, {
+    name_as_recorded: '  Órbita  ', role: 'printer', certainty: 'signature_visible', attribution_source: 'Rodapé',
+    agent_name: 'Estúdio Órbita', agent_kind: 'studio', agent_variants: 'Órbita Gráfica\nEstúdio Orbital',
+  });
+  formStudio.set('certainty', 'unknown');
+  const invalidCredit = await post(creditPath, formStudio);
+  assert.equal(invalidCredit.status, 422);
+  assert.match(await invalidCredit.text(), /id="certainty-error"/);
+  formStudio.set('certainty', 'signature_visible');
+  assert.equal((await post(creditPath, formStudio)).status, 303);
+  assert.equal(await env.DB.prepare('SELECT slug FROM agents').first('slug'), null);
+
+  const withCredits = await designSnapshot();
+  const agent = withCredits.archive.agents[0];
+  assert.equal(agent.kind, 'studio');
+  assert.equal(agent.slug, `estudio-orbita-${agent.public_id}`);
+  assert.deepEqual(JSON.parse(String(agent.name_variants)), ['Órbita Gráfica', 'Estúdio Orbital']);
+  assert.deepEqual([...withCredits.archive.credits].sort((a, b) => String(a.role).localeCompare(String(b.role)))
+    .map(row => [row.name_as_recorded, row.role, row.agent_id, row.certainty]), [
+    ['A', 'design', null, 'recorded'], ['  Órbita  ', 'printer', agent.id, 'signature_visible'],
+  ]);
+  const credit = withCredits.archive.credits.find(row => row.role === 'printer')!;
+  const editPath = `${creditPath}?editar=${credit.id}`;
+  const creditCorrection = await creditForm(editPath, {
+    name_as_recorded: 'Órbita', role: 'printer', attribution_source: 'Rodapé da peça',
+    certainty: 'signature_visible', agent_id: String(agent.id),
+  });
+  assert.equal((await post(editPath, creditCorrection)).status, 303);
+  assert.equal((await post(editPath, creditCorrection)).status, 409);
+  const corrected = await designSnapshot();
+  assert.equal(corrected.archive.credits.find(row => row.id === credit.id)?.attribution_source, 'Rodapé da peça');
+  assert.notEqual(corrected.ready.find(row => row.id === credit.poster_id)?.revision,
+    withCredits.ready.find(row => row.id === credit.poster_id)?.revision);
+  await env.DB.prepare("UPDATE sources SET provenance = 'tmdb_api' WHERE reproduction_id = ?").bind(reproduction.id).run();
+  const excluded = await designSnapshot();
+  assert.deepEqual(excluded.archive.credits, []);
+  assert.deepEqual(excluded.archive.agents, []);
+  await env.DB.prepare("UPDATE sources SET provenance = 'unknown' WHERE reproduction_id = ?").bind(reproduction.id).run();
+  const removal = await creditForm(editPath, { action: 'delete' });
+  assert.equal((await post(editPath, removal)).status, 303);
+
   const published = await designSnapshot();
   const exported = new DatabaseSync(':memory:');
   t.after(() => exported.close());

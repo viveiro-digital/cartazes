@@ -7,7 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { archiveSchema, schemaVersion } from '@cartazes/publication';
-import { permanentLinks } from '../src/lib/archive.ts';
+import { createGallerySearch } from '../src/lib/gallery-search.ts';
+import { permanentLinks, readFilms } from '../src/lib/archive.ts';
 import { siteWorker } from '../worker.ts';
 import siteConfig from '../../config/site.json' with { type: 'json' };
 const { contactEmail } = siteConfig;
@@ -64,6 +65,14 @@ test('the static site paginates ready posters and gives each film a way back to 
       'vazia', '0000021', 'sem-cartazes', 'Sem Cartazes', 'Texto preservado.', '[]');
     db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
       'indisponivel', '0000022', 'cartazes-indisponiveis', 'Cartazes indisponíveis', 'Texto preservado.', '["0000015"]');
+    db.exec(`INSERT INTO agents VALUES
+      ('studio', '0000025', 'estudio-orbita', 'Estúdio Órbita', '["Órbita Gráfica"]', 'studio', '[]'),
+      ('pending', '0000026', 'agente-pendente', 'Agente Pendente', '[]', 'person', '[]');
+      INSERT INTO credits VALUES
+      ('1', '0000013', NULL, 'A', 'design', 'Fonte sintética', 'recorded'),
+      ('2', '0000013', 'studio', 'Órbita', 'printer', 'Rodapé', 'signature_visible'),
+      ('3', '0000001', 'studio', 'Estúdio Órbita', 'studio', 'Ficha', 'attributed'),
+      ('4', '0000015', 'pending', 'Agente Pendente', 'design', 'Fonte sintética', 'recorded');`);
     db.close();
     process.env.CARTAZES_ARCHIVE_SQLITE = archive;
     const worker = siteWorker(permanentLinks());
@@ -103,6 +112,9 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.ok(index.every(([id]: [string]) => id !== '0000015' && id !== '0000016'));
     assert.deepEqual(index[12][4].map((swatch: number[]) => swatch[3]), [.9998]);
     assert.equal(index[12][1], 'filme 13');
+    const find = createGallerySearch(index);
+    assert.deepEqual(find({ query: 'orbita grafica', color: '', family: '' }).map(entry => entry[0]).sort(), ['0000001', '0000013']);
+    assert.equal(find({ query: 'agente pendente', color: '', family: '' }).length, 0);
     const cards = JSON.parse(output('gallery-cards.json'));
     assert.deepEqual(cards.map(([id]: [string]) => id), index.map(([id]: [string]) => id));
     assert.deepEqual(cards[12][7], [['abcdef123456', 320, 0]]);
@@ -139,8 +151,23 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.equal(artwork.image.description, '</script><svg onload=x>');
     assert.equal(artwork.about.dateCreated, '2001');
     assert.match(film, /name="robots" content="noindex"/);
+    assert.match(film, />A<\/span>/);
+    assert.match(film, /Gráfica<\/dt>[\s\S]*href="\/design\/estudio-orbita\/"[^>]*>Estúdio Órbita<\/a>/);
+    assert.equal(artwork.creator, undefined);
+    const designer = output('design/estudio-orbita/index.html');
+    assert.match(designer, /rel="canonical" href="https:\/\/cartazes\.example\/design\/estudio-orbita\/"/);
+    assert.match(designer, /href="\/filmes\/filme-1\/"/);
+    assert.match(designer, /href="\/filmes\/filme-13\/"/);
+    const profile = JSON.parse(designer.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    assert.equal(profile['@type'], 'ProfilePage');
+    assert.equal(profile.mainEntity['@type'], 'Organization');
+    assert.deepEqual(profile.mainEntity.alternateName, ['Órbita Gráfica']);
+    assert.equal(permanentLinks()['0000025'], '/design/estudio-orbita/');
+    assert.equal(permanentLinks()['0000026'], undefined);
+    assert.throws(() => output('design/agente-pendente/index.html'), { code: 'ENOENT' });
     const unrecorded = output('filmes/filme-14/index.html');
     assert.match(unrecorded, /name="description" content="Cartaz de Filme 14 \(2001\)\. Legenda de teste Segunda linha"/);
+    assert.match(unrecorded, /autoria não identificada/);
     const sparse = JSON.parse(unrecorded.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
     assert.equal(sparse.about.director, undefined);
     assert.equal(sparse.about.countryOfOrigin, undefined);
@@ -169,7 +196,14 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/pagina\/2\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
-    assert.doesNotMatch(sitemap, /filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
+    assert.ok(sitemap.includes("https://cartazes.example/design/estudio-orbita/"));
+    assert.doesNotMatch(sitemap, /agente-pendente|filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
+
+    const legacy = new DatabaseSync(archive);
+    legacy.exec('DROP TABLE credits; DROP TABLE agents; UPDATE archive_metadata SET schema_version = 4');
+    legacy.close();
+    assert.ok(readFilms().every(entry => entry.credits.length === 0));
+    assert.equal(permanentLinks()['0000025'], undefined);
   } finally {
     if (previousArchive === undefined) delete process.env.CARTAZES_ARCHIVE_SQLITE;
     else process.env.CARTAZES_ARCHIVE_SQLITE = previousArchive;

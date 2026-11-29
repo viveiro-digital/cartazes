@@ -49,7 +49,12 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
     reproductions: [{ id: 'reproduction', poster_id: 'poster', is_displayed: 1, image_status: 'ready',
       master: JSON.stringify(master), derivatives: JSON.stringify(derivatives.map(item => item.derivative)), color: '{}' }],
     sources: [],
-    collections: [], external_ids: [],
+    collections: [],
+    agents: [{ id: 'agent', public_id: 'abc1235', slug: 'estudio-teste', name: 'Estúdio Teste',
+      kind: 'studio', name_variants: '["Teste"]', external_ids: '[]' }],
+    credits: [{ id: 'credit', poster_id: 'poster', agent_id: 'agent', name_as_recorded: 'Teste',
+      role: 'design', certainty: 'recorded', attribution_source: 'Ficha sintética' }],
+    external_ids: [],
   };
 
   const dump = join(root, 'archive.sql');

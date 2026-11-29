@@ -1,0 +1,51 @@
+---
+import PosterImage from '../../components/PosterImage.astro';
+import Page from '../../layouts/Page.astro';
+import { agentPath, filmPath, permanentPath, readDesigners } from '../../lib/archive.ts';
+
+export function getStaticPaths() {
+  return readDesigners().map(designer => ({ params: { slug: designer.slug }, props: { designer } }));
+}
+
+const { designer } = Astro.props;
+const { films, name, name_variants: variants } = designer;
+const permanent = permanentPath(designer.public_id);
+const description = `Cartazes com Créditos de ${name} no Acervo de cartazes do cinema brasileiro.`;
+const site = Astro.site;
+const structuredData = site && {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  name,
+  url: new URL(agentPath(designer.slug), site).href,
+  identifier: new URL(permanent, site).href,
+  mainEntity: {
+    '@type': designer.kind === 'studio' ? 'Organization' : 'Person',
+    '@id': new URL(permanent, site).href,
+    name,
+    alternateName: variants.length ? variants : undefined,
+  },
+};
+---
+<Page title={name} {description} share={films[0].share} {structuredData}>
+  <h1>{name}</h1>
+  {variants.length > 0 && <p>Variantes de grafia · {variants.join(', ')}</p>}
+  <p><a href={permanent}>Link permanente</a></p>
+  <h2>Cartazes</h2>
+  <ul class="posters">
+    {films.map((film, index) => <li>
+      <figure>
+        <PosterImage {film} sizes="(min-width: 52rem) 24rem, (min-width: 36rem) 45vw, 92vw" loading={index > 1 ? 'lazy' : undefined} />
+        <figcaption><a href={filmPath(film.slug)}>{film.title}</a>{film.year && ` (${film.year})`}</figcaption>
+      </figure>
+    </li>)}
+  </ul>
+</Page>
+
+<style>
+  .posters { display: grid; gap: var(--gallery-gap); padding-inline-start: 1.5rem; }
+  figure { margin: 0; }
+  figcaption { margin-block-start: var(--caption-gap); }
+  @media (min-width: 36rem) {
+    .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

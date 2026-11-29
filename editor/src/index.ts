@@ -1,4 +1,5 @@
 import { editCollection, showCollections } from './collections.ts';
+import { editCredits } from './credits.ts';
 import { editPosterDesign, showDesignNotes } from './design.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
@@ -47,6 +48,8 @@ async function handle(request: Request, env: Env) {
     return editCollection(request, env, session, collectionId);
   }
   if (method === 'GET' && path === '/notas-de-design') return showDesignNotes(env);
+  const creditPosterId = /^\/creditos\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (creditPosterId && (method === 'GET' || method === 'POST')) return editCredits(request, env, session, creditPosterId);
   const rightsId = /^\/direitos\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (rightsId && (method === 'GET' || method === 'POST')) return editRights(request, env, session, rightsId);
   const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
