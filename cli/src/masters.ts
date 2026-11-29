@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, realpath, rm, stat } from 'node:fs/promises';
-import { join } from 'node:path';
-import type { Archive, WithdrawalCleanup } from '@cartazes/publication';
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import type { WithdrawalCleanup } from '@cartazes/publication';
 import type { loadConfig } from './config.ts';
-import { archiveDump, exportArchive, syncPath, writeAtomic } from './export.ts';
+import { checkDirectory, entry, externalMastersVolume } from './external-volume.ts';
+import { syncPath, writeAtomic } from './export.ts';
 import { collect, maxBytes, sha256 } from './image.ts';
 
 type Config = Awaited<ReturnType<typeof loadConfig>>;
@@ -30,7 +31,7 @@ export async function readOptional(path: string, limit?: number) {
   }
 }
 
-async function download(get: Get, path: string) {
+export async function download(get: Get, path: string) {
   const response = await get(path);
   if (response.status === 404) {
     await response.body?.cancel();
@@ -38,17 +39,27 @@ async function download(get: Get, path: string) {
   }
   if (!response.body) throw new Error('Resposta vazia do armazenamento privado.');
   const bytes = await collect(response.body, response.headers.get('Content-Length'));
-  return { bytes, sha256: response.headers.get('X-Master-SHA256'), etag: response.headers.get('ETag') };
+  return { bytes, sha256: response.headers.get('X-Master-SHA256'), etag: response.headers.get('ETag'), key: response.headers.get('X-Upload-Key') };
 }
 
-function matches(filename: string, bytes: Buffer) {
+export function inputIntegrity(input: NonNullable<Awaited<ReturnType<typeof download>>>, hash: string | null = null) {
+  const expected = hash ?? input.sha256;
+  if (expected) return sha256(input.bytes) === expected ? 'íntegra' : 'alterada';
+  // Uploads legados usavam PUT simples, cujo ETag registra o MD5.
+  if (/^"[a-f0-9]{32}"$/.test(input.etag ?? '')) {
+    return `"${createHash('md5').update(input.bytes).digest('hex')}"` === input.etag ? 'íntegra (MD5 legado)' : 'alterada';
+  }
+  return 'sem checksum';
+}
+
+export function matches(filename: string, bytes: Buffer) {
   return sha256(bytes) === filename.slice(0, 64);
 }
 
 type MasterInput = { id: string; master: string | null };
 type Delete = (path: string, hash: string, etag?: string) => Promise<boolean>;
 
-function inputPath(id: string) {
+export function inputPath(id: string) {
   if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new Error('Identificador de reprodução inválido.');
   return `images/${id}/input`;
 }
@@ -68,13 +79,12 @@ export async function legacyMasters(get: Get) {
   return names;
 }
 
-async function mountedDirectory(path: string | undefined) {
-  if (!path) return undefined;
+async function checkExternal(config: Parameters<typeof externalMastersVolume>[0], probe = externalMastersVolume) {
   try {
-    return (await stat(path)).isDirectory() ? await realpath(path) : undefined;
+    const volume = await probe(config);
+    return { volume, reason: volume ? null : config.externalMasters ? 'HD desmontado ou pasta de Matrizes indisponível' : 'HD não configurado' };
   } catch (error) {
-    if (['ENOENT', 'ENOTDIR', 'ENODEV'].includes((error as NodeJS.ErrnoException).code ?? '')) return undefined;
-    throw error;
+    return { volume: undefined, reason: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -84,10 +94,8 @@ export async function cleanupMasterInputs(config: Config, get: Get, remove: Dele
   for (const name of await legacyMasters(get)) candidates.push({ name, path: `objects/masters/${name}` });
   if (!candidates.length) return;
 
-  const external = await mountedDirectory(config.externalMasters);
-  const mac = await mountedDirectory(config.masters);
-  const hdUnavailable = !config.externalMasters ? 'HD não configurado'
-    : !external ? 'HD desmontado' : external === mac ? 'HD aponta para o diretório do Mac' : null;
+  const { volume, reason } = await checkExternal(config);
+  const external = config.externalMasters;
   const kept = new Map<string, Set<string>>();
   for (const { name, path } of candidates) {
     const reason = await clean(name, path);
@@ -102,19 +110,22 @@ export async function cleanupMasterInputs(config: Config, get: Get, remove: Dele
     .map(([reason, names]) => `${reason} (${names.size})`).join(', ')}.`);
 
   async function clean(name: string, path: string) {
-    if (hdUnavailable || !external) return hdUnavailable;
+    if (!volume || !external) return reason;
     const local = await check(name, () => readOptional(join(config.masters, name), maxBytes));
     if (local !== 'íntegra') return `Mac: Matriz ${local}`;
-    const hd = await check(name, () => readOptional(join(external, name), maxBytes));
-    if (hd !== 'íntegra') return `HD: Matriz ${hd}`;
     const macPath = join(config.masters, name);
     const hdPath = join(external, name);
     try {
-      const [macFile, hdFile] = await Promise.all([stat(macPath), stat(hdPath)]);
-      if (macFile.dev === hdFile.dev && macFile.ino === hdFile.ino) return 'Mac e HD apontam para o mesmo arquivo';
+      if (!await checkDirectory(volume, external)) return 'pasta de Matrizes indisponível';
+      const [macFile, hdFile] = await Promise.all([entry(macPath), volume.entry(hdPath)]);
+      if (!hdFile) return 'HD: Matriz ausente';
+      if (!macFile?.isFile() || macFile.dev === volume.mounted.dev ||
+          !hdFile.isFile() || hdFile.dev !== volume.mounted.dev) return 'cópia inválida no Mac ou no HD';
     } catch {
       return 'cópia local ficou indisponível';
     }
+    const hd = await check(name, () => readOptional(hdPath, maxBytes));
+    if (hd !== 'íntegra') return `HD: Matriz ${hd}`;
 
     let etag;
     if (dryRun || path.startsWith('objects/')) {
@@ -129,6 +140,7 @@ export async function cleanupMasterInputs(config: Config, get: Get, remove: Dele
         await syncPath(config.masters);
         await syncPath(hdPath);
         await syncPath(external);
+        if (!await checkDirectory(volume, external)) return 'pasta de Matrizes indisponível';
       } catch {
         return 'falha ao sincronizar Mac ou HD';
       }
@@ -138,25 +150,7 @@ export async function cleanupMasterInputs(config: Config, get: Get, remove: Dele
   }
 }
 
-async function warnExternalCopy(marker: string | undefined) {
-  let modified;
-  try {
-    if (marker) {
-      const entry = await stat(marker);
-      if (entry.isFile()) modified = entry.mtimeMs;
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
-  const now = Date.now();
-  if (modified === undefined || modified > now) {
-    console.warn('Aviso: data da última cópia externa indisponível.');
-  } else if (now - modified > 30 * 86400_000) {
-    console.warn('Aviso: a última cópia externa tem mais de 30 dias.');
-  }
-}
-
-export async function removeMasterCopies(config: Pick<Config, 'masters' | 'externalMasters'>, { masters, uploads, incoming }: WithdrawalCleanup) {
+export async function removeMasterCopies(config: Parameters<typeof externalMastersVolume>[0], { masters, uploads, incoming }: WithdrawalCleanup, probe = externalMastersVolume) {
   if (!masters.length && !uploads.length && !incoming.length) return;
   if (masters.some(name => !/^[a-f0-9]{64}\.(jpg|png|tif|webp)$/.test(name)) ||
     uploads.some(path => !/^(uploads|staging)\/[0-9A-HJKMNP-TV-Z]{26}$/.test(path)) ||
@@ -172,57 +166,22 @@ export async function removeMasterCopies(config: Pick<Config, 'masters' | 'exter
     return staged.filter(name => /^[0-9A-HJKMNP-TV-Z]{26}-[a-f0-9]{64}$/.test(name) && reproductionIds.has(name.slice(0, 26)))
       .map(name => join(staging, name));
   }
-  const localStaged = await stagedCopies(config.masters);
-  const external = await mountedDirectory(config.externalMasters);
-  if (!external) {
-    throw new Error('Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.');
+  const { volume, reason } = await checkExternal(config, probe);
+  const external = config.externalMasters;
+  if (!volume || !external) {
+    throw new Error(`Monte o HD externo configurado para concluir a exclusão da Matriz. ${reason ?? ''}`);
   }
-  const externalStaged = await stagedCopies(external);
-  for (const path of uploads) await rm(join(external, '..', path), { force: true });
+  const localStaged = await stagedCopies(config.masters);
+  const externalStaged = await checkDirectory(volume, join(external, '.incoming')) ? await stagedCopies(external) : [];
+  for (const path of uploads) {
+    const destination = join(external, '..', path);
+    if (await checkDirectory(volume, dirname(destination))) await rm(destination, { force: true });
+  }
+  if (!await checkDirectory(volume, external)) throw new Error('Pasta de Matrizes indisponível no HD.');
   for (const directory of new Set([config.masters, external])) {
     for (const name of masters) await rm(join(directory, name), { force: true });
   }
   for (const path of new Set([...localStaged, ...externalStaged])) await rm(path, { force: true });
-}
-
-export async function backup(config: Config, archive: Archive, inventory: string[], get: Get) {
-  await warnExternalCopy(config.externalBackupMarker);
-  // O inventário do Editor exclui Matrizes com exclusão já confirmada.
-  const files = new Set(inventory.map(masterFilename));
-  const uploads = new Map<string, string[]>();
-  for (const { id, master } of await (await get('master-inputs')).json() as MasterInput[]) {
-    if (!master) continue;
-    const name = masterFilename(master);
-    const paths = uploads.get(name) ?? [];
-    paths.push(inputPath(id));
-    uploads.set(name, paths);
-  }
-  await mkdir(config.masters, { recursive: true, mode: 0o700 });
-  let downloaded = 0;
-  for (const filename of files) {
-    const path = join(config.masters, filename);
-    const local = await readOptional(path, maxBytes);
-    if (local) {
-      if (!matches(filename, local)) throw new Error(`Matriz local alterada: ${filename}. Execute cartazes fixity.`);
-      continue;
-    }
-    const external = config.externalMasters && await readOptional(join(config.externalMasters, filename), maxBytes);
-    let bytes = external && matches(filename, external) ? external : undefined;
-    if (!bytes) {
-      for (const source of [`objects/masters/${filename}`, ...(uploads.get(filename) ?? [])]) {
-        const remote = await download(get, source);
-        if (remote && matches(filename, remote.bytes)) {
-          bytes = remote.bytes;
-          break;
-        }
-      }
-    }
-    if (!bytes || !matches(filename, bytes)) throw new Error(`Matriz ausente ou alterada no HD externo e no R2 privado: ${filename}.`);
-    await writeAtomic(path, bytes, { replace: false, flush: true });
-    downloaded++;
-  }
-  await exportArchive(config.repo, archive, archiveDump(archive));
-  console.log(`${downloaded} Matrizes baixadas · Acervo exportado.`);
 }
 
 async function check(filename: string, read: () => Promise<Buffer | null>) {
@@ -236,8 +195,9 @@ async function check(filename: string, read: () => Promise<Buffer | null>) {
 }
 
 export async function fixity(config: Config, inventory: string[], get: Get) {
-  const external = await mountedDirectory(config.externalMasters);
-  const hdNotice = external ? null : 'HD indisponível. Conferência do HD não realizada.';
+  const { volume, reason } = await checkExternal(config);
+  const external = volume && config.externalMasters;
+  const hdNotice = external ? null : `HD indisponível. Conferência do HD não realizada. ${reason ?? ''}`.trim();
   if (hdNotice) console.warn(hdNotice);
   async function localNames(directory: string) {
     const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
@@ -253,7 +213,13 @@ export async function fixity(config: Config, inventory: string[], get: Get) {
   for (const name of [...names].sort()) {
     const mac = await check(name, () => readOptional(join(config.masters, name), maxBytes));
     const hd = external
-      ? await check(name, () => readOptional(join(external, name), maxBytes))
+      ? await check(name, async () => {
+        if (!volume || !await checkDirectory(volume, external)) throw new Error('HD indisponível.');
+        const path = join(external, name);
+        const found = await volume.entry(path);
+        if (found && (!found.isFile() || found.dev !== volume.mounted.dev)) throw new Error('Arquivo inválido no HD.');
+        return readOptional(path, maxBytes);
+      })
       : 'não conferida';
     const goodCopy = mac === 'íntegra' ? 'Mac' : hd === 'íntegra' ? 'HD externo' : 'nenhuma confirmada';
     rows.push(`| \`${name}\` | ${mac} | ${hd} | ${goodCopy} |`);
@@ -272,11 +238,7 @@ export async function fixity(config: Config, inventory: string[], get: Get) {
     try {
       const input = await download(get, path);
       if (!input) status = 'ausente';
-      else if (hash || input.sha256) status = sha256(input.bytes) === (hash ?? input.sha256) ? 'íntegra' : 'alterada';
-      // Uploads legados usavam PUT simples, cujo ETag registra o MD5.
-      else if (/^"[a-f0-9]{32}"$/.test(input.etag ?? '')) {
-        status = `"${createHash('md5').update(input.bytes).digest('hex')}"` === input.etag ? 'íntegra (MD5 legado)' : 'alterada';
-      } else status = 'sem checksum';
+      else status = inputIntegrity(input, hash);
     } catch {
       status = 'erro de leitura';
     }

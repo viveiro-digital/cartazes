@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { DatabaseSync } from 'node:sqlite';
 import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
-import { backup, cleanupMasterInputs, fixity, masterFilename, readOptional, removeMasterCopies } from './masters.ts';
+import { backup } from './backup.ts';
+import { cleanupMasterInputs, fixity, masterFilename, readOptional, removeMasterCopies } from './masters.ts';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
@@ -98,7 +99,7 @@ async function main() {
         await cleanupMasterInputs(config, api, remove);
       } else {
         const { archive } = await json<Snapshot>('snapshot');
-        await backup(config, archive, await json<string[]>('masters'), api);
+        await backup(config, archive, api);
       }
     } finally {
       lock.close();
