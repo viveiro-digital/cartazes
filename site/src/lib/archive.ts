@@ -9,7 +9,6 @@ export const permanentPath = (id: string) => `/id/${id}/`;
 
 interface FilmRow {
   poster_id: string;
-  is_primary: number;
   slug: string;
   public_id: string;
   title: string;
@@ -49,15 +48,15 @@ function validateAddress(slug: string, publicId: string) {
   }
 }
 
-export function readFilms(includeAdditional = false) {
+export function readFilms() {
   const { db } = openArchive();
   try {
-    const rows = db.prepare(`SELECT p.id AS poster_id, p.is_primary, f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
+    const rows = db.prepare(`SELECT p.id AS poster_id, f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
         p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
-      WHERE (${includeAdditional ? '1 = 1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
+      WHERE p.is_primary = 1 AND p.editorial_status = 'published' AND r.image_status = 'ready'
       ORDER BY f.title_normalized, f.id`).all() as unknown as FilmRow[];
     return rows.map(row => {
       validateAddress(row.slug, row.public_id);
@@ -82,7 +81,6 @@ export function readFilms(includeAdditional = false) {
 
 export type PublishedFilm = ReturnType<typeof readFilms>[number];
 
-
 interface CollectionRow {
   slug: string;
   public_id: string;
@@ -103,4 +101,12 @@ export function readCollections() {
   } finally {
     db.close();
   }
+}
+
+
+export function permanentLinks() {
+  return Object.fromEntries([
+    ...readFilms().map(film => [film.public_id, filmPath(film.slug)]),
+    ...readCollections().map(collection => [collection.public_id, collectionPath(collection.slug)]),
+  ]);
 }

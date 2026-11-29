@@ -15,11 +15,12 @@ export const restricted = `(f.metadata_origin = 'tmdb_api' OR ${mentionsTmdb('r.
   SELECT 1 FROM sources WHERE reproduction_id = r.id AND ${tmdbSource}))`;
 const hasFilmMetadata = 'f.year IS NOT NULL AND json_array_length(f.directors) > 0';
 
-export const publishable = `SELECT p.id FROM posters p
+const publishable = `SELECT p.id FROM posters p
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
   JOIN films f ON p.film_id = f.id
   WHERE NOT ${restricted} AND ${hasFilmMetadata}
   AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status = 'ready'`;
+export const collectionPosters = `${publishable} AND p.is_primary = 1`;
 const actionableQueue = `FROM publication_queue q WHERE EXISTS (SELECT 1 FROM reproductions r WHERE r.poster_id = q.poster_id AND r.is_displayed = 1 AND r.image_status = 'ready')
   OR NOT EXISTS (SELECT 1 FROM posters p WHERE p.id = q.poster_id
     AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL)`;
@@ -74,10 +75,8 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
     ...tables.map(table => {
       if (table === 'collections') {
         return db.prepare(`SELECT id, public_id, slug, title, description,
-          (SELECT json_group_array(value) FROM (
-            SELECT value FROM json_each(collections.poster_ids)
-            WHERE value IN (${publishable}) ORDER BY key
-          )) AS poster_ids
+          (SELECT json_group_array(value ORDER BY key) FROM json_each(collections.poster_ids)
+            WHERE value IN (${collectionPosters})) AS poster_ids
           FROM collections ORDER BY id`);
       }
       return db.prepare(`SELECT ${columns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`);

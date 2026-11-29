@@ -1,4 +1,5 @@
 ---
+import { collectionSignature } from '../../../../config/site.json';
 import PosterImage from '../../components/PosterImage.astro';
 import Page from '../../layouts/Page.astro';
 import { collectionPath, filmPath, permanentPath, readCollections, readFilms } from '../../lib/archive.ts';
@@ -6,7 +7,7 @@ import { collectionPath, filmPath, permanentPath, readCollections, readFilms } f
 export function getStaticPaths() {
   const collections = readCollections();
   if (!collections.length) return [];
-  const posters = new Map(readFilms(true).map(film => [film.poster_id, film]));
+  const posters = new Map(readFilms().map(film => [film.poster_id, film]));
   return collections.map(collection => ({
     params: { slug: collection.slug },
     props: { collection, films: collection.posterIds.flatMap(id => posters.get(id) ?? []) },
@@ -25,20 +26,19 @@ const structuredData = site && {
   description,
   url: new URL(collectionPath(collection.slug), site).href,
   identifier: new URL(permanent, site).href,
-  author: { '@type': 'Person', name: 'Giu' },
 };
 ---
-<Page title={collection.title} {description} share={films[0]?.share} {structuredData}>
+<Page title={collection.title} {description} share={films[0]?.share} {structuredData} indexable={films.length > 0}>
   <h1>{collection.title}</h1>
   <p class="description">{collection.description}</p>
-  <p>Curadoria de Giu</p>
+  <p>{collectionSignature}</p>
   <p><a href={permanent}>Link permanente</a></p>
   {films.length ? <ol class="collection">
     {films.map((film, index) => <li>
       <figure>
         <PosterImage {film} {sizes} loading={index > 1 ? 'lazy' : undefined} />
         <figcaption>
-          {film.is_primary ? <a href={filmPath(film.slug)}>{film.title}</a> : film.title}
+          <a href={filmPath(film.slug)}>{film.title}</a>
           {film.year && ` (${film.year})`}
           <p>{film.caption}</p>
         </figcaption>

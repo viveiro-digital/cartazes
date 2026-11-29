@@ -786,7 +786,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     clock.mock.restore();
   }
 
-  await t.test('Coleções preservam a ordem, a revisão e a página após retirada', async () => {
+  await t.test('Coleções preservam a ordem, a revisão e a página após retirada', async collectionsTest => {
     const ids = ['00000000000000000000000001', '00000000000000000000000002'];
     for (const [index, id] of ids.entries()) {
       const slug = `colecao-filme-${index}`;
@@ -798,6 +798,12 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
         env.DB.prepare(`INSERT INTO reproductions (id, poster_id, image_status) VALUES (?, ?, 'ready')`).bind(id, id),
       ]);
     }
+    const additional = '00000000000000000000000003';
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO posters (id, film_id, is_primary, editorial_status, is_test, caption, alt_text)
+        VALUES (?, ?, 0, 'published', 1, 'Cartaz adicional', 'Descrição')`).bind(additional, ids[0]),
+      env.DB.prepare(`INSERT INTO reproductions (id, poster_id, image_status) VALUES (?, ?, 'ready')`).bind(additional, additional),
+    ]);
     const newPath = '/colecoes/nova';
     const read = (path: string) => worker.fetch(new Request(origin + path, { headers: { Cookie: cookie } }), env);
     const tokenFrom = async (path: string) => (await (await read(path)).text()).match(/name="token" value="([^"]+)"/)![1];
@@ -811,7 +817,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
       worker.fetch(new Request(origin + path, { method: 'POST', headers: { Cookie: cookie, Origin: origin }, body }), env);
 
     assert.equal((await send(newPath, form('publish', []))).status, 422);
-    assert.equal((await send(newPath, form('publish', ['00000000000000000000000003']))).status, 422);
+    assert.doesNotMatch(await (await read(newPath)).text(), new RegExp(`value="${additional}"`));
+    assert.equal((await send(newPath, form('publish', [additional]))).status, 422);
     const reorder = await (await send(newPath, form(`up:${ids[1]}`))).text();
     const ordered = [...reorder.matchAll(/name="poster" value="([^"]+)"/g)].map(match => match[1]);
     assert.deepEqual(ordered, [...ids].reverse());
@@ -819,6 +826,19 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal(saved.status, 303);
     const path = saved.headers.get('Location')!.split('?')[0];
     assert.equal((await send(newPath, form('publish', ordered))).headers.get('Location'), saved.headers.get('Location'));
+    const differentTitle = form('publish', ordered);
+    differentTitle.set('title', 'Edição que precisa ser copiada');
+    const rejected = await send(newPath, differentTitle);
+    assert.equal(rejected.status, 409);
+    const conflictPage = await rejected.text();
+    assert.match(conflictPage, /copie suas alterações/);
+    assert.match(conflictPage, /value="Edição que precisa ser copiada"/);
+    assert.ok(conflictPage.includes(`href="${path}" target="_blank"`));
+    const differentDescription = form('publish', ordered);
+    differentDescription.set('description', 'Outro texto.');
+    assert.equal((await send(newPath, differentDescription)).status, 409);
+    assert.equal((await send(newPath, form('publish', ids))).status, 409);
+    assert.equal((await send(newPath, form('publish', []))).status, 409);
     const first = await (await api('snapshot')).json() as Snapshot;
     const [collection] = first.archive.collections;
     assert.equal(collection.slug, 'agua-e-papel');
@@ -858,6 +878,27 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     await env.DB.prepare('UPDATE posters SET withdrawn_at = CURRENT_TIMESTAMP WHERE id = ?').bind(ids[0]).run();
     const empty = await (await api('snapshot')).json() as Snapshot;
     assert.equal(empty.archive.collections[0].poster_ids, '[]');
+
+    await collectionsTest.test('slugs longos terminam numa palavra inteira, inclusive com colisão', async () => {
+      const title = `${'Palavras '.repeat(9)}seguintes`;
+      const cases = [
+        { title, expected: /^(?:palavras-){8}palavras$/ },
+        { title, expected: /^(?:palavras-){8}[0-9a-hjkmnp-tv-z]{7}$/ },
+        { title: 'a'.repeat(81), expected: /^colecao$/ },
+      ];
+      await env.DB.prepare('UPDATE posters SET withdrawn_at = NULL WHERE id = ?').bind(ids[0]).run();
+      for (const { title, expected } of cases) {
+        const long = form('publish', [ids[0]]);
+        long.set('token', await tokenFrom(newPath));
+        long.set('title', title);
+        const created = await send(newPath, long);
+        assert.equal(created.status, 303);
+        const createdId = created.headers.get('Location')!.split('?')[0].split('/').at(-1);
+        const row = await env.DB.prepare('SELECT slug FROM collections WHERE id = ?').bind(createdId).first<{ slug: string }>();
+        assert.match(row!.slug, expected);
+        assert.ok(row!.slug.length <= 80);
+      }
+    });
   });
 
   const logout = await worker.fetch(new Request(origin + '/sair', {

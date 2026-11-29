@@ -2,5 +2,8 @@ import { readCollections, readFilms } from '../lib/archive.ts';
 import { sitemapXml } from '../lib/sitemap.ts';
 
 export function GET({ site }: { site?: URL }) {
-  return new Response(sitemapXml(readFilms(), site, readCollections()), { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
+  const films = readFilms();
+  const posterIds = new Set(films.map(film => film.poster_id));
+  const collections = readCollections().filter(collection => collection.posterIds.some(id => posterIds.has(id)));
+  return new Response(sitemapXml(films, site, collections), { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
 }

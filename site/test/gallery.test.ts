@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { archiveSchema, schemaVersion } from '@cartazes/publication';
+import { permanentLinks } from '../src/lib/archive.ts';
+import { siteWorker } from '../worker.ts';
 
-test('the static site paginates ready posters and gives each film a way back to its card', () => {
+test('the static site paginates ready posters and gives each film a way back to its card', async () => {
+  const previousArchive = process.env.CARTAZES_ARCHIVE_SQLITE;
   const dir = mkdtempSync(join(tmpdir(), 'cartazes-site-'));
   try {
     const archive = join(dir, 'archive.sqlite');
@@ -35,7 +38,17 @@ test('the static site paginates ready posters and gives each film a way back to 
       'colecao', '0000020', 'ordem-curada', 'Ordem curada', 'Um texto curto.', JSON.stringify(['0000014', '0000013', '0000015']));
     db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
       'vazia', '0000021', 'sem-cartazes', 'Sem Cartazes', 'Texto preservado.', '[]');
+    db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
+      'indisponivel', '0000022', 'cartazes-indisponiveis', 'Cartazes indisponíveis', 'Texto preservado.', '["0000015"]');
     db.close();
+    process.env.CARTAZES_ARCHIVE_SQLITE = archive;
+    const worker = siteWorker(permanentLinks());
+    const env = { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } };
+    for (const [id, slug] of [['0000020', 'ordem-curada'], ['0000021', 'sem-cartazes']]) {
+      const response = await worker.fetch(new Request(`https://cartazes.example/id/${id}/`), env);
+      assert.equal(response.status, 301);
+      assert.equal(response.headers.get('location'), `/colecoes/${slug}/`);
+    }
 
     execFileSync(process.execPath, ['node_modules/astro/bin/astro.mjs', 'build', '--outDir', dir + '/dist'], {
       cwd: new URL('../', import.meta.url),
@@ -90,13 +103,27 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(collection, /href="\/id\/0000020\/"[^>]*>Link permanente/);
     assert.match(collection, /filme-14[\s\S]*filme-13/);
     assert.doesNotMatch(collection, /filme-15/);
-    assert.match(output('colecoes/sem-cartazes/index.html'), /Nenhum Cartaz publicado nesta Coleção/);
+    assert.match(collection, /Seleção da curadoria do Acervo/);
+    assert.doesNotMatch(collection, /\bGiu\b/i);
+    const metadata = JSON.parse(collection.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    assert.equal(metadata['@type'], 'CollectionPage');
+    assert.equal(metadata.author, undefined);
+    assert.equal(metadata.creator, undefined);
+    assert.doesNotMatch(JSON.stringify(metadata), /\b(?:Giu|Person)\b/i);
+    for (const slug of ['sem-cartazes', 'cartazes-indisponiveis']) {
+      const empty = output(`colecoes/${slug}/index.html`);
+      assert.match(empty, /Nenhum Cartaz publicado nesta Coleção/);
+      assert.match(empty, /name="robots" content="noindex"/);
+      assert.doesNotMatch(empty, /rel="canonical"/);
+    }
     const sitemap = output('sitemap.xml');
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/pagina\/2\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
-    assert.doesNotMatch(sitemap, /filme-1[56]|\/id\//);
+    assert.doesNotMatch(sitemap, /filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
   } finally {
+    if (previousArchive === undefined) delete process.env.CARTAZES_ARCHIVE_SQLITE;
+    else process.env.CARTAZES_ARCHIVE_SQLITE = previousArchive;
     rmSync(dir, { recursive: true, force: true });
   }
 });
