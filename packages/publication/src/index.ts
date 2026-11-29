@@ -42,6 +42,14 @@ export interface Derivative {
   sha256?: string;
 }
 
+export function derivativeFilename({ width, format, kind }: Pick<Derivative, 'width' | 'format' | 'kind'>) {
+  return kind === 'share' ? 'share.jpg' : `${width}.${format === 'jpeg' ? 'jpg' : 'avif'}`;
+}
+
+export const responsiveWidths = (width: number) => [...new Set([320, 480, 640, 960, 1440].map(size => Math.min(size, width)))];
+export const zoomWidth = (width: number) => width > 1440 ? Math.min(2400, width) : undefined;
+export const shareDimensions = { width: 1200, height: 630 } as const;
+
 export const derivativePath = /^p\/(?:[a-f0-9]{12}\/\d+\.(?:jpg|avif)|[a-f0-9]{64}\/(?:\d+\.(?:jpg|avif)|share\.jpg))$/;
 
 export const colorFamilies = {

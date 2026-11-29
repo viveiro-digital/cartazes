@@ -70,7 +70,7 @@ async function main() {
       const derivatives = JSON.parse(String(reproduction.derivatives)) as Derivative[];
       const legacy = derivatives.length === 1 && /^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(derivatives[0].path);
       if (legacy) {
-        await put(derivatives[0].path, await prepareLegacyDerivative(bytes));
+        await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
       } else {
         const { derivatives: variants } = await prepareImage(bytes);
         const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
@@ -180,6 +180,7 @@ async function main() {
           bytes = await collect(response.body as unknown as ReadableStream<Uint8Array>, response.headers.get('Content-Length'));
         }
       }
+      await writeAtomic(staged, bytes);
       prepared = await prepareImage(bytes);
     } catch (error) {
       if (error instanceof RetryableImageError) {
@@ -196,7 +197,6 @@ async function main() {
       return 'error';
     }
 
-    await writeAtomic(staged, bytes);
     const { master, derivatives, color } = prepared;
     const filename = `${master.sha256}.${master.format}`;
     const masterPath = join(config.masters, filename);

@@ -1,6 +1,6 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
-import { colorFamilies, columns, derivativePath, tables } from '@cartazes/publication';
+import { colorFamilies, columns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
 import type { Env } from './env.ts';
@@ -114,12 +114,35 @@ const imageResult = z.discriminatedUnion('image_status', [
       path: z.string().regex(derivativePath), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']),
       bytes: dimensions.max(maxImageBytes), sha256,
       kind: z.enum(['zoom', 'share']).optional(),
-    })).min(1).max(20).refine(items => items.some(item => item.format === 'jpeg' && !item.kind) &&
-      items.every(item => item.path.endsWith(item.kind === 'share' ? '/share.jpg' :
-        `/${item.width}.${item.format === 'jpeg' ? 'jpg' : 'avif'}`) &&
-        (!item.kind || item.format === 'jpeg') && (item.kind !== 'share' || (item.width === 1200 && item.height === 630)))),
+    })).min(1).max(20),
   }),
 ]);
+function validDerivatives({ master, derivatives }: Extract<z.infer<typeof imageResult>, { image_status: 'ready' }>) {
+  const original = [[master.width, master.height], [master.height, master.width]];
+  const [first] = derivatives;
+  if (derivatives.length === 1 && first.path === `p/${master.sha256.slice(0, 12)}/${derivativeFilename(first)}`) {
+    return first.format === 'jpeg' && !first.kind && original.some(([width, height]) => {
+      const expectedWidth = Math.min(960, width);
+      return first.width === expectedWidth && first.height === Math.max(1, Math.round(height * expectedWidth / width));
+    });
+  }
+
+  const filenames = new Map(derivatives.map(item => [derivativeFilename(item), item]));
+  if (filenames.size !== derivatives.length || derivatives.some(item => item.path !== `p/${item.sha256}/${derivativeFilename(item)}`)) return false;
+  const share = filenames.get('share.jpg');
+  if (share?.format !== 'jpeg' || share.width !== shareDimensions.width || share.height !== shareDimensions.height) return false;
+  return original.some(([width, height]) => {
+    const responsive = responsiveWidths(width);
+    const zoom = zoomWidth(width);
+    const matches = (size: number, format: 'jpeg' | 'avif', kind?: 'zoom') => {
+      const item = filenames.get(derivativeFilename({ width: size, format, kind }));
+      return item && item.kind === kind && item.height === Math.max(1, Math.round(height * size / width));
+    };
+    return filenames.size === 1 + responsive.length * 2 + Number(Boolean(zoom)) &&
+      responsive.every(size => matches(size, 'jpeg') && matches(size, 'avif')) &&
+      (!zoom || matches(zoom, 'jpeg', 'zoom'));
+  });
+}
 const publicationResult = z.object({
   digest: sha256,
   deployed: z.boolean(),
@@ -204,6 +227,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
         await db.prepare("UPDATE reproductions SET image_status = 'error', image_error = ? WHERE id = ? AND image_status = 'pending'")
           .bind(data.image_error, id).run();
       } else {
+        if (!validDerivatives(data)) return respond({ error: 'Conjunto de derivados inválido.' }, 400);
         const film = await db.prepare(`SELECT f.id, f.slug, f.title_normalized, f.year, f.directors, r.upload_key
           FROM films f JOIN posters p ON p.film_id = f.id JOIN reproductions r ON r.poster_id = p.id
           WHERE NOT ${restricted} AND r.id = ? AND r.image_status = 'pending'`).bind(id)
@@ -219,14 +243,6 @@ export async function publicationApi(request: Request, env: Env, path: string) {
         } else {
           const master = data.master;
           const derivatives = data.derivatives;
-          if (new Set(derivatives.map(item => item.path)).size !== derivatives.length
-              || derivatives.some(item => {
-                 const filename = item.kind === 'share' ? 'share.jpg' : `${item.width}.${item.format === 'jpeg' ? 'jpg' : 'avif'}`;
-                 const legacy = !item.kind && item.path === `p/${master.sha256.slice(0, 12)}/${filename}`;
-                 return !legacy && item.path !== `p/${item.sha256}/${filename}`;
-               })) {
-            return respond({ error: 'Caminhos dos derivados inconsistentes com os hashes.' }, 400);
-          }
           const matches = async (bucket: R2Bucket | undefined, path: string, bytes: number, sha: string, mime: string) => {
             const object = await bucket?.head(path);
             if (object?.size !== bytes || object.customMetadata?.sha256 !== sha ||

@@ -211,7 +211,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const masterHash = createHash('sha256').update(image).digest('hex');
   const jpeg = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');
   const jpegHash = createHash('sha256').update(jpeg).digest('hex');
-  const derivative = { path: `p/${jpegHash}/1.jpg`, width: 1, height: 1, format: 'jpeg', bytes: jpeg.length, sha256: jpegHash };
+  const derivative = { path: `p/${masterHash.slice(0, 12)}/1.jpg`, width: 1, height: 1, format: 'jpeg', bytes: jpeg.length, sha256: jpegHash };
   const report = {
     image_status: 'ready',
     master: { sha256: masterHash, format: 'png', bytes: image.length, width: 1, height: 1, icc_profile: false, bit_depth: 8 },
@@ -223,6 +223,20 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     },
   };
   const mark = () => api(`images/${reproduction.id}`, 'POST', JSON.stringify(report));
+  const modern = [
+    { ...derivative, path: `p/${jpegHash}/1.jpg` },
+    { ...derivative, format: 'avif', path: `p/${jpegHash}/1.avif` },
+    { ...derivative, kind: 'share', width: 1200, height: 630, path: `p/${jpegHash}/share.jpg` },
+  ];
+  const markWith = (derivatives: unknown[]) => api(`images/${reproduction.id}`, 'POST', JSON.stringify({ ...report, derivatives }));
+  assert.equal((await markWith(modern)).status, 409); // Valid manifest, missing objects.
+  for (const invalid of [
+    modern.slice(0, 1), [derivative, ...modern.slice(1)], [...modern, { ...modern[0], sha256: '0'.repeat(64), path: `p/${'0'.repeat(64)}/1.jpg` }],
+    [{ ...modern[0], height: 2 }, ...modern.slice(1)],
+    [{ ...derivative, width: 2, path: `p/${masterHash.slice(0, 12)}/2.jpg` }],
+  ]) {
+    assert.equal((await markWith(invalid)).status, 400);
+  }
   assert.equal((await mark()).status, 409);
   assert.equal((await api(`objects/masters/${masterHash}.png`, 'PUT', new Uint8Array(image))).status, 200);
   assert.equal((await mark()).status, 409);
@@ -232,7 +246,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.equal((await mark()).status, 409);
   derivative.bytes--;
   derivative.sha256 = '0'.repeat(64);
-  assert.equal((await mark()).status, 400);
+  assert.equal((await mark()).status, 409);
   derivative.sha256 = jpegHash;
   assert.equal((await mark()).status, 200);
   const queued = await (await get()).text();

@@ -52,7 +52,7 @@ O modo local confirma a Publicação após o build. Para validar o HTTP, sirva o
 
 ## Derivados e cores
 
-`cartazes derivatives --all` restaura os Derivados registrados no Acervo a partir das Matrizes locais. Use a mesma versão do código e do codificador da Publicação original. O comando valida o hash das Matrizes e confere as URLs calculadas antes de gravar os objetos de cada Reprodução.
+`cartazes derivatives --all` restaura os Derivados registrados no Acervo a partir das Matrizes locais. Use a mesma versão do código e do codificador da Publicação original. O comando valida o hash das Matrizes e confere as URLs calculadas antes de gravar os objetos de cada Reprodução. Um JPEG legado exige SHA-256, tamanho e dimensões registrados para verificar que os bytes coincidem. Para registros antigos sem esses metadados, recupere o objeto da cópia de segurança.
 
 O editor permite corrigir as Famílias de cor. A Publicação mantém a correção e preenche as métricas calculadas da Reprodução. A Paleta e as Famílias saem no JSON `color` do SQLite, do dump e do CSV.
 

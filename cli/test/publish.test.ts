@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import sharp from 'sharp';
 import { archiveDump } from '../src/export.ts';
 import { createHash } from 'node:crypto';
 
@@ -100,4 +101,38 @@ esac
   assert.equal(readFileSync(deployLog, 'utf8').trim().split('\n').length, 3);
   assert.equal(JSON.parse(readFileSync(complete, 'utf8')).digest, aDigest);
   assert.equal(git('rev-parse', 'HEAD'), git('ls-remote', 'test-remote', 'refs/heads/main').split(/\s+/)[0]);
+});
+
+test('a Publicação preserva a imagem pendente e a Matriz temporária após falha do codificador', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'cartazes-retry-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const id = '01J00000000000000000000000';
+  const input = await sharp({ create: { width: 2, height: 3, channels: 3, background: '#fff' } }).png().toBuffer();
+  const config = join(root, 'config.toml');
+  writeFileSync(config, `repo = "${root}"\neditor_url = "http://localhost:8787"\nmasters = "${root}/masters"\n`);
+  const preload = join(root, 'preload.mjs');
+  writeFileSync(preload, `
+    import sharp from ${JSON.stringify(import.meta.resolve('sharp'))};
+    sharp.prototype.avif = () => { throw new Error('synthetic encoder failure'); };
+    globalThis.fetch = async (url, { method }) => {
+      if (method !== 'GET') throw new Error('Unexpected publication write: ' + url);
+      const route = new URL(url).pathname.split('/').at(-1);
+      if (route === 'status') return Response.json({ readyChanges: 0, pending: [{
+        id: '${id}', title: 'Filme sintético', input_url: null,
+      }] });
+      if (route === 'input') return new Response(Buffer.from('${input.toString('base64')}', 'base64'));
+      if (route === 'snapshot') return Response.json({ ready: [] });
+      throw new Error(route);
+    };
+  `);
+  const result = spawnSync(process.execPath, [
+    '--import', preload, fileURLToPath(new URL('../src/index.ts', import.meta.url)),
+  ], {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, CARTAZES_CONFIG: config, CARTAZES_PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests' },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Imagem ainda pendente.*Filme sintético/);
+  const staged = id + '-' + createHash('sha256').update('upload').digest('hex');
+  assert.deepEqual(readFileSync(join(root, 'masters', '.incoming', staged)), input);
 });

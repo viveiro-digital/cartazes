@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { downloadImage, ImageError, prepareImage, RetryableImageError, sha256 } from '../src/image.ts';
+import { downloadImage, ImageError, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from '../src/image.ts';
 
 test('publica variantes orientadas, sem EXIF e com URLs baseadas nos bytes', async () => {
   const input = await sharp({ create: { width: 1000, height: 1500, channels: 3, background: '#d41f20' } })
@@ -97,5 +97,24 @@ test('transient DNS and HTTP failures remain retryable while stable responses ar
     lookup.mock.restore();
     get.mock.restore();
     syncBuiltinESMExports();
+  }
+});
+
+test('falhas do codificador mantêm uma entrada válida recuperável', async t => {
+  const input = await sharp({ create: { width: 2, height: 3, channels: 3, background: '#fff' } }).png().toBuffer();
+  t.mock.method(sharp.prototype, 'avif', () => { throw new Error('synthetic encoder failure'); });
+  await assert.rejects(prepareImage(input), RetryableImageError);
+});
+
+test('restauração legada exige largura, tamanho e SHA publicados', async () => {
+  const input = await sharp({ create: { width: 42, height: 60, channels: 3, background: '#fff' } }).png().toBuffer();
+  const output = await sharp(input).withIccProfile('srgb').jpeg({ quality: 85 }).toBuffer();
+  const derivative = {
+    path: `p/${sha256(input).slice(0, 12)}/42.jpg`, width: 42, height: 60, format: 'jpeg' as const,
+    sha256: sha256(output), bytes: output.length,
+  };
+  assert.deepEqual(await prepareLegacyDerivative(input, derivative), output);
+  for (const change of [{ sha256: '0'.repeat(64) }, { bytes: output.length + 1 }, { width: 43 }, { sha256: undefined }]) {
+    await assert.rejects(prepareLegacyDerivative(input, { ...derivative, ...change }));
   }
 });

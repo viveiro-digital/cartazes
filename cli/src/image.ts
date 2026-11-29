@@ -6,7 +6,8 @@ import type { TcpNetConnectOpts } from 'node:net';
 import type { RequestOptions } from 'node:https';
 import ipaddr from 'ipaddr.js';
 import sharp from 'sharp';
-import type { Sharp } from 'sharp';
+import type { Metadata, Sharp } from 'sharp';
+import { derivativeFilename, responsiveWidths, shareDimensions, zoomWidth } from '@cartazes/publication';
 import type { Derivative } from '@cartazes/publication';
 import { measureColor } from './color.ts';
 
@@ -111,44 +112,55 @@ export async function downloadImage(url: string) {
 const extensions = { jpeg: 'jpg', png: 'png', tiff: 'tif', webp: 'webp' } as const;
 
 export async function prepareImage(bytes: Buffer) {
-  const input = sharp(bytes, { limitInputPixels: maxPixels, failOn: 'warning' });
+  let input: Sharp;
+  let metadata: Metadata;
   try {
-    const metadata = await input.metadata();
-    const format = metadata.format && extensions[metadata.format as keyof typeof extensions];
-    if (!format || !metadata.width || !metadata.height) throw new Error('Unsupported image');
+    if (bytes.length > maxBytes) throw new Error('Image too large');
+    input = sharp(bytes, { limitInputPixels: maxPixels, failOn: 'warning' });
+    metadata = await input.metadata();
+    if (!metadata.format || !Object.hasOwn(extensions, metadata.format) ||
+        !metadata.width || !metadata.height || (metadata.pages ?? 1) > 1) throw new Error('Unsupported image');
+    // Force full decoding before processing so truncated inputs remain terminal errors.
+    await input.clone().stats();
+  } catch {
+    throw new ImageError('O arquivo não é uma imagem JPEG, PNG, TIFF ou WebP válida de até 40 megapixels.');
+  }
+
+  const format = extensions[metadata.format! as keyof typeof extensions];
+  try {
     const orientedWidth = metadata.autoOrient.width;
     const orientedHeight = metadata.autoOrient.height;
-    if ((metadata.pages ?? 1) > 1) throw new Error('Unsupported multi-page image');
     const variants: { derivative: Derivative; data: Buffer }[] = [];
     const poster = () => input.clone().autoOrient().withIccProfile('srgb').flatten({ background: '#fff' });
     const encode = async (pipeline: Sharp, format: Derivative['format'], kind?: Derivative['kind']) => {
       // Quality and widths remain provisional until issue 08.
       const encoded = format === 'jpeg' ? pipeline.jpeg({ quality: 85 }) : pipeline.avif({ quality: 50 });
       const { data, info: { width, height } } = await encoded.toBuffer({ resolveWithObject: true });
-      const filename = kind === 'share' ? 'share.jpg' : `${width}.${format === 'jpeg' ? 'jpg' : 'avif'}`;
+      if (data.length > maxBytes) throw new Error('Encoded derivative exceeds the upload limit');
+      const filename = derivativeFilename({ width, format, kind });
       const hash = sha256(data);
       variants.push({ data, derivative: {
         path: `p/${hash}/${filename}`, format, width, height, bytes: data.length, sha256: hash, ...(kind && { kind }),
       } });
     };
 
-    const widths = new Set([320, 480, 640, 960, 1440].map(width => Math.min(width, orientedWidth)));
-    for (const width of widths) {
+    for (const width of responsiveWidths(orientedWidth)) {
       const scaled = poster().resize({ width });
       await encode(scaled.clone(), 'jpeg');
       await encode(scaled, 'avif');
     }
-    if (orientedWidth > 1440) await encode(poster().resize({ width: Math.min(2400, orientedWidth) }), 'jpeg', 'zoom');
+    const zoom = zoomWidth(orientedWidth);
+    if (zoom) await encode(poster().resize({ width: zoom }), 'jpeg', 'zoom');
 
     const { color, background } = await measureColor(await poster()
       .resize({ width: 160, height: 160, fit: 'inside', withoutEnlargement: true }).png().toBuffer());
-    const scale = Math.min(1, 1200 / orientedWidth, 630 / orientedHeight);
+    const scale = Math.min(1, shareDimensions.width / orientedWidth, shareDimensions.height / orientedHeight);
     const inset = await poster().resize({
       width: Math.max(1, Math.round(orientedWidth * scale)),
       height: Math.max(1, Math.round(orientedHeight * scale)),
       fit: 'fill',
     }).png().toBuffer();
-    await encode(sharp({ create: { width: 1200, height: 630, channels: 3, background } })
+    await encode(sharp({ create: { ...shareDimensions, channels: 3, background } })
       .composite([{ input: inset }]).withIccProfile('srgb'), 'jpeg', 'share');
 
     return {
@@ -158,14 +170,24 @@ export async function prepareImage(bytes: Buffer) {
       },
       derivatives: variants, color,
     };
-  } catch {
-    throw new ImageError('O arquivo não é uma imagem JPEG, PNG, TIFF ou WebP válida de até 40 megapixels.');
+  } catch (cause) {
+    throw new RetryableImageError('Não foi possível processar a Reprodução agora. Continua na fila para a próxima publicação.', { cause });
   }
 }
 
-// Recreate the exact issue 03 JPEG when restoring an existing archive.
-export async function prepareLegacyDerivative(bytes: Buffer) {
-  return sharp(bytes, { limitInputPixels: maxPixels, failOn: 'warning' }).autoOrient()
+export async function prepareLegacyDerivative(bytes: Buffer, derivative: Derivative) {
+  const prefix = sha256(bytes).slice(0, 12);
+  if (!derivative.sha256 || !derivative.bytes || derivative.format !== 'jpeg' || derivative.kind ||
+      derivative.path !== `p/${prefix}/${derivativeFilename(derivative)}`) {
+    throw new Error('Derivado legado sem metadados suficientes para restauração segura.');
+  }
+
+  const { data, info } = await sharp(bytes, { limitInputPixels: maxPixels, failOn: 'warning' }).autoOrient()
     .resize({ width: 960, withoutEnlargement: true }).flatten({ background: '#fff' })
-    .withIccProfile('srgb').jpeg({ quality: 85 }).toBuffer();
+    .withIccProfile('srgb').jpeg({ quality: 85 }).toBuffer({ resolveWithObject: true });
+  if (info.width !== derivative.width || info.height !== derivative.height ||
+      data.length !== derivative.bytes || sha256(data) !== derivative.sha256) {
+    throw new Error('O Derivado legado recriado difere do publicado.');
+  }
+  return data;
 }
