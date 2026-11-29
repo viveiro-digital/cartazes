@@ -12,3 +12,15 @@ test('lê seleções mistas com parâmetros repetidos e descarta duplicatas e va
   assert.deepEqual(readGalleryFilters(new URLSearchParams('cor=000000,ffffff,123456,abcdef&familia=blue')),
     { query: '', colors: ['#000000', '#ffffff', '#123456'], families: [] });
 });
+
+test('reconhece slugs dos Recortes disponíveis e ignora valores fora da galeria', () => {
+  const options = new Map([
+    ['tecnica', new Set(['colagem'])],
+    ['decada-filme', new Set(['1970'])],
+    ['decada-peca', new Set(['1980'])],
+  ]);
+  const params = new URLSearchParams('q=filme&cor=000000&tecnica=colagem&decada-filme=1970&decada-peca=2000&layout=retirado');
+  assert.deepEqual(readGalleryFilters(params, options), {
+    query: 'filme', colors: ['#000000'], families: [], facets: { tecnica: 'colagem', 'decada-filme': '1970' },
+  });
+});

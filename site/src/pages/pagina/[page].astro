@@ -1,16 +1,18 @@
 ---
 import Gallery from '../../components/Gallery.astro';
 import { readFilms } from '../../lib/archive.ts';
+import { galleryFacets } from '../../lib/gallery-facets.ts';
 import { galleryPageSize } from '../../lib/gallery.ts';
 
 export function getStaticPaths() {
   const films = readFilms();
+  const facets = galleryFacets(films);
   const total = Math.ceil(films.length / galleryPageSize);
   return Array.from({ length: Math.max(0, total - 1) }, (_, index) => {
     const page = index + 2;
     return {
       params: { page: String(page) },
-      props: { films: films.slice((page - 1) * galleryPageSize, page * galleryPageSize), page, total },
+      props: { films: films.slice((page - 1) * galleryPageSize, page * galleryPageSize), facets, page, total },
     };
   });
 }

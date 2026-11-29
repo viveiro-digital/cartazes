@@ -69,12 +69,16 @@ export function createGallerySearch(entries: GalleryEntry[]) {
   }
   const allIds = entries.map((_, id) => id);
   const scoresByColor = new Map<string, Float64Array>();
-  return ({ query, colors, families }: GalleryFilters) => {
+  return ({ query, colors, families, facets }: GalleryFilters) => {
     const text = normalizeTitle(query);
     const candidates = text ? searchText(text) : allIds;
-    const familyMatches = families.length
-      ? candidates.filter(id => families.every(family => entries[id][5].includes(family)))
+    const facetPairs = Object.entries(facets ?? {});
+    const facetMatches = facetPairs.length
+      ? candidates.filter(id => facetPairs.every(([param, slug]) => entries[id][8]?.[param] === slug))
       : candidates;
+    const familyMatches = families.length
+      ? facetMatches.filter(id => families.every(family => entries[id][5].includes(family)))
+      : facetMatches;
 
     // Keep the recent colors across Clear and Back, within a fixed memory budget.
     const targets = colors.flatMap(hex => {
