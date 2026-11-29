@@ -68,7 +68,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql']) {
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -785,6 +785,100 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   } finally {
     clock.mock.restore();
   }
+
+  await t.test('retirada limpa Derivados atuais e substituídos e preserva objetos compartilhados', async () => {
+    const ids = ['00000000000000000000000401', '00000000000000000000000402'];
+    const [firstId, otherId] = ids;
+    const [old, latest, shared] = ['1', '2', '3'].map(digit => `p/${digit.repeat(64)}/320.jpg`);
+    const [uniqueMaster, sharedMaster] = ['4', '5'].map(digit => `${digit.repeat(64)}.png`);
+    const manifest = (filename: string) => JSON.stringify({ sha256: filename.slice(0, 64), format: 'png' });
+    for (const [index, id] of ids.entries()) {
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO films (id, public_id, slug, title, title_normalized, year, directors)
+          VALUES (?, ?, ?, ?, ?, 2001, '["Direção de teste"]')`).bind(id, `000040${index}`, `retirada-${index}`, `Retirada ${index}`, `retirada ${index}`),
+        env.DB.prepare(`INSERT INTO posters (id, film_id, editorial_status, is_test, caption, alt_text)
+          VALUES (?, ?, 'published', 1, 'Legenda', 'Descrição')`).bind(id, id),
+        env.DB.prepare(`INSERT INTO reproductions (id, poster_id, image_status, master, derivatives, upload_key)
+          VALUES (?, ?, 'ready', ?, ?, ?)`).bind(id, id, manifest(index ? sharedMaster : uniqueMaster),
+          JSON.stringify((index ? [shared] : [old, shared]).map(path => ({ path }))), `uploads/${id}`),
+      ]);
+    }
+    await env.DB.prepare('UPDATE reproductions SET master = ?, derivatives = ? WHERE id = ?')
+      .bind(manifest(sharedMaster), JSON.stringify([latest, shared].map(path => ({ path }))), firstId).run();
+    for (const path of [old, latest, shared]) await env.DERIVATIVES!.put(path, 'derivado sintético');
+    for (const path of [`masters/${uniqueMaster}`, `masters/${sharedMaster}`, `uploads/${firstId}`, `uploads/${otherId}`]) {
+      await env.MASTERS.put(path, 'matriz sintética');
+    }
+    const url = `${origin}/direitos/${firstId}`;
+    const form = await (await worker.fetch(new Request(url, { headers: { Cookie: cookie } }), env)).text();
+    assert.match(form, /value="CNE" selected/);
+    const token = form.match(/name="token" value="([^"]+)"/)![1];
+    const send = (fields: Record<string, string>) => worker.fetch(new Request(url, {
+      method: 'POST', headers: { Cookie: cookie, Origin: origin }, body: new URLSearchParams({ token, ...fields }),
+    }), env);
+    const rights = { action: 'rights', rights_statement: 'invalid', rights_holder: 'Detentor sintético',
+      reproduction_credit: 'Crédito sintético' };
+    const invalid = await send(rights);
+    assert.equal(invalid.status, 422);
+    assert.match(await invalid.text(), /Detentor sintético/);
+    assert.equal((await send({ ...rights, rights_statement: 'UND' })).status, 303);
+    const snapshot = async () => await (await api('snapshot')).json() as Snapshot;
+    const before = await snapshot();
+    assert.equal(before.archive.posters.find(row => row.id === firstId)?.rights_statement, 'UND');
+    assert.equal(before.archive.reproductions.find(row => row.id === firstId)?.reproduction_credit, 'Crédito sintético');
+    const note = 'NOTA-PRIVADA-DA-RETIRADA';
+    const requestErase = { action: 'withdraw', withdrawal_note: note, erase_master: '1' };
+    assert.equal((await send(requestErase)).status, 422);
+    assert.equal((await env.DB.prepare('SELECT withdrawn_at FROM posters WHERE id = ?').bind(firstId).first())?.withdrawn_at, null);
+    assert.equal((await send({ ...requestErase, confirm_erase: '1' })).status, 303);
+    await env.DB.prepare("UPDATE posters SET withdrawn_at = '2020-01-01' WHERE id = ?").bind(firstId).run();
+    const stale = await snapshot();
+    assert.equal((await send({ action: 'cancel_erase' })).status, 303);
+    const complete = (state: Snapshot) => api('complete', 'POST', JSON.stringify({
+      ready: state.ready, withdrawalIds: state.withdrawalIds, withdrawalDate: state.withdrawalDate, digest: masterHash, deployed: true,
+    }));
+    await complete(stale);
+    assert.deepEqual(await (await api('master-erasures')).json(), []);
+    const after = await snapshot();
+    const cleanup = (state: Snapshot) => api('withdrawals', 'POST', JSON.stringify({ withdrawalIds: state.withdrawalIds }));
+    assert.ok(after.withdrawalIds?.includes(firstId));
+    assert.ok(!after.archive.posters.some(row => row.id === firstId));
+    assert.ok(after.archive.posters.some(row => row.id === otherId));
+    assert.ok(!JSON.stringify(after).includes(note));
+    assert.ok(!archiveDump(after.archive).includes(note));
+    const notice = after.archive.withdrawal_notices?.find(row => row.public_id === '0000400');
+    assert.deepEqual(notice, { public_id: '0000400', kind: 'poster', slug: 'retirada-0', at: after.withdrawalDate });
+    assert.notEqual(notice!.at, '2020-01-01');
+    assert.equal((await cleanup(after)).status, 200);
+    await complete(after);
+    assert.deepEqual(await (await api('master-erasures')).json(), []);
+    assert.equal((await (await api('snapshot?withdrawalDate=2030-01-01')).json() as Snapshot)
+      .archive.withdrawal_notices?.find(row => row.public_id === '0000400')?.at, notice!.at);
+    assert.equal(await env.DERIVATIVES!.head(old), null);
+    assert.equal(await env.DERIVATIVES!.head(latest), null);
+    assert.ok(await env.DERIVATIVES!.head(shared));
+    assert.ok(await env.MASTERS.head(`masters/${uniqueMaster}`));
+    assert.ok(await env.MASTERS.head(`uploads/${firstId}`));
+    assert.equal((await send({ ...requestErase, confirm_erase: '1' })).status, 303);
+    const erase = await snapshot();
+    await complete(erase);
+    const masterErasePath = `master-erasures/${firstId}`;
+    assert.equal((await send({ action: 'cancel_erase' })).status, 409);
+    assert.ok((await (await api('status')).json() as { masterErasuresPending: boolean }).masterErasuresPending);
+    assert.deepEqual(await (await api(masterErasePath)).json(), {
+      masters: [uniqueMaster], uploads: [`uploads/${firstId}`], incoming: [firstId],
+    });
+    assert.equal((await api(masterErasePath, 'POST')).status, 200);
+    const erasedAt = (await env.DB.prepare('SELECT master_erased_at FROM posters WHERE id = ?').bind(firstId).first())?.master_erased_at;
+    assert.match(String(erasedAt), /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal((await api(masterErasePath, 'POST')).status, 200);
+    assert.deepEqual(await (await api('master-erasures')).json(), []);
+    assert.equal((await env.DB.prepare('SELECT master_erased_at FROM posters WHERE id = ?').bind(firstId).first())?.master_erased_at, erasedAt);
+    assert.equal(await env.MASTERS.head(`masters/${uniqueMaster}`), null);
+    assert.equal(await env.MASTERS.head(`uploads/${firstId}`), null);
+    assert.ok(await env.MASTERS.head(`masters/${sharedMaster}`));
+    assert.ok(await env.MASTERS.head(`uploads/${otherId}`));
+  });
 
   await t.test('Coleções preservam a ordem, a revisão e a página após retirada', async collectionsTest => {
     const ids = ['00000000000000000000000001', '00000000000000000000000002'];

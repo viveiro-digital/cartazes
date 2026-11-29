@@ -90,12 +90,12 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   }
 
   if (origin && result.data.image_file) return render(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
-  let staged: ArrayBuffer | undefined;
+  let staged: { id: string; bytes: ArrayBuffer } | undefined;
   if (result.data.upload_receipt) {
     const upload = origin && await verify(env.SESSION_SECRET, `upload:${session}:${id}`, result.data.upload_receipt);
     const bytes = upload && await readStagedImage(env.MASTERS, upload);
-    if (!bytes) return render(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
-    staged = bytes;
+    if (!upload || !bytes) return render(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
+    staged = { id: upload, bytes };
   }
   const saved = await savePoster(env.DB, env.MASTERS, id, result.data, design.json, staged, lookup);
   if (typeof saved === 'string') return render(data, { image_file: [saved] }, 422);

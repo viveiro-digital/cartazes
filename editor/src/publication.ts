@@ -1,12 +1,14 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
-import { colorFamilies, columns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
+import { colorFamilies, editorialColumns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
 import { publicDesign } from '@cartazes/publication/design';
-import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
+import { rightsStatement } from '@cartazes/publication/rights';
+import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot, Table } from '@cartazes/publication';
 import { z } from 'zod';
 import { bearerAuthorized } from './auth.ts';
 import type { Env } from './env.ts';
 import { boundedBytes, imageType, maxImageBytes } from './input.ts';
+import { deleteWithdrawnDerivatives, masterErasePlan, masterErasures, finishMasterErase, pendingMasterErase } from './withdrawal.ts';
 
 const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')), 'tmdb') > 0
   OR instr(lower(coalesce(${column}, '')), 'themoviedb') > 0)`;
@@ -41,7 +43,8 @@ export async function editorPublicationStatus(db: D1Database) {
 async function status(db: D1Database): Promise<PublicationStatus> {
   const [state, queue, ready, pending, errors] = await db.batch<ArchiveRow>([
     db.prepare('SELECT published_at, digest FROM publication_state WHERE id = 1'),
-    db.prepare(`SELECT (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting`),
+    db.prepare(`SELECT (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting,
+      EXISTS (SELECT 1 FROM posters WHERE ${pendingMasterErase}) AS master_erasures_pending`),
     db.prepare(`SELECT q.poster_id AS id, (SELECT f.title FROM posters p JOIN films f ON p.film_id = f.id
       WHERE p.id = q.poster_id) AS title ${actionableQueue}
       UNION ALL SELECT id, title ${changedCollections} ORDER BY title, id`),
@@ -59,10 +62,11 @@ async function status(db: D1Database): Promise<PublicationStatus> {
     readyItems: ready.results as PublicationStatus['readyItems'],
     pending: pending.results as unknown as PendingImage[],
     errors: errors.results as PublicationStatus['errors'],
+    ...(queue.results[0].master_erasures_pending ? { masterErasuresPending: true } : {}),
   };
 }
 
-async function snapshot(db: D1Database): Promise<Snapshot> {
+async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapshot> {
   const scopes = {
     films: `id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
     posters: `id IN (${publishable})`,
@@ -79,13 +83,25 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
             WHERE value IN (${collectionPosters})) AS poster_ids
           FROM collections ORDER BY id`);
       }
-      return db.prepare(`SELECT ${columns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`);
+      return db.prepare(`SELECT ${editorialColumns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`);
     }),
     db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue}
       UNION ALL SELECT id, revision ${changedCollections} ORDER BY id`),
+    db.prepare(`SELECT f.public_id, 'poster' AS kind, f.slug, coalesce(p.withdrawal_published_at, ?) AS at
+      FROM posters p JOIN films f ON f.id = p.film_id
+      WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL ORDER BY f.public_id`).bind(withdrawalDate),
+    db.prepare(`SELECT p.id FROM posters p JOIN publication_queue q ON q.poster_id = p.id
+      WHERE p.withdrawn_at IS NOT NULL ORDER BY p.id`),
   ]);
-  const archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Archive;
-  for (const poster of archive.posters) poster.design = publicDesign(poster.design as string | null);
+  const archive: Archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Record<Table, ArchiveRow[]>;
+  const notices = results[tables.length + 1].results as unknown as NonNullable<Archive['withdrawal_notices']>;
+  if (notices.length) archive.withdrawal_notices = notices;
+  for (const poster of archive.posters) {
+    poster.design = publicDesign(poster.design as string | null);
+    const rights = rightsStatement(poster.rights_statement);
+    poster.rights_statement = rights.code;
+    poster.rights_statement_uri = rights.uri;
+  }
   for (const source of archive.sources) {
     if (typeof source.url !== 'string') continue;
     try {
@@ -95,7 +111,9 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
       source.url = null;
     }
   }
-  return { archive, ready: results[tables.length].results as Snapshot['ready'] };
+  const withdrawalIds = results[tables.length + 2].results.map(row => String(row.id));
+  return { archive, ready: results[tables.length].results as Snapshot['ready'],
+    ...(withdrawalIds.length ? { withdrawalIds, withdrawalDate } : {}) };
 }
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -174,11 +192,15 @@ function validDerivatives({ master, derivatives, color }: Extract<z.infer<typeof
       (!zoom || matches(zoom, 'jpeg', 'zoom'));
   });
 }
+const day = z.iso.date();
 const publicationResult = z.object({
   digest: sha256,
   deployed: z.boolean(),
   ready: z.array(z.object({ id: z.string().regex(idPattern), revision: z.string().regex(/^[a-f0-9]{32}$/) })),
+  withdrawalDate: day.optional(),
+  withdrawalIds: z.array(z.string().regex(idPattern)).optional(),
 });
+const withdrawalRequest = publicationResult.pick({ withdrawalIds: true }).required();
 
 async function chooseSlug(db: D1Database, film: { id: string; title_normalized: string; year: number | null; directors: string }) {
   const base = [film.title_normalized.replaceAll(' ', '-') || 'filme', film.year].filter(Boolean).join('-');
@@ -215,9 +237,28 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const db = env.DB;
   const { method } = request;
   if (method === 'GET' && path === '/status') return respond(await status(db));
-  if (method === 'GET' && path === '/snapshot') return respond(await snapshot(db));
+  if (method === 'GET' && path === '/snapshot') {
+    const previousDay = day.safeParse(new URL(request.url).searchParams.get('withdrawalDate'));
+    return respond(await snapshot(db, previousDay.success ? previousDay.data : new Date().toISOString().slice(0, 10)));
+  }
+  if (method === 'POST' && path === '/withdrawals') {
+    const result = withdrawalRequest.safeParse(await jsonBody(request, 4 * 1024 * 1024));
+    if (!result.success) return respond({ error: 'Retirada inválida.' }, 400);
+    await deleteWithdrawnDerivatives(env, JSON.stringify(result.data.withdrawalIds));
+    return respond({ ok: true });
+  }
+  if (method === 'GET' && path === '/master-erasures') return respond(await masterErasures(db));
+  const eraseId = /^\/master-erasures\/([^/]+)$/.exec(path)?.[1];
+  if (eraseId && idPattern.test(eraseId)) {
+    if (method === 'GET') return respond(await masterErasePlan(db, eraseId));
+    if (method === 'POST') {
+      await finishMasterErase(env, eraseId);
+      return respond({ ok: true });
+    }
+  }
   if (method === 'GET' && path === '/masters') {
-    const { results } = await db.prepare('SELECT DISTINCT master FROM reproductions WHERE master IS NOT NULL ORDER BY master')
+    const { results } = await db.prepare(`SELECT DISTINCT r.master FROM reproductions r JOIN posters p ON p.id = r.poster_id
+      WHERE r.master IS NOT NULL AND p.master_erase_committed_at IS NULL ORDER BY r.master`)
       .all<{ master: string }>();
     return respond(results.map(row => row.master));
   }
@@ -241,10 +282,20 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const result = publicationResult.safeParse(await jsonBody(request, 4 * 1024 * 1024));
     if (!result.success) return respond({ error: 'Publicação inválida.' }, 400);
     const revisions = JSON.stringify(result.data.ready);
+    const now = new Date().toISOString();
     await db.batch([
       ...(result.data.deployed ? [db.prepare(`INSERT INTO publication_state VALUES (1, ?, ?) ON CONFLICT (id) DO
         UPDATE SET published_at = excluded.published_at, digest = excluded.digest
-        WHERE publication_state.digest <> excluded.digest`).bind(new Date().toISOString(), result.data.digest)] : []),
+        WHERE publication_state.digest <> excluded.digest`).bind(now, result.data.digest)] : []),
+      ...(result.data.withdrawalDate && result.data.withdrawalIds?.length ? [db.prepare(`UPDATE posters
+        SET withdrawal_published_at = coalesce(withdrawal_published_at, ?)
+        WHERE withdrawn_at IS NOT NULL AND id IN (SELECT value FROM json_each(?))`)
+        .bind(result.data.withdrawalDate, JSON.stringify(result.data.withdrawalIds)), db.prepare(`UPDATE posters
+        SET master_erase_committed_at = coalesce(master_erase_committed_at, ?)
+        WHERE erase_master = 1 AND withdrawal_published_at IS NOT NULL AND id IN (SELECT poster_id FROM publication_queue
+          WHERE (poster_id, revision) IN
+            (SELECT json_extract(value, '$.id'), json_extract(value, '$.revision') FROM json_each(?)))`)
+        .bind(now, revisions)] : []),
       db.prepare(`DELETE FROM publication_queue WHERE (poster_id, revision) IN
         (SELECT json_extract(value, '$.id'), json_extract(value, '$.revision') FROM json_each(?))`)
         .bind(revisions),
@@ -348,7 +399,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     }
     const object = await bucket.put(key, bytes, {
       onlyIf: { etagDoesNotMatch: '*' },
-      httpMetadata: { contentType, ...(master ? {} : { cacheControl: 'public, max-age=31536000, immutable' }) },
+      httpMetadata: { contentType, ...(master ? {} : { cacheControl: 'public, no-cache' }) },
       customMetadata: { sha256: sha },
       sha256: sha,
     });

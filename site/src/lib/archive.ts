@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { derivativePath, schemaVersion } from '@cartazes/publication';
-import type { Derivative, ReproductionColor } from '@cartazes/publication';
+import type { Derivative, ReproductionColor, WithdrawalNotice } from '@cartazes/publication';
 
 export const filmPath = (slug: string) => `/filmes/${slug}/`;
 export const collectionPath = (slug: string) => `/colecoes/${slug}/`;
@@ -32,7 +32,7 @@ function openArchive() {
   const db = new DatabaseSync(resolve(process.env.CARTAZES_ARCHIVE_SQLITE || '../data/archive.sqlite'), { readOnly: true });
   try {
     const version = db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version;
-    if (version !== schemaVersion && version !== 2 && version !== 1) {
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > schemaVersion) {
       throw new Error('Versão do esquema do Acervo incompatível com o site.');
     }
     return { db, version };
@@ -104,9 +104,24 @@ export function readCollections() {
 }
 
 
+export function readWithdrawalNotices(kind?: WithdrawalNotice['kind']) {
+  const { db, version } = openArchive();
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'withdrawal_notices'").get()) return [];
+    const fields = version === 3 ? "public_id, 'poster' AS kind, slug, withdrawn_at AS at" : 'public_id, kind, slug, at';
+    const notices = db.prepare(`SELECT ${fields} FROM withdrawal_notices ORDER BY slug`)
+      .all() as unknown as WithdrawalNotice[];
+    for (const notice of notices) validateAddress(notice.slug, notice.public_id);
+    return kind ? notices.filter(notice => notice.kind === kind) : notices;
+  } finally {
+    db.close();
+  }
+}
+
 export function permanentLinks() {
   return Object.fromEntries([
     ...readFilms().map(film => [film.public_id, filmPath(film.slug)]),
+    ...readWithdrawalNotices().map(notice => [notice.public_id, (notice.kind === 'collection' ? collectionPath : filmPath)(notice.slug)]),
     ...readCollections().map(collection => [collection.public_id, collectionPath(collection.slug)]),
   ]);
 }

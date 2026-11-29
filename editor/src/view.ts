@@ -72,6 +72,7 @@ export function page(content: string, loggedIn = false) {
   .design-edit { max-inline-size: 36rem; }
   .design-edit h1 { overflow-wrap: anywhere; }
   .design-edit form { margin-block-start: 1.5rem; }
+  .design-edit .checks:has(#erase) { grid-template-columns: 1fr; }
   .review-note { white-space: pre-wrap; }
   input[type=file] { padding: .25rem; }
   input::file-selector-button { font: inherit; min-block-size: 2.5rem; margin-inline-end: .5rem; border: 1px solid; background: #fff; color: #000; cursor: pointer; }
@@ -229,6 +230,7 @@ export function editorPage({ posters, publication, token, form, errors, saved, m
   const feedback = saved === 'draft' ? 'Rascunho salvo. Confira os dados que faltam na lista de cartazes.'
     : 'Cartaz salvo na fila da próxima publicação.';
   function posterStatus(poster: PosterRow) {
+    if (poster.withdrawn_at) return poster.awaiting ? 'Retirada aguardando Publicação' : 'Retirado';
     if (poster.year === null && !poster.has_directors) return 'Rascunho · faltam ano e direção';
     if (poster.year === null) return 'Rascunho · falta o ano';
     if (!poster.has_directors) return 'Rascunho · falta a direção';
@@ -302,6 +304,7 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${posterStatus(poster)}</span>
+<a class="meta" href="/direitos/${escape(poster.id)}">Direitos e retirada de ${escape(poster.title)}</a>
 <a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 <details>

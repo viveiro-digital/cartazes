@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
-import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Archive } from '@cartazes/publication';
+import type { Archive, WithdrawalCleanup } from '@cartazes/publication';
 import type { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { collect, maxBytes, sha256 } from './image.ts';
@@ -60,6 +60,40 @@ async function warnExternalCopy(marker: string | undefined) {
   } else if (now - modified > 30 * 86400_000) {
     console.warn('Aviso: a última cópia externa tem mais de 30 dias.');
   }
+}
+
+export async function removeMasterCopies(config: Pick<Config, 'masters' | 'externalMasters'>, { masters, uploads, incoming }: WithdrawalCleanup) {
+  if (!masters.length && !uploads.length && !incoming.length) return;
+  if (masters.some(name => !/^[a-f0-9]{64}\.(jpg|png|tif|webp)$/.test(name)) ||
+    uploads.some(path => !/^(uploads|staging)\/[0-9A-HJKMNP-TV-Z]{26}$/.test(path)) ||
+    incoming.some(id => !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id))) throw new Error('Inventário inválido para exclusão da Matriz.');
+  const reproductionIds = new Set(incoming);
+  async function stagedCopies(directory: string) {
+    if (!reproductionIds.size) return [];
+    const staging = join(directory, '.incoming');
+    const staged = await readdir(staging).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    return staged.filter(name => /^[0-9A-HJKMNP-TV-Z]{26}-[a-f0-9]{64}$/.test(name) && reproductionIds.has(name.slice(0, 26)))
+      .map(name => join(staging, name));
+  }
+  const localStaged = await stagedCopies(config.masters);
+  const external = config.externalMasters;
+  const mounted = external && (await stat(external).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }))?.isDirectory();
+  if (!mounted && (masters.length || uploads.length || localStaged.length)) {
+    throw new Error('Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.');
+  }
+  if (!external || !mounted) return;
+  const externalStaged = await stagedCopies(external);
+  for (const path of uploads) await rm(join(external, '..', path), { force: true });
+  for (const directory of new Set([config.masters, external])) {
+    for (const name of masters) await rm(join(directory, name), { force: true });
+  }
+  for (const path of new Set([...localStaged, ...externalStaged])) await rm(path, { force: true });
 }
 
 export async function backup(config: Config, archive: Archive, inventory: string[], get: Get) {
