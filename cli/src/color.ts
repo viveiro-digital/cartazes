@@ -3,7 +3,7 @@ import { oklab, oklch } from 'culori';
 import sharp from 'sharp';
 import type { ColorFamily, ReproductionColor } from '@cartazes/publication';
 
-// Provisional thresholds for issue 08, in OKLab/OKLCH.
+// Thresholds calibrated on the ten test posters (cli/MEASUREMENTS.md).
 function family(l: number, c: number, h: number): ColorFamily {
   if (l < .2) return 'black';
   if (c < .035) return l > .92 ? 'white' : 'gray';
