@@ -1,4 +1,5 @@
 ---
+import { designEntries } from '@cartazes/publication/design';
 import Page from '../../layouts/Page.astro';
 import { permanentPath, readFilms } from '../../lib/archive.ts';
 
@@ -7,6 +8,7 @@ export function getStaticPaths() {
 }
 
 const { film } = Astro.props;
+const design = designEntries(film.design);
 const workTypes: Record<string, string> = { fiction: 'Ficção', documentary: 'Documentário', animation: 'Animação' };
 const rights: Record<string, string> = { copyright_not_evaluated: 'Direitos autorais não avaliados' };
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
@@ -18,16 +20,24 @@ const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
       <img src={`/${film.poster.path}`} alt={film.alt_text} width={film.poster.width} height={film.poster.height} fetchpriority="high" />
       <figcaption>{film.caption}</figcaption>
     </figure>
-    <dl>
-      <dt>Ano</dt><dd>{film.year ?? 'Não registrado'}</dd>
-      <dt>Direção</dt><dd>{film.directors.join(', ') || 'Não registrada'}</dd>
-      {film.countries.length > 0 && <><dt>País de origem</dt><dd>{film.countries.map(code => countries.of(code)).join(', ')}</dd></>}
-      {film.runtime_min && <><dt>Duração</dt><dd>{film.runtime_min} min</dd></>}
-      {film.work_type && workTypes[film.work_type] && <><dt>Tipo de obra</dt><dd>{workTypes[film.work_type]}</dd></>}
-      {film.reproduction_credit && <><dt>Crédito da imagem</dt><dd>{film.reproduction_credit}</dd></>}
-      <dt>Direitos</dt><dd>{rights[film.rights_statement] ?? film.rights_statement}{film.rights_holder && ` · ${film.rights_holder}`}</dd>
-      <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
-    </dl>
+    <div>
+      <dl>
+        <dt>Ano</dt><dd>{film.year ?? 'Não registrado'}</dd>
+        <dt>Direção</dt><dd>{film.directors.join(', ') || 'Não registrada'}</dd>
+        {film.countries.length > 0 && <><dt>País de origem</dt><dd>{film.countries.map(code => countries.of(code)).join(', ')}</dd></>}
+        {film.runtime_min && <><dt>Duração</dt><dd>{film.runtime_min} min</dd></>}
+        {film.work_type && workTypes[film.work_type] && <><dt>Tipo de obra</dt><dd>{workTypes[film.work_type]}</dd></>}
+        {film.reproduction_credit && <><dt>Crédito da imagem</dt><dd>{film.reproduction_credit}</dd></>}
+        <dt>Direitos</dt><dd>{rights[film.rights_statement] ?? film.rights_statement}{film.rights_holder && ` · ${film.rights_holder}`}</dd>
+        <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
+      </dl>
+      {design.length > 0 && <section aria-labelledby="poster-design">
+        <h2 id="poster-design">Metadados de design</h2>
+        <dl>
+          {design.map(({ field, value }) => <><dt>{field.label}</dt><dd>{value.label}</dd></>)}
+        </dl>
+      </section>}
+    </div>
   </div>
 </Page>
 <style>

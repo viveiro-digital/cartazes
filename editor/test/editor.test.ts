@@ -4,7 +4,10 @@ import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import type { Snapshot } from '@cartazes/publication';
+import { archiveDump } from '../../cli/src/export.ts';
 import { passwordHash, toHex } from '../src/auth.ts';
 import worker from '../src/index.ts';
 import type { Env } from '../src/index.ts';
@@ -57,6 +60,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     SESSION_SECRET: 'synthetic-session-secret-for-tests',
     TURNSTILE_SITE_KEY: 'synthetic-site-key',
     TURNSTILE_SECRET_KEY: 'synthetic-secret-key',
+    PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql', '0004_publication.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
@@ -173,6 +177,27 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('alt_text', 'O farol ao fundo.');
   assert.equal((await post(linkAction, upload)).status, 303);
 
+  const designNote = 'Mistura de técnicas <teste>';
+  const designPath = (await (await get()).text()).match(/href="(\/design\/[^"]+)">Editar design de O Farol da Serra/)?.[1];
+  assert.ok(designPath);
+  const designForm = await worker.fetch(new Request(origin + designPath, { headers: { Cookie: cookie } }), env);
+  const designHtml = await designForm.text();
+  const designToken = designHtml.match(/name="token" value="([^"]+)"/)?.[1];
+  assert.ok(designToken);
+  assert.match(designHtml, /<option value="serifada">Serifada<\/option>/);
+  const design = new FormData();
+  design.set('token', designToken);
+  design.set('technique', 'other');
+  const missingNote = await post(designPath, design);
+  assert.equal(missingNote.status, 422);
+  assert.match(await missingNote.text(), /id="technique_note"[\s\S]*?aria-describedby="technique_note-error"[\s\S]*?aria-invalid="true" autofocus/);
+  design.set('technique_note', designNote);
+  design.set('title_type_class', 'serifada');
+  design.set('has_tagline', 'present');
+  assert.equal((await post(designPath, design)).status, 303);
+  const review = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
+  assert.match(await review.text(), /O Farol da Serra[\s\S]*Mistura de técnicas &lt;teste&gt;/);
+
   const html = await (await get()).text();
   assert.match(html, /2 cartazes aguardando publicação/);
   assert.match(html, /Maré de Papel/);
@@ -196,6 +221,43 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     { uses: '["identification"]', total: 2 },
     { uses: '["reproduction"]', total: 2 },
   ]);
+
+  const publication = (path: string, body?: object) => worker.fetch(new Request(origin + '/api/publication' + path, {
+    method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + env.PUBLICATION_TOKEN },
+    body: body && JSON.stringify(body),
+  }), env);
+  const { pending } = await (await publication('/status')).json() as { pending: { id: string }[] };
+  for (const item of pending) {
+    const ready = await publication('/images/' + item.id, {
+      image_status: 'ready',
+      master: { sha256: 'a'.repeat(64), format: 'png', bytes: 1, width: 1, height: 1, icc_profile: false, bit_depth: 8 },
+      derivatives: [{ path: 'p/0123456789ab/1.jpg', width: 1, height: 1, format: 'jpeg' }],
+    });
+    assert.equal(ready.status, 200);
+  }
+  const snapshot = async () => await (await publication('/snapshot')).json() as Snapshot;
+  const published = await snapshot();
+  const exported = new DatabaseSync(':memory:');
+  t.after(() => exported.close());
+  exported.exec(archiveDump(published.archive));
+  const metadata = exported.prepare(`SELECT f.slug, p.design FROM films f JOIN posters p ON p.film_id = f.id
+    ORDER BY f.slug`).all();
+  assert.deepEqual(metadata.map(row => [row.slug, JSON.parse(String(row.design))]), [
+    ['mare-de-papel-2024', {}],
+    ['o-farol-da-serra-2024', { title_type_class: 'serifada', technique: 'other', has_tagline: 'present' }],
+  ]);
+
+  design.set('technique', 'gravura');
+  design.delete('title_type_class');
+  design.delete('has_tagline');
+  assert.equal((await post(designPath, design)).status, 303);
+  const revised = await snapshot();
+  assert.deepEqual(revised.archive.films, published.archive.films);
+  const posterId = designPath.split('/').at(-1);
+  assert.equal(revised.archive.posters.find(row => row.id === posterId)?.design, '{"technique":"gravura"}');
+  assert.notEqual(revised.ready.find(row => row.id === posterId)?.revision, published.ready.find(row => row.id === posterId)?.revision);
+  const revisedReview = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
+  assert.match(await revisedReview.text(), /Nenhuma nota para revisar/);
 
   const before = verification.mock.callCount();
   for (let attempt = 1; attempt <= 20; attempt++) {

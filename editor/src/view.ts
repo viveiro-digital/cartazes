@@ -1,3 +1,4 @@
+import { designFields, designGroups, designNoteLimit, designOptions, other } from '@cartazes/publication/design';
 import type { PosterRow } from './archive.ts';
 
 export function escape(value: unknown) {
@@ -45,9 +46,18 @@ export function page(content: string, loggedIn = false) {
   .choice-divider { font-size: .9rem; font-weight: 600; }
   .login .field { margin-block: 1rem; }
   label { display: block; font-weight: 600; margin-block-end: .25rem; }
-  input, textarea, button { font: inherit; font-size: max(1rem, 1em); }
-  input, textarea { display: block; inline-size: 100%; min-block-size: 3rem; border: 1px solid; border-radius: 0; padding: .65rem; background: #fff; color: #000; }
+  input, select, textarea, button { font: inherit; font-size: max(1rem, 1em); }
+  input, select, textarea { display: block; inline-size: 100%; min-block-size: 3rem; border: 1px solid; border-radius: 0; padding: .65rem; background: #fff; color: #000; }
+  select { text-overflow: ellipsis; }
   textarea { resize: vertical; }
+  .design { margin-block-end: 1.5rem; }
+  .design summary { cursor: pointer; font-weight: 700; padding-block: .75rem; }
+  .design-note { margin-block-start: .5rem; }
+  .design-field:has(select option:checked:not([value="${other.slug}"])) .design-note { display: none; }
+  .design-edit { max-inline-size: 36rem; }
+  .design-edit h1 { overflow-wrap: anywhere; }
+  .design-edit form { margin-block-start: 1.5rem; }
+  .review-note { white-space: pre-wrap; }
   input[type=file] { padding: .25rem; }
   input::file-selector-button { font: inherit; min-block-size: 2.5rem; margin-inline-end: .5rem; border: 1px solid; background: #fff; color: #000; cursor: pointer; }
   button { min-block-size: 3rem; border: 1px solid #000; border-radius: 0; cursor: pointer; padding: .55rem .9rem; background: #000; color: #fff; font-weight: 700; }
@@ -99,11 +109,11 @@ ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}<
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`);
 }
 
-export function editorPage(posters: PosterRow[], publication: { lastPublishedAt?: string; awaiting: number }, token: string, data: Record<string, unknown> = {},
-  errors: Record<string, string[] | undefined> = {}, saved = false, message = '', directUpload = false) {
+type FormErrors = Record<string, string[] | undefined>;
+
+function formField(data: Record<string, unknown>, errors: FormErrors, message: string) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
-  const reselectFile = Boolean((firstError || message) && (data.image_file instanceof File || data.upload_receipt));
-  function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
+  return function field(name: string, label: string, attributes: string, hint = '', textarea = false, choices?: { slug: string; label: string }[]) {
     const error = errors[name]?.[0];
     const description = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ');
     const common = `id="${name}" name="${name}" ${attributes}
@@ -111,11 +121,58 @@ export function editorPage(posters: PosterRow[], publication: { lastPublishedAt?
       ${error ? 'aria-invalid="true"' : ''} ${!message && firstError === name ? 'autofocus' : ''}`;
     return `<div class="field"><label for="${name}">${label}</label>
       ${hint ? `<small class="hint" id="${name}-hint">${hint}</small>` : ''}
-      ${textarea ? `<textarea ${common}>\n${escape(data[name])}</textarea>`
+      ${choices ? `<select ${common}>${choices.map(({ slug, label }) =>
+        `<option value="${escape(slug)}"${(data[name] ?? '') === slug && slug !== '' ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select>`
+        : textarea ? `<textarea ${common}>\n${escape(data[name])}</textarea>`
         : `<input ${common} ${name === 'image_file' ? '' : `value="${escape(data[name])}"`}>`}
       ${error ? `<span class="error" id="${name}-error">${escape(error)}</span>` : ''}
     </div>`;
   }
+}
+
+function designControls(field: ReturnType<typeof formField>) {
+  return `<p class="hint">Todos os campos são opcionais. Use “Outro” para sugerir um valor e deixar uma nota para revisão.</p>
+  ${designGroups.map(group => `<fieldset><legend>${escape(group.label)}</legend><div class="fields">
+    ${group.fields.map(config => `<div class="design-field">
+      ${field(config.key, escape(config.label), '', '', false, designOptions(config))}
+      <div class="design-note">${field(config.key + '_note', `Nota para “Outro” · ${escape(config.label)}`,
+        `maxlength="${designNoteLimit}" rows="2"`, '', true)}</div>
+    </div>`).join('')}
+  </div></fieldset>`).join('')}`;
+}
+
+export function designEditorPage(poster: { id: string; title: string }, token: string, data: Record<string, unknown>,
+  errors: FormErrors = {}, saved = false, message = '') {
+  return page(`<div class="design-edit">
+    <p><a href="/">Voltar ao editor</a> · <a href="/notas-de-design">Notas de design</a></p>
+    <h1 id="edit-design">Editar design de ${escape(poster.title)}</h1>
+    ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
+    ${saved ? '<p class="notice" role="status" tabindex="-1" autofocus>Metadados de design salvos.</p>' : ''}
+    <form action="/design/${escape(poster.id)}" method="post" aria-labelledby="edit-design">
+      <input type="hidden" name="token" value="${escape(token)}">
+      ${designControls(formField(data, errors, message))}
+      <button type="submit">Salvar metadados</button>
+    </form>
+  </div>`, true);
+}
+
+export function designNotesPage(notes: { id: string; title: string; field: string; note: string }[]) {
+  return page(`<div class="design-edit">
+    <p><a href="/">Voltar ao editor</a></p>
+    <h1>Notas de design</h1>
+    ${notes.length ? `<ul class="posters" role="list">${notes.map(note => `<li>
+      <a href="/design/${escape(note.id)}">Editar design de ${escape(note.title)}</a>
+      <strong>${escape(designFields.find(field => field.key === note.field)?.label ?? note.field)}</strong>
+      <p class="review-note" dir="auto">${escape(note.note)}</p>
+    </li>`).join('')}</ul>` : '<p class="empty">Nenhuma nota para revisar.</p>'}
+  </div>`, true);
+}
+
+export function editorPage(posters: PosterRow[], publication: { lastPublishedAt?: string; awaiting: number }, token: string, data: Record<string, unknown> = {},
+  errors: FormErrors = {}, saved = false, message = '', directUpload = false) {
+  const firstError = Object.keys(errors).find(name => errors[name]?.length);
+  const reselectFile = Boolean((firstError || message) && (data.image_file instanceof File || data.upload_receipt));
+  const field = formField(data, errors, message);
 
   const { awaiting, lastPublishedAt } = publication;
   const lastPublication = lastPublishedAt
@@ -157,6 +214,10 @@ ${field('source_url', 'Link da fonte (opcional)', 'type="url" maxlength="2048"')
 ${field('caption', 'Legenda', 'required maxlength="1000" rows="2"', '', true)}
 ${field('alt_text', 'Descrição visual', 'required maxlength="1000" rows="3"', 'Descreva o que aparece no cartaz.', true)}
 </div></fieldset>
+<details class="design"${designFields.some(({ key }) => data[key] || errors[key]) ? ' open' : ''}>
+<summary>Metadados de design (opcional)</summary>
+${designControls(field)}
+</details>
 <button type="submit">Marcar para publicar</button>
 ${directUpload ? '<p id="upload-status" role="status"></p>' : ''}
 </form>
@@ -164,11 +225,13 @@ ${directUpload ? '<script src="/envio.js" defer></script>' : ''}
 </div>
 <aside class="queue" aria-labelledby="fila">
 <h2 id="fila" tabindex="-1">Fila de publicação</h2>
+<a class="queue-link" href="/notas-de-design">Notas de design</a>
 ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li>
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
   poster.image_status === 'ready' ? 'Imagem pronta' : 'Aguardando publicação'}</span>
+<a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 </li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>

@@ -2,12 +2,13 @@ import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { ulid } from 'ulid';
 import { authenticate, loginSchema, sessionSeconds, sign, verify } from './auth.ts';
 import type { AuthConfig } from './auth.ts';
-import { listPosters, savePoster } from './archive.ts';
+import { listDesignNotes, listPosters, readPosterDesign, savePoster, updatePosterDesign } from './archive.ts';
 import { authorizeUpload, directUploadScript, readStagedImage, uploadOrigin } from './direct-upload.ts';
 import type { UploadConfig } from './direct-upload.ts';
 import { boundedForm, maxImageBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
 import { editorPublicationStatus, publicationApi } from './publication.ts';
-import { editorPage, loginPage } from './view.ts';
+import { designFormData, designInput } from './design.ts';
+import { designEditorPage, designNotesPage, editorPage, loginPage } from './view.ts';
 
 export interface Env extends AuthConfig, UploadConfig {
   DB: D1Database;
@@ -116,6 +117,31 @@ async function handle(request: Request, env: Env) {
   };
 
   if (method === 'GET' && path === '/') return editor();
+  if (method === 'GET' && path === '/notas-de-design') {
+    return respond(designNotesPage(await listDesignNotes(env.DB)));
+  }
+  const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (designId && (method === 'GET' || method === 'POST')) {
+    const poster = await readPosterDesign(env.DB, designId);
+    if (!poster) return respond('Cartaz não encontrado.', 404);
+    const scope = `design:${session}:${designId}`;
+    const token = await sign(env.SESSION_SECRET, scope, designId, sessionSeconds);
+    if (method === 'GET') {
+      return respond(designEditorPage(poster, token, designFormData(poster.design), {}, url.searchParams.get('salvo') === '1'));
+    }
+
+    const form = await boundedForm(request, formOverhead);
+    if (!form) return respond('Confira os campos do formulário.', 400);
+    const data = Object.fromEntries(form);
+    if (typeof data.token !== 'string' || !await verify(env.SESSION_SECRET, scope, data.token)) {
+      return respond(designEditorPage(poster, token, data, {}, false, 'O formulário expirou. Confira os dados e envie novamente.'), 403);
+    }
+    const design = designInput(data);
+    if (Object.keys(design.errors).length) return respond(designEditorPage(poster, token, data, design.errors), 422);
+    await updatePosterDesign(env.DB, designId, design.patch);
+    return redirect(path + '?salvo=1');
+  }
+
   if (method === 'POST' && path.startsWith('/cartazes/')) {
     const [token, operation, extra] = path.slice('/cartazes/'.length).split('/');
     const id = await verify(env.SESSION_SECRET, `poster:${session}`, token);
@@ -140,7 +166,10 @@ async function handle(request: Request, env: Env) {
     if (!form) return editor({}, {}, 400, 'Use uma imagem de até 10 MiB e confira os campos do formulário.');
 
     const result = posterSchema.safeParse(data, validationPortuguese);
-    if (!result.success) return editor(data, result.error.flatten().fieldErrors, 422);
+    const design = designInput(data);
+    if (!result.success || Object.keys(design.errors).length) {
+      return editor(data, { ...(!result.success && result.error.flatten().fieldErrors), ...design.errors }, 422);
+    }
 
     if (origin && result.data.image_file) return editor(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
     let staged: ArrayBuffer | undefined;
@@ -150,7 +179,7 @@ async function handle(request: Request, env: Env) {
       if (!bytes) return editor(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
       staged = bytes;
     }
-    const error = await savePoster(env.DB, env.MASTERS, id, result.data, staged);
+    const error = await savePoster(env.DB, env.MASTERS, id, result.data, design.json, staged);
     if (error) return editor(data, { image_file: [error] }, 422);
     return redirect('/?salvo=1');
   }
