@@ -2,13 +2,12 @@ import { ulid } from 'ulid';
 import { listPosters, savePoster } from './archive.ts';
 import { sessionSeconds, sign, verify } from './auth.ts';
 import { authorizeUpload, readStagedImage, uploadOrigin } from './direct-upload.ts';
+import { designInput } from './design.ts';
 import type { Env } from './env.ts';
 import { pagePolicy, redirect, respond } from './http.ts';
-import { boundedForm, maxImageBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
+import { boundedForm, maxImageBytes, maxMetadataBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
 import { editorPublicationStatus } from './publication.ts';
 import { editorPage } from './view.ts';
-
-const formOverhead = 32 * 1024;
 
 function editorResponse(request: Request, env: Env, session: string, origin: string | null) {
   const saved = new URL(request.url).searchParams.get('salvo') === '1';
@@ -58,7 +57,7 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   const id = await verify(env.SESSION_SECRET, `poster:${session}`, token);
   const render = editorResponse(request, env, session, origin);
   // Bound the multipart envelope as well as the file itself.
-  const form = await boundedForm(request, origin ? formOverhead : maxImageBytes + formOverhead);
+  const form = await boundedForm(request, maxMetadataBytes + (origin ? 0 : maxImageBytes));
   const data = form ? Object.fromEntries(form) : {};
   // A blank file control can arrive as text or an empty File.
   if (data.image_file === '' ||
@@ -67,7 +66,10 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   if (!form) return render({}, {}, 400, 'Use uma imagem de até 10 MiB e confira os campos do formulário.');
 
   const result = posterSchema.safeParse(data, validationPortuguese);
-  if (!result.success) return render(data, result.error.flatten().fieldErrors, 422);
+  const design = designInput(data);
+  if (!result.success || Object.keys(design.errors).length) {
+    return render(data, { ...(!result.success && result.error.flatten().fieldErrors), ...design.errors }, 422);
+  }
 
   if (origin && result.data.image_file) return render(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
   let staged: ArrayBuffer | undefined;
@@ -77,7 +79,7 @@ export async function submitPoster(request: Request, env: Env, session: string, 
     if (!bytes) return render(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
     staged = bytes;
   }
-  const error = await savePoster(env.DB, env.MASTERS, id, result.data, staged);
+  const error = await savePoster(env.DB, env.MASTERS, id, result.data, design.json, staged);
   if (error) return render(data, { image_file: [error] }, 422);
   return redirect('/?salvo=1');
 }

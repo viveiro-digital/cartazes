@@ -6,6 +6,7 @@ import { imageType, posterSchema } from './input.ts';
 import { restricted } from './publication.ts';
 
 export interface PosterRow {
+  id: string;
   title: string;
   year: number | null;
   editorial_status: string;
@@ -18,7 +19,7 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT f.title, f.year, p.editorial_status, r.image_status, r.image_error,
+    SELECT p.id, f.title, f.year, p.editorial_status, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
     FROM posters p
@@ -31,7 +32,7 @@ export async function listPosters(db: D1Database) {
 }
 
 export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
-  input: z.infer<typeof posterSchema>, staged?: ArrayBuffer) {
+  input: z.infer<typeof posterSchema>, design: string, staged?: ArrayBuffer) {
   const exists = () => db.prepare('SELECT id FROM posters WHERE id = ?').bind(id).first();
   if (await exists()) return;
 
@@ -52,8 +53,8 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors)
         VALUES (?, ?, ?, ?, ?, ?)`)
         .bind(filmId, publicId, input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors)),
-      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, editorial_status, is_test)
-        VALUES (?, ?, ?, ?, 'published', 1)`).bind(id, filmId, input.caption, input.alt_text),
+      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, design, editorial_status, is_test)
+        VALUES (?, ?, ?, ?, ?, 'published', 1)`).bind(id, filmId, input.caption, input.alt_text, design),
       db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
         VALUES (?, ?, 'pending', ?, ?)`).bind(reproductionId, id, uploadKey, input.image_url || null),
       db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
@@ -70,4 +71,23 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
     if (uploadKey && saved?.upload_key !== uploadKey) await masters.delete(uploadKey);
     if (!saved) throw error;
   }
+}
+
+export function readPosterDesign(db: D1Database, id: string) {
+  return db.prepare(`SELECT p.id, f.title, p.design FROM posters p JOIN films f ON f.id = p.film_id
+    WHERE p.id = ?`).bind(id).first<{ id: string; title: string; design: string }>();
+}
+
+export async function listDesignedPosters(db: D1Database) {
+  const result = await db.prepare(`SELECT p.id, f.title, p.design FROM posters p JOIN films f ON f.id = p.film_id
+    WHERE p.design <> '{}' ORDER BY f.title_normalized, p.id`).all<{ id: string; title: string; design: string }>();
+  return result.results;
+}
+
+export async function updatePosterDesign(db: D1Database, id: string, previous: string, patch: string) {
+  // json_patch removes null keys but leaves an empty manual_notes object behind.
+  return db.prepare(`UPDATE posters SET design = CASE
+      WHEN json_extract(json_patch(design, ?1), '$.manual_notes') = '{}' THEN json_remove(json_patch(design, ?1), '$.manual_notes')
+      ELSE json_patch(design, ?1) END
+    WHERE id = ?2 AND design = ?3 RETURNING id`).bind(patch, id, previous).first();
 }

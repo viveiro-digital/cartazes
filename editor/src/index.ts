@@ -1,3 +1,4 @@
+import { editPosterDesign, showDesignNotes } from './design.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
 import { authorizePosterUpload, showEditor, submitPoster } from './posters.ts';
@@ -33,6 +34,9 @@ async function handle(request: Request, env: Env) {
   if (!session) return redirect('/entrar');
 
   if (method === 'GET' && path === '/') return showEditor(request, env, session);
+  if (method === 'GET' && path === '/notas-de-design') return showDesignNotes(env);
+  const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (designId && (method === 'GET' || method === 'POST')) return editPosterDesign(request, env, session, designId);
   if (method === 'POST' && path === '/sair') return logout(env, session);
   if (method === 'POST' && path.startsWith('/cartazes/')) {
     const [token, action, extra] = path.slice('/cartazes/'.length).split('/');
