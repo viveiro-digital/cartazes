@@ -12,9 +12,10 @@ interface Props {
   film: PublishedFilm;
   galleryPage: number;
   related?: PublishedFilm[];
+  hasFilmPage?: boolean;
   collections: ReturnType<typeof readCollections>;
 }
-const { film, galleryPage, collections, related = [] } = Astro.props;
+const { film, galleryPage, collections, related = [], hasFilmPage = false } = Astro.props;
 const sizes = '(min-width: 78rem) 41.4rem, (min-width: 46rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 3rem) * .6), calc(100vw - 2 * clamp(1rem, 4vw, 3rem))';
 const zoom = film.derivatives.find(item => item.kind === 'zoom') ?? film.poster;
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
@@ -27,7 +28,7 @@ const rightsUrl = uri.replace(/^http:/, 'https:');
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
 const site = Astro.site;
 const filmTitle = film.year ? `${film.title} (${film.year})` : film.title;
-const title = film.poster_public_id ? `Cartaz adicional de ${filmTitle}` : filmTitle;
+const title = film.poster_public_id ? `Cartaz adicional de ${filmTitle} · ${film.poster_public_id}` : filmTitle;
 const permanent = permanentPath(film.poster_public_id ?? film.public_id);
 // Captions keep line breaks on the page; meta descriptions are a single line.
 const description = `${film.poster_public_id ? 'Cartaz adicional' : 'Cartaz'} de ${filmTitle}. ${film.caption.replace(/\s+/g, ' ').trim()}`;
@@ -43,7 +44,7 @@ const structuredData = site && {
   '@type': 'VisualArtwork',
   identifier: new URL(permanent, site).href,
   url: new URL(posterPath(film), site).href,
-  name: `Cartaz de ${film.title}`,
+  name: film.poster_public_id ? title : `Cartaz de ${film.title}`,
   description: film.caption,
   image: imageMetadata(film, site),
   dateCreated: film.poster_year == null ? undefined : String(film.poster_year),
@@ -61,9 +62,9 @@ const structuredData = site && {
 ---
 <Page {title} {description} share={film.share} {structuredData}>
   {film.poster_public_id
-    ? <a class="back" href={filmPath(film.slug)}>Abrir página do Filme</a>
+    ? (hasFilmPage && <a class="back" href={filmPath(film.slug)}>Abrir página do Filme</a>)
     : <a class="back" href={`${galleryPath(galleryPage)}#${posterAnchor(film.public_id)}`}>Voltar à galeria</a>}
-  <h1>{film.poster_public_id ? `Cartaz adicional de ${film.title}` : film.title}</h1>
+  <h1>{film.poster_public_id ? title : film.title}</h1>
   {related.length > 0 && <section aria-label="Cartazes adicionais">
     <h2>Cartazes adicionais</h2>
     <ul>{related.map(poster => <li><a href={posterPath(poster)}>{poster.caption}</a></li>)}</ul>

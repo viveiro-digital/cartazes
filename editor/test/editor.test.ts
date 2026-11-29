@@ -1365,15 +1365,40 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.match(await (await getPage(editPath)).text(), /Erro na nova imagem/);
     assert.equal((await snapshotNow()).archive.reproductions.find(item => item.poster_id === poster.id)?.id, initial.id);
 
-    const next = newForm({ ...revised, image_source_name: 'Cópia sintética nova' });
+    await env.DB.prepare("UPDATE reproductions SET reproduction_credit = 'Crédito herdado' WHERE id = ?").bind(initial.id).run();
+    const reviewed = newForm({ color_family: 'blue' });
+    assert.equal((await post('/cores/' + initial.id, reviewed)).status, 303);
+    assert.match(await (await getPage(editPath)).text(), /name="reproduction_credit"[^>]*value="Crédito herdado"/);
+
+    const unused = newForm({ ...revised, image_source_name: 'Envio ainda pendente' });
+    unused.set('image_file', new File([image], 'pendente.png'));
+    const unusedAction = await formAction(editPath);
+    assert.equal((await post(unusedAction, unused)).status, 303);
+    const unusedId = unusedAction.split('/').at(-1)!.split('.')[0];
+    const unusedRow = await env.DB.prepare('SELECT upload_key FROM reproductions WHERE id = ?')
+      .bind(unusedId).first<{ upload_key: string }>();
+    assert.ok(await env.MASTERS.head(unusedRow!.upload_key));
+
+    const next = newForm({ ...revised, reproduction_credit: 'Crédito editado', image_source_name: 'Cópia sintética nova' });
     const newImage = Buffer.concat([image, Buffer.from('sintético')]);
     const newHash = createHash('sha256').update(newImage).digest('hex');
     next.set('image_file', new File([newImage], 'reproducao.png'));
     const nextAction = await formAction(editPath);
     assert.equal((await post(nextAction, next)).status, 303);
     assert.equal((await post(nextAction, next)).status, 303);
+    assert.equal(await env.MASTERS.head(unusedRow!.upload_key), null);
+    assert.equal((await ready(unusedId)).status, 409);
+    const discarded = await env.DB.prepare('SELECT upload_cleared_at FROM reproductions WHERE id = ? AND discarded = 1')
+      .bind(unusedId).first<{ upload_cleared_at: string }>();
+    assert.ok(discarded?.upload_cleared_at);
+    // Retry after a temporary R2 failure or an interrupted response.
+    await env.MASTERS.put(unusedRow!.upload_key, image);
+    await env.DB.prepare('UPDATE reproductions SET upload_cleared_at = NULL WHERE id = ?').bind(unusedId).run();
+    assert.equal((await api('images/' + unusedId + '/input')).status, 404);
+    assert.ok(!(await (await api('master-inputs')).json() as { id: string }[]).some(item => item.id === unusedId));
     const replacement = (await pending()).filter(item => item.title === 'Espelho de Papel');
     assert.equal(replacement.length, 1);
+    assert.equal(await env.MASTERS.head(unusedRow!.upload_key), null);
     assert.equal((await snapshotNow()).archive.reproductions.find(item => item.poster_id === poster.id)?.id, initial.id);
 
     const newJpeg = Buffer.concat([jpeg, Buffer.from('sintético')]);
@@ -1382,7 +1407,12 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal((await api('objects/' + replacementDerivative.path, 'PUT', new Uint8Array(newJpeg))).status, 200);
     assert.equal((await ready(replacement[0].id, { ...report, master: { ...report.master, sha256: newHash, bytes: newImage.length },
       derivatives: [replacementDerivative] })).status, 200);
-    assert.equal((await snapshotNow()).archive.reproductions.find(item => item.poster_id === poster.id)?.id, replacement[0].id);
+    const displayed = (await snapshotNow()).archive.reproductions.find(item => item.poster_id === poster.id)!;
+    assert.equal(displayed.id, replacement[0].id);
+    assert.equal(displayed.reproduction_credit, 'Crédito editado');
+    assert.deepEqual(JSON.parse(String(displayed.color)), report.color);
+    assert.match(await (await getPage(editPath)).text(), /Conferir Famílias de cor/);
+    assert.ok(await env.MASTERS.head(`masters/${masterHash}.png`));
     assert.deepEqual(new Uint8Array(await (await env.DERIVATIVES!.get(derivative.path))!.arrayBuffer()), new Uint8Array(jpeg));
     assert.ok(await env.DB.prepare("SELECT 1 FROM reproduction_objects WHERE poster_id = ? AND path = ?")
       .bind(poster.id, derivative.path).first());
@@ -1404,6 +1434,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
       .bind(film.id).all()).results;
     assert.deepEqual(siblings.map(row => [row.is_primary, row.is_displayed]), [[1, 1], [0, 1], [0, 1]]);
     assert.equal(siblings[0].id, poster.id);
+    await env.DB.prepare('UPDATE sources SET url = ? WHERE poster_id = ?').bind(revised.source_url, siblings[1].id).run();
+    assert.equal((await post(await formAction(editPath), newForm({ ...revised, caption: 'Mesma Fonte compartilhada' }))).status, 303);
     for (const sibling of siblings.slice(1)) assert.match(String(sibling.public_id), /^[0-9a-hjkmnp-tv-z]{7}$/);
     assert.equal(new Set(siblings.slice(1).map(row => row.public_id)).size, 2);
     assert.deepEqual(await env.DB.prepare('SELECT id, public_id, title FROM films WHERE id = ?').bind(film.id).first(),

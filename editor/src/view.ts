@@ -307,6 +307,8 @@ ${field('image_source_url', 'Link da procedência (opcional)', 'type="url" maxle
 <p class="choice-divider">ou</p>
 ${field('image_url', 'Link da imagem', 'type="url" maxlength="2048" spellcheck="false" autocapitalize="none"', 'Use um endereço HTTPS.')}
 </div>
+${editing ? field('reproduction_credit', 'Crédito da nova imagem (opcional)', 'maxlength="300"',
+  'O crédito da imagem atual já vem preenchido. Ao trocar a imagem, você pode editá-lo. As Famílias de cor serão recalculadas para conferência.') : ''}
 ${field('source_name', 'Fonte do cartaz', 'required maxlength="300"', 'Nome do acervo, coleção ou outra fonte.')}
 ${field('source_url', 'Link da fonte (opcional)', 'type="url" maxlength="2048"')}
 </div></fieldset>
@@ -343,7 +345,7 @@ ${poster.withdrawn_at ? '' : `<a class="meta" href="/cartazes/editar/${escape(po
 <a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 <details>
-<summary>Corrigir Famílias de cor</summary>
+<summary>${color.palette?.length && !color.design_reviewed ? 'Conferir Famílias de cor' : 'Corrigir Famílias de cor'}</summary>
 <form method="post" action="/cores/${escape(poster.reproduction_id)}">
 <fieldset class="checks"><legend>Famílias de cor do cartaz</legend>
 ${Object.entries(colorFamilies).map(([key, label]) =>

@@ -32,6 +32,7 @@ const posterFields = z.object({
   image_url: optionalUrl('Informe um endereço HTTPS válido.'),
   image_source_name: z.string().trim().max(300).default(''),
   image_source_url: optionalUrl('Informe um link HTTPS válido para a procedência do arquivo.').default(''),
+  reproduction_credit: z.string().trim().max(300).default(''),
   source_name: z.string().trim().min(1, 'Informe a fonte do cartaz.').max(300),
   source_url: optionalUrl('Informe um link HTTPS válido para a fonte.'),
   caption: z.string().trim().min(1, 'Escreva a legenda para marcar para publicação.').max(1000),

@@ -6,7 +6,7 @@ import type { ReproductionColor } from '@cartazes/publication';
 import { ulid } from 'ulid';
 import { imageType, type PosterInput } from './input.ts';
 import { newPublicId } from './public-id.ts';
-import { contentHash, restricted } from './publication.ts';
+import { cleanupDiscardedUploads, contentHash, restricted } from './publication.ts';
 import type { readStagedImage } from './direct-upload.ts';
 import { existingFilm } from './lookup.ts';
 
@@ -58,19 +58,23 @@ export async function readPosterTarget(db: D1Database, target: PosterTarget) {
     const row = await db.prepare(`SELECT ${film} FROM films f WHERE f.id = ? AND f.merged_into IS NULL
       AND EXISTS (SELECT 1 FROM posters WHERE film_id = f.id AND is_primary = 1)`)
       .bind(target.id).first<{ film_id: string; title: string; year: number | null; directors: string }>();
-    return row && { ...row, caption: '', alt_text: '', source_name: '', source_url: '', withdrawn_at: null };
+    return row && { ...row, caption: '', alt_text: '', source_name: '', source_url: '', withdrawn_at: null, reproduction_credit: null, image_source_url: null };
   }
-  return db.prepare(`SELECT ${film}, p.caption, p.alt_text, p.withdrawn_at, s.name AS source_name, s.url AS source_url
+  return db.prepare(`SELECT ${film}, p.caption, p.alt_text, p.withdrawn_at,
+      s.name AS source_name, s.url AS source_url, r.reproduction_credit,
+      coalesce(r.input_url, (SELECT url FROM sources WHERE reproduction_id = r.id AND url IS NOT NULL ORDER BY id DESC LIMIT 1)) AS image_source_url
     FROM posters p JOIN films f ON f.id = p.film_id
+    LEFT JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
     LEFT JOIN sources s ON s.id = (SELECT id FROM sources WHERE poster_id = p.id AND ${currentSource} ORDER BY id DESC LIMIT 1)
     WHERE p.id = ?`).bind(target.id).first<{
     film_id: string; title: string; year: number | null; directors: string;
     caption: string | null; alt_text: string | null; source_name: string | null; source_url: string | null; withdrawn_at: string | null;
+    reproduction_credit: string | null; image_source_url: string | null;
   }>();
 }
 
-export async function repeatedSources(db: D1Database, input: PosterInput, editedId: string | null) {
-  const urls = [...new Set([input.source_url, input.image_url || (input.image_file || input.upload_receipt ? input.image_source_url : '')].filter(Boolean))];
+export async function repeatedSources(db: D1Database, input: PosterInput, editedId: string, ownUrls: (string | null)[] = []) {
+  const urls = [...new Set([input.source_url, input.image_url || (input.image_file || input.upload_receipt ? input.image_source_url : '')].filter(url => url && !ownUrls.includes(url)))];
   if (!urls.length) return [];
   const { results } = await db.prepare(`SELECT DISTINCT p.id, f.title, p.caption
     FROM sources s LEFT JOIN reproductions r ON r.id = s.reproduction_id
@@ -144,18 +148,19 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         SELECT ?, ?, 'other', ?, ?, '["identification"]' WHERE ${active}
         AND NOT EXISTS (SELECT 1 FROM sources WHERE poster_id = ? AND ${currentSource})`)
         .bind(ulid(), posterId, input.source_name, sourceUrl, posterId, posterId),
-      ...(replacement ? [db.prepare(`UPDATE reproductions SET replacement = 0
-        WHERE poster_id = ? AND replacement = 1 AND ${active}`).bind(posterId, posterId)] : []),
+      ...(replacement ? [db.prepare(`UPDATE reproductions SET replacement = 0, discarded = 1,
+        image_status = 'error', image_error = 'Substituída por outra imagem.'
+        WHERE poster_id = ? AND replacement = 1 AND image_status IN ('pending', 'error') AND master IS NULL AND ${active}`).bind(posterId, posterId)] : []),
       ...(!editing || replacement ? [
-        db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url, is_displayed, replacement)
-          SELECT ?, ?, 'pending', ?, ?, ?, ? WHERE ${active}`)
-          .bind(reproductionId, posterId, uploadKey, input.image_url || null, editing ? 0 : 1, editing ? 1 : 0, posterId),
+        db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url, is_displayed, replacement, reproduction_credit)
+          SELECT ?, ?, 'pending', ?, ?, ?, ?, ? WHERE ${active}`)
+          .bind(reproductionId, posterId, uploadKey, input.image_url || null, editing ? 0 : 1, editing ? 1 : 0, input.reproduction_credit || null, posterId),
         db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
-          SELECT ?, id, 'other', ?, ?, '["reproduction"]' FROM reproductions WHERE id = ?`)
+          SELECT ?, id, 'other', ?, ?, '["reproduction"]' FROM reproductions WHERE id = ? AND ${active}`)
           .bind(ulid(), input.image_url ? 'Procedência não identificada' : input.image_source_name,
-            input.image_url || input.image_source_url || null, reproductionId),
+            input.image_url || input.image_source_url || null, reproductionId, posterId),
         ...(staged ? [db.prepare(`INSERT INTO reproduction_objects (poster_id, kind, path)
-          SELECT poster_id, 'upload', ? FROM reproductions WHERE id = ?`).bind(`staging/${staged.id}`, reproductionId)] : []),
+          SELECT poster_id, 'upload', ? FROM reproductions WHERE id = ? AND ${active}`).bind(`staging/${staged.id}`, reproductionId, posterId)] : []),
       ] : []),
       ...(!editing && draft ? [db.prepare('DELETE FROM publication_queue WHERE poster_id = ?').bind(posterId)] : []),
     ]);
@@ -173,6 +178,14 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       throw error;
     }
     return { draft: saved.editorial_status === 'in_review' };
+  }
+  if (replacement) {
+    try {
+      await cleanupDiscardedUploads(db, masters, posterId);
+    } catch {
+      // The marked entry stays eligible for cleanup during Publicação.
+      console.error('Limpeza de envio substituído pendente.');
+    }
   }
   return { draft };
 }

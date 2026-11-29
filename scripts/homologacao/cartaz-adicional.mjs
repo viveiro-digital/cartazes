@@ -144,7 +144,7 @@ try {
   assert.deepEqual(await digest(retained), previousBytes);
   await shot('05-filme-e-cartaz-principal');
   await page.getByRole('link', { name: additional, exact: true }).press('Enter');
-  await page.getByRole('heading', { name: 'Cartaz adicional de ' + film }).waitFor();
+  await page.getByRole('heading', { name: new RegExp('^Cartaz adicional de ' + film) }).waitFor();
   assert.match(new URL(page.url()).pathname, /^\/filmes\/farol-de-papel-2024\/[0-9a-hjkmnp-tv-z]{7}\/$/);
   await page.locator('figure img').evaluate(image => image.decode());
   const canonical = await page.locator('link[rel=canonical]').getAttribute('href');

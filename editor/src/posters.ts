@@ -28,6 +28,7 @@ async function editorResponse(request: Request, env: Env, session: string, origi
   if (record?.withdrawn_at) return { error: redirect(`/direitos/${target!.id}`) } as const;
   const initial = record ? {
     title: record.title, year: record.year ?? '', directors: JSON.parse(record.directors).join('\n'),
+    reproduction_credit: record.reproduction_credit,
     caption: record.caption, alt_text: record.alt_text, source_name: record.source_name, source_url: record.source_url,
   } : {};
 
@@ -61,7 +62,7 @@ async function editorResponse(request: Request, env: Env, session: string, origi
     return respond(html, status, headers);
   };
   const lockedFilm = record ? { title: initial.title, year: String(initial.year), directors: initial.directors, lookup_reference: '' } : {};
-  return { render, lockedFilm } as const;
+  return { render, lockedFilm, record } as const;
 }
 
 export async function showEditor(request: Request, env: Env, session: string, target?: PosterTarget) {
@@ -90,7 +91,7 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   const id = await verify(env.SESSION_SECRET, posterScope(session, target), token);
   const page = await editorResponse(request, env, session, origin, target);
   if (page.error) return page.error;
-  const { render, lockedFilm } = page;
+  const { render, lockedFilm, record } = page;
   // Bound the multipart envelope as well as the file itself.
   const form = await boundedForm(request, maxMetadataBytes + (origin ? 0 : maxImageBytes));
   const data = form ? Object.fromEntries(form) : {};
@@ -101,7 +102,7 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   if (!form) return render({}, {}, 400, 'Use uma imagem de até 10 MiB e confira os campos do formulário.');
 
   const editing = target?.mode === 'edit';
-  const result = posterSchema(Boolean(target), editing).safeParse({ ...data, ...lockedFilm }, validationPortuguese);
+  const result = posterSchema(Boolean(target), editing).safeParse({ reproduction_credit: record?.reproduction_credit ?? '', ...data, ...lockedFilm }, validationPortuguese);
   const design = designInput(editing ? {} : data);
   if (!result.success || Object.keys(design.errors).length) {
     return render(data, { ...(!result.success && result.error.flatten().fieldErrors), ...design.errors }, 422);
@@ -125,7 +126,8 @@ export async function submitPoster(request: Request, env: Env, session: string, 
     staged = upload ? await readStagedImage(env.MASTERS, upload) : null;
     if (!staged) return render(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
   }
-  const posters = await repeatedSources(env.DB, result.data, editing ? target.id : id);
+  const posters = await repeatedSources(env.DB, result.data, editing ? target.id : id,
+    editing ? [record?.source_url ?? null, record?.image_source_url ?? null] : []);
   const key = JSON.stringify([result.data.source_url, result.data.image_source_url, result.data.image_url, posters.map(poster => poster.id)]);
   if (posters.length && data.duplicate_confirmation !== key) {
     return render(data, {}, 409, '', '', { posters, key, token });

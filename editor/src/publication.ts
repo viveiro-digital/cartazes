@@ -43,13 +43,25 @@ export async function editorPublicationStatus(db: D1Database) {
 }
 
 const masterInputs = `FROM reproductions r JOIN posters p ON p.id = r.poster_id
-  WHERE r.upload_key IS NOT NULL AND r.upload_cleared_at IS NULL AND p.master_erase_committed_at IS NULL`;
+  WHERE r.upload_key IS NOT NULL AND r.upload_cleared_at IS NULL AND r.discarded = 0 AND p.master_erase_committed_at IS NULL`;
+
+export async function cleanupDiscardedUploads(db: D1Database, masters: R2Bucket, posterId?: string) {
+  const { results } = await db.prepare(`SELECT id, upload_key FROM reproductions
+    WHERE discarded = 1 AND master IS NULL AND upload_key IS NOT NULL AND upload_cleared_at IS NULL
+      ${posterId ? 'AND poster_id = ?' : ''} LIMIT 100`).bind(...(posterId ? [posterId] : [])).all<{ id: string; upload_key: string }>();
+  if (!results.length) return;
+  await masters.delete(results.map(row => row.upload_key));
+  await db.prepare(`UPDATE reproductions SET upload_cleared_at = CURRENT_TIMESTAMP
+    WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(results.map(row => row.id))).run();
+}
 
 async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
   const [state, queue, ready, pending, errors] = await db.batch<ArchiveRow>([
     db.prepare('SELECT published_at, digest FROM publication_state WHERE id = 1'),
     db.prepare(`SELECT (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting,
       EXISTS (SELECT 1 FROM posters WHERE ${pendingMasterErase}) AS master_erasures_pending,
+      EXISTS (SELECT 1 FROM reproductions WHERE discarded = 1 AND master IS NULL AND upload_key IS NOT NULL
+        AND upload_cleared_at IS NULL) AS discarded_uploads_pending,
       EXISTS (SELECT 1 ${masterInputs} AND r.image_status = 'ready') AS master_inputs_pending`),
     db.prepare(`SELECT q.poster_id AS id, (SELECT f.title FROM posters p JOIN films f ON p.film_id = f.id
       WHERE p.id = q.poster_id) AS title ${actionableQueue}
@@ -60,6 +72,7 @@ async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE (r.is_displayed = 1 OR r.replacement = 1) AND p.withdrawn_at IS NULL AND r.image_status = 'error' ORDER BY r.id`),
   ]);
+  if (queue.results[0].discarded_uploads_pending) await cleanupDiscardedUploads(db, MASTERS);
   const masterInputsPending = queue.results[0].master_inputs_pending ||
     (await MASTERS.list({ prefix: 'masters/', limit: 1 })).objects.length > 0;
   return {
@@ -388,7 +401,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const id = image[1];
     if (image[2] && (method === 'GET' || method === 'DELETE')) {
       const row = await db.prepare(`SELECT r.upload_key, r.master, r.image_status FROM reproductions r
-        JOIN posters p ON p.id = r.poster_id WHERE r.id = ? AND r.upload_cleared_at IS NULL
+        JOIN posters p ON p.id = r.poster_id WHERE r.id = ? AND r.upload_cleared_at IS NULL AND r.discarded = 0
         AND p.master_erase_committed_at IS NULL`).bind(id)
         .first<{ upload_key: string | null; master: string | null; image_status: string }>();
       const key = row?.upload_key;

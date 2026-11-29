@@ -78,13 +78,15 @@ test('the static site paginates ready posters and gives each film a way back to 
       ('5', '0000001', 'studio', 'Estúdio Órbita', 'illustration', 'Ficha', 'recorded');`);
     db.exec(`INSERT INTO posters (id, film_id, is_primary, caption, alt_text, rights_statement, editorial_status, public_id)
       VALUES ('adicional', '0000013', 0, 'Cartaz adicional', 'Reprodução adicional', 'CNE', 'published', '0000030'),
-             ('adicional-com-credito', '0000013', 0, 'Outro Cartaz adicional', 'Outra Reprodução', 'CNE', 'published', '0000031');
+             ('adicional-com-credito', '0000013', 0, 'Outro Cartaz adicional', 'Outra Reprodução', 'CNE', 'published', '0000031'),
+             ('adicional-sem-principal-pronto', '0000015', 0, 'Adicional sem principal pronto', 'Outra Reprodução', 'CNE', 'published', '0000033');
       INSERT INTO credits VALUES ('6', 'adicional-com-credito', 'studio', 'Estúdio Órbita', 'studio', 'Ficha', 'recorded');`);
     const additionalImage = 'p/abcdeffedcba/320.jpg';
     const additionalDerivatives = derivatives.replace('p/abcdef123456/320.jpg', additionalImage);
     db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color)
-      VALUES ('adicional', 'adicional', 1, 'ready', ?, '{}'),
-             ('adicional-com-credito', 'adicional-com-credito', 1, 'ready', ?, '{}')`).run(additionalDerivatives, derivatives);
+      VALUES ('adicional', 'adicional', 1, 'ready', ?1, '{}'),
+             ('adicional-com-credito', 'adicional-com-credito', 1, 'ready', ?2, '{}'),
+             ('adicional-sem-principal-pronto', 'adicional-sem-principal-pronto', 1, 'ready', ?2, '{}')`).run(additionalDerivatives, derivatives);
     db.close();
     process.env.CARTAZES_ARCHIVE_SQLITE = archive;
     const worker = siteWorker(permanentLinks());
@@ -111,6 +113,14 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.equal(additionalLink.headers.get('location'), additionalPath);
     const additionalPage = output('filmes/filme-13/0000030/index.html');
     assert.ok(additionalPage.includes(`rel="canonical" href="https://cartazes.example${additionalPath}"`));
+    const otherAdditional = output('filmes/filme-13/0000031/index.html');
+    for (const [html, id] of [[additionalPage, '0000030'], [otherAdditional, '0000031']]) {
+      assert.match(html, new RegExp(`<title>[^<]+${id}`));
+      assert.match(html, new RegExp(`<h1[^>]*>[^<]+${id}</h1>`));
+    }
+    assert.match(additionalPage, /Abrir página do Filme/);
+    const withoutPrimary = output('filmes/filme-15/0000033/index.html');
+    assert.doesNotMatch(withoutPrimary, /href="\/filmes\/filme-15\/"/);
     assert.match(additionalPage, /alt="Reprodução adicional"/);
     assert.match(additionalPage, /href="\/id\/0000030\/"/);
     assert.ok(output('filmes/filme-13/index.html').includes(`href="${additionalPath}"`));
@@ -252,7 +262,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/design\/estudio-orbita\/<\/loc>/);
-    assert.doesNotMatch(sitemap, /perfil-retirado|agente-pendente|filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
+    assert.doesNotMatch(sitemap, /perfil-retirado|agente-pendente|filme-1[56]\/<\/loc>|sem-cartazes|cartazes-indisponiveis|\/id\//);
 
     const legacy = new DatabaseSync(archive);
     legacy.exec('DROP TABLE credits; DROP TABLE agents; UPDATE archive_metadata SET schema_version = 4');

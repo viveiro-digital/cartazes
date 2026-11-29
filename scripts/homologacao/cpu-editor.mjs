@@ -13,17 +13,24 @@ import { randomBytes } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { prepareImage, sha256 } from '../../cli/src/image.ts';
 
+// Local: CPU_EDITOR_URL=http://127.0.0.1:PORT CPU_EDITOR_PID=<workerd> HOMOLOG_DIR=<fixtures> node ...
+const local = process.env.CPU_EDITOR_URL;
 const dir = process.env.HOMOLOG_DIR;
-assert.ok(dir && process.env.CLOUDFLARE_API_TOKEN, 'Defina HOMOLOG_DIR e CLOUDFLARE_API_TOKEN.');
+assert.ok(dir && (local || process.env.CLOUDFLARE_API_TOKEN), 'Defina HOMOLOG_DIR e o ambiente de medição.');
 const read = name => readFileSync(join(dir, name), 'utf8').trim();
-const config = JSON.parse(read('editor.json'));
-const origin = read('cli.toml').match(/^editor_url = "(https:\/\/[^"]+)"$/m)?.[1];
-// Ambiente descartável só para a medição: cartazes-cpu-* ou o -cpu de um lote (cartazes-lote2-cpu).
-assert.match(config.name, /^cartazes-(cpu-[a-z0-9-]+|lote[0-9]+-cpu)-editor$/);
-assert.match(origin ?? '', new RegExp(`^https://${config.name}\\.[a-z0-9-]+\\.workers\\.dev$`));
-assert.equal(config.vars.LOOKUP_WRITE_ENV, 'test');
-assert.equal(config.vars.TURNSTILE_SITE_KEY, '1x00000000000000000000AA');
-assert.equal(config.vars.R2_S3_BUCKET, config.name.replace(/-editor$/, '-masters'));
+const config = local ? { vars: { EDITOR_EMAIL: 'giu@example.test' } } : JSON.parse(read('editor.json'));
+const origin = local || read('cli.toml').match(/^editor_url = "(https:\/\/[^"]+)"$/m)?.[1];
+if (local) {
+  assert.equal(new URL(origin).hostname, '127.0.0.1');
+  assert.match(process.env.CPU_EDITOR_PID ?? '', /^\d+$/);
+} else {
+  // Ambiente descartável só para a medição.
+  assert.match(config.name, /^cartazes-(cpu-[a-z0-9-]+|lote[0-9]+-cpu)-editor$/);
+  assert.match(origin ?? '', new RegExp(`^https://${config.name}\\.[a-z0-9-]+\\.workers\\.dev$`));
+  assert.equal(config.vars.LOOKUP_WRITE_ENV, 'test');
+  assert.equal(config.vars.TURNSTILE_SITE_KEY, '1x00000000000000000000AA');
+  assert.equal(config.vars.R2_S3_BUCKET, config.name.replace(/-editor$/, '-masters'));
+}
 
 const sharp = createRequire(new URL('../../cli/package.json', import.meta.url))('sharp');
 const wrangler = fileURLToPath(new URL('../../editor/node_modules/.bin/wrangler', import.meta.url));
@@ -67,7 +74,7 @@ async function startTail() {
   assert.fail('wrangler tail sem eventos de CPU.');
 }
 function label(method, path) {
-  return method + ' ' + path.replace(/\/cartazes\/[^/]+/, '/cartazes/<token>')
+  return method + ' ' + path.replace(/[0-9A-HJKMNP-TV-Z]{26}\.\d{10}\.[a-f0-9]{64}/g, '<token>')
     .replace(/[0-9A-HJKMNP-TV-Z]{26}/g, '<id>').replace(/[a-f0-9]{64}/g, '<hash>')
     .replace(/\/objects\/p\/<hash>\/[^/]+/, '/objects/p/<hash>/<arquivo>')
     .replace(/\/objects\/masters\/<hash>\.[a-z]+/, '/objects/masters/<hash>.<ext>');
@@ -155,7 +162,7 @@ async function exercise() {
   const linkTitle = record.title;
   const linkForm = await posterForm();
   await profile('link com Base', () => save(linkForm, multipart({
-    ...fields, title: linkTitle, image_url: 'https://example.test/sintetico.png',
+    ...fields, title: linkTitle, image_url: `https://example.test/sintetico-${run}-${round}.png`,
     lookup_reference: `${version}:1:${Buffer.byteLength(row)}`,
   })));
   const matches = await (await request('POST', '/base-de-apoio/vinculos', 200, JSON.stringify([{
@@ -163,6 +170,18 @@ async function exercise() {
   }]), { 'Content-Type': 'application/json' })).json();
   assert.ok(matches[0], 'Vínculo da Base ausente');
   await html('/filmes/' + matches[0]);
+  const linkPoster = linkForm.split('/').at(-1).split('.')[0];
+  for (const [route, name] of [[`/cartazes/editar/${linkPoster}`, 'edição'], [`/filmes/${matches[0]}/novo-cartaz`, 'adicional']]) {
+    let action = posterAction(await html(route));
+    await (await request('POST', action + '/upload', 200, authorization)).json();
+    if (name === 'edição') {
+      await profile('metadados', () => save(action, multipart({ ...fields, caption: 'Legenda revista' })));
+      action = posterAction(await html(route));
+    }
+    await profile(name === 'edição' ? 'troca por link' : 'cadastro por link', () => save(action, multipart({
+      ...fields, image_url: `https://example.test/${name}-${run}-${round}.png`,
+    })));
+  }
 
   const path = await posterForm();
   const uploadTitle = `Cartaz com arquivo ${run} ${round}`;
@@ -188,7 +207,7 @@ async function exercise() {
 
   const { pending } = await api('status');
   const reproduction = pending.find(item => item.title === uploadTitle).id;
-  const link = pending.find(item => item.title === linkTitle).id;
+  const link = pending.find(item => item.title === linkTitle && item.input_url === `https://example.test/sintetico-${run}-${round}.png`).id;
   await profile('erro da imagem', () => api('images/' + link, { image_status: 'error', image_error: 'Erro sintético' }));
   const inputRoute = `images/${reproduction}/input`;
   const original = await publication('GET', inputRoute);
@@ -269,40 +288,105 @@ function summary() {
   }
 }
 
-let limit, limitGzip, image, prepared;
-const lookupRows = Array.from({ length: 19999 }, (_, index) => JSON.stringify(lookupRecord(index))).join(',');
-try {
-  const limitFile = join(dir, `cpu-lookup-${run}.json.gz`);
-  limit = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./lookup-16mib.mjs', import.meta.url)), limitFile], { encoding: 'utf8' }));
-  limitGzip = readFileSync(limitFile);
-  unlinkSync(limitFile);
-  const complete = () => {
-    const groups = Map.groupBy(requests.values(), entry => entry.route);
-    const captured = Map.groupBy(samples.keys(), id => requests.get(id).route);
-    return groups.size > 0 && [...groups.keys()].every(route => (captured.get(route)?.length ?? 0) >= 5);
+const posterAction = text => capture(text, /id="poster-form"[^>]+action="([^"]+)"/);
+const authorization = form({ size: 1024, sha256: Buffer.alloc(32).toString('base64') });
+
+async function exerciseLocal() {
+  const login = await request('POST', '/entrar', 303, form({
+    email: config.vars.EDITOR_EMAIL, password: read('secrets/password'), 'cf-turnstile-response': 'XXXX.DUMMY.TOKEN.XXXX',
+  }));
+  cookie = login.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(cookie);
+  const fields = { title: `Filme de CPU ${run}`, year: '2000', directors: 'Direção sintética',
+    source_name: 'Fonte sintética', source_url: '', caption: 'Cartaz sintético', alt_text: 'Fundo uniforme', image_url: '' };
+  const create = posterAction(await html('/'));
+  const originalUrl = `https://example.test/${run}/principal.jpg`;
+  await save(create, multipart({ ...fields, image_url: originalUrl }));
+  const poster = create.split('/').at(-1).split('.')[0];
+  const film = capture(await html('/'), /href="(\/filmes\/[0-9A-HJKMNP-TV-Z]{26})">Abrir ficha de/);
+  const editRoute = `/cartazes/editar/${poster}`;
+  const { pending } = await api('status');
+  const reproduction = pending.find(item => item.input_url === originalUrl).id;
+  const addRoute = film + '/novo-cartaz';
+  const cpuTime = () => {
+    const parts = execFileSync('ps', ['-o', 'time=', '-p', process.env.CPU_EDITOR_PID], { encoding: 'utf8' }).trim().split(':');
+    assert.match(parts.at(-1), /^\d+\.\d+$/);
+    return parts.reduce((seconds, part) => seconds * 60 + Number(part), 0) * 1000;
   };
-  for (round = 1; round <= 10; round++) {
-    try {
-      const patch = await sharp(randomBytes(1024 * 2450 * 3), {
-        raw: { width: 1024, height: 2450, channels: 3 },
-      }).png().toBuffer();
-      image = await sharp({ create: { width: 5000, height: 8000, channels: 3, background: '#e66019' } })
-        .composite([{ input: patch, top: 0, left: 0 }]).png().toBuffer();
-      assert.ok(image.length > 8 * 1024 * 1024 && image.length < 10 * 1024 * 1024, 'Fixture de 40 MP entre 8 e 10 MiB');
-      prepared = await prepareImage(image);
-      // Sessões longas do tail podem parar de entregar eventos durante o ensaio.
-      await startTail();
-      await exercise();
-    } catch (error) {
-      failure = true;
-      console.error(`Rodada ${round}: ${error instanceof assert.AssertionError ? error.message.split('\n')[0] : 'falha no fluxo sintético'}`);
-    } finally {
-      await stopTail();
+  console.log('CPU do processo Workerd local, com bindings locais · 5 lotes aquecidos de 20 requisições por rota.');
+  console.log('| Rota | Mediana (ms/req) | Maior média de lote (ms/req) | Folga até 10 ms |');
+  console.log('| --- | ---: | ---: | ---: |');
+  for (const [method, route, kind] of [
+    ['GET', '/', ''], ['GET', film, ''], ['GET', editRoute, ''], ['GET', addRoute, ''],
+    ['POST', editRoute, 'autorização'], ['POST', addRoute, 'autorização'],
+    ['POST', editRoute, 'metadados'], ['POST', editRoute, 'troca por link'], ['POST', addRoute, 'cadastro por link'],
+    ['POST', '/', 'cadastro principal'], ['POST', addRoute, 'Fonte repetida'],
+    ['GET', '/api/publication/status', ''], ['GET', '/api/publication/snapshot', ''],
+    ['GET', '/api/publication/master-inputs', ''], ['GET', `/api/publication/images/${reproduction}/input`, 'entrada por link'],
+  ]) {
+    const averages = [];
+    for (let batch = 0; batch < 6; batch++) {
+      const actions = method === 'POST' && kind !== 'autorização'
+        ? await Promise.all(Array.from({ length: 20 }, async () => posterAction(await html(route))))
+        : [];
+      const upload = kind === 'autorização' ? posterAction(await html(route)) + '/upload' : '';
+      const before = cpuTime();
+      for (let index = 0; index < 20; index++) {
+        if (upload) await (await request('POST', upload, 200, authorization)).text();
+        else if (kind === 'Fonte repetida') await (await request('POST', actions[index], 409, multipart({ ...fields, image_url: originalUrl }))).text();
+        else if (actions.length) await save(actions[index], multipart({
+          ...fields, image_url: kind === 'metadados' ? '' : `https://example.test/${run}/${sequence}.jpg`,
+        }));
+        else if (kind === 'entrada por link') await (await request('GET', route, 404, undefined, pubHeaders)).text();
+        else if (route.startsWith('/api/publication/')) await api(route.split('/').at(-1));
+        else await html(route);
+      }
+      if (batch) averages.push((cpuTime() - before) / 20);
     }
-    if (round >= 5 && complete()) break;
+    averages.sort((a, b) => a - b);
+    const path = method === 'POST' ? (route === '/' ? '/cartazes' : route) + '/<token>' + (kind === 'autorização' ? '/upload' : '') : route;
+    const longest = averages.at(-1);
+    console.log(`| ${label(method, path).replaceAll('<', '&lt;')}${kind ? ` (${kind})` : ''} | ${averages[2].toFixed(2)} | ${longest.toFixed(2)} | ${(10 - longest).toFixed(2)} |`);
   }
-  summary();
-} finally {
-  tail?.kill('SIGINT');
 }
-if (failure) process.exitCode = 1;
+
+if (local) await exerciseLocal();
+else {
+  let limit, limitGzip, image, prepared;
+  const lookupRows = Array.from({ length: 19999 }, (_, index) => JSON.stringify(lookupRecord(index))).join(',');
+  try {
+    const limitFile = join(dir, `cpu-lookup-${run}.json.gz`);
+    limit = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./lookup-16mib.mjs', import.meta.url)), limitFile], { encoding: 'utf8' }));
+    limitGzip = readFileSync(limitFile);
+    unlinkSync(limitFile);
+    const complete = () => {
+      const groups = Map.groupBy(requests.values(), entry => entry.route);
+      const captured = Map.groupBy(samples.keys(), id => requests.get(id).route);
+      return groups.size > 0 && [...groups.keys()].every(route => (captured.get(route)?.length ?? 0) >= 5);
+    };
+    for (round = 1; round <= 10; round++) {
+      try {
+        const patch = await sharp(randomBytes(1024 * 2450 * 3), {
+          raw: { width: 1024, height: 2450, channels: 3 },
+        }).png().toBuffer();
+        image = await sharp({ create: { width: 5000, height: 8000, channels: 3, background: '#e66019' } })
+          .composite([{ input: patch, top: 0, left: 0 }]).png().toBuffer();
+        assert.ok(image.length > 8 * 1024 * 1024 && image.length < 10 * 1024 * 1024, 'Fixture de 40 MP entre 8 e 10 MiB');
+        prepared = await prepareImage(image);
+        // Sessões longas do tail podem parar de entregar eventos durante o ensaio.
+        await startTail();
+        await exercise();
+      } catch (error) {
+        failure = true;
+        console.error(`Rodada ${round}: ${error instanceof assert.AssertionError ? error.message.split('\n')[0] : 'falha no fluxo sintético'}`);
+      } finally {
+        await stopTail();
+      }
+      if (round >= 5 && complete()) break;
+    }
+    summary();
+  } finally {
+    tail?.kill('SIGINT');
+  }
+  if (failure) process.exitCode = 1;
+}
