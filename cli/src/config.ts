@@ -35,7 +35,13 @@ export async function loadConfig() {
       ? execFileSync('security', ['find-generic-password', '-s', config.keychain_service, '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
       : '');
   if (token.length < 32 || !/^[\x21-\x7e]+$/.test(token)) throw new Error('Configure um token válido do editor.');
+  const gitRemote = typeof config.git_remote === 'string' ? config.git_remote : 'origin';
+  const gitBranch = typeof config.git_branch === 'string' ? config.git_branch : '';
+  if (!local && (!gitBranch || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(gitRemote))) {
+    throw new Error('Configure git_branch e um nome válido em git_remote para publicação remota.');
+  }
   return {
+    gitRemote, gitBranch,
     repo: configuredPath(config.repo),
     masters: configuredPath(config.masters, join(homedir(), 'Acervo/masters')),
     origin: editor.origin,

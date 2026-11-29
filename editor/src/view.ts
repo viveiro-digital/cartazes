@@ -168,11 +168,21 @@ export function designNotesPage(notes: { id: string; title: string; field: strin
   </div>`, true);
 }
 
-export function editorPage(posters: PosterRow[], publication: { lastPublishedAt?: string; awaiting: number }, token: string, data: Record<string, unknown> = {},
-  errors: FormErrors = {}, saved = false, message = '', directUpload = false) {
+interface EditorPageModel {
+  posters: PosterRow[];
+  publication: { lastPublishedAt?: string; awaiting: number };
+  token: string;
+  form: Record<string, unknown>;
+  errors: FormErrors;
+  saved: boolean;
+  message: string;
+  directUpload: boolean;
+}
+
+export function editorPage({ posters, publication, token, form, errors, saved, message, directUpload }: EditorPageModel) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
-  const reselectFile = Boolean((firstError || message) && (data.image_file instanceof File || data.upload_receipt));
-  const field = formField(data, errors, message);
+  const reselectFile = Boolean((firstError || message) && (form.image_file instanceof File || form.upload_receipt));
+  const field = formField(form, errors, message);
 
   const { awaiting, lastPublishedAt } = publication;
   const lastPublication = lastPublishedAt
@@ -214,7 +224,7 @@ ${field('source_url', 'Link da fonte (opcional)', 'type="url" maxlength="2048"')
 ${field('caption', 'Legenda', 'required maxlength="1000" rows="2"', '', true)}
 ${field('alt_text', 'Descrição visual', 'required maxlength="1000" rows="3"', 'Descreva o que aparece no cartaz.', true)}
 </div></fieldset>
-<details class="design"${designFields.some(({ key }) => data[key] || errors[key]) ? ' open' : ''}>
+<details class="design"${designFields.some(({ key }) => form[key] || errors[key]) ? ' open' : ''}>
 <summary>Metadados de design (opcional)</summary>
 ${designControls(field)}
 </details>
@@ -230,7 +240,8 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
-  poster.image_status === 'ready' ? 'Imagem pronta' : 'Aguardando publicação'}</span>
+  poster.publication_blocked ? 'Publicação bloqueada pela origem' :
+  poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação'}</span>
 <a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 </li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
