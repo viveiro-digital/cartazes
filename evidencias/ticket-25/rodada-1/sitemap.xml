@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url><loc>http://127.0.0.1:8825/</loc></url>
+  <url><loc>http://127.0.0.1:8825/pagina/2/</loc></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-2/</loc><image:image><image:loc>http://127.0.0.1:8825/p/e1530975d93c5aedd33b3cf08e8e13697e556620292e18bd9bd64cdc856909d4/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-4/</loc><image:image><image:loc>http://127.0.0.1:8825/p/50c05474ca0a6262c136b72516fcafe2e71c4e107b165016c1db6462fea9699d/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-5/</loc><image:image><image:loc>http://127.0.0.1:8825/p/144529ad56f84298fe7f4edeab0410c07259ec1715ce603a0e9b4191e4344ba8/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-6/</loc><image:image><image:loc>http://127.0.0.1:8825/p/545b11eed5f97cac7e7f4c201ce1a12b38c4f3839023431d8798674664c0d772/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-7/</loc><image:image><image:loc>http://127.0.0.1:8825/p/c59dd6cfeaff4b715cb65c1cce641a814157a5b5ed38564f9a13b38e9c0ddffa/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-8/</loc><image:image><image:loc>http://127.0.0.1:8825/p/4dbc77a4ca7027352530a68b8257de831c4540af1969322a75f03fc7d1b31148/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-9/</loc><image:image><image:loc>http://127.0.0.1:8825/p/14f8e30653bbbe8d6a44df291ad228c6d1b9821a752b68b4af0fac82b41fd163/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-10/</loc><image:image><image:loc>http://127.0.0.1:8825/p/c49380d976ea10e3816e91451cb8cbe2c88ef847e8c82407c2d5d2e9776e87eb/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-11/</loc><image:image><image:loc>http://127.0.0.1:8825/p/a5bfbe176c93028d00bcfb1a497792ef11fb5f4e7c05f94cf569b819d3a55867/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-12/</loc><image:image><image:loc>http://127.0.0.1:8825/p/daad02688d2b4641a0694c2053e14fa318eec0632e93a339236751d614e509f6/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-13/</loc><image:image><image:loc>http://127.0.0.1:8825/p/824478ea610ea5b9202b79b6fdd7cf0a760e8af44e62e5c09085b8e8b7f11799/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-14/</loc><image:image><image:loc>http://127.0.0.1:8825/p/37771b94d51981e3f447cd0422f7cd2f929a37698c3a89a3c90c62e48e2d173e/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/filmes/filme-1/</loc><image:image><image:loc>http://127.0.0.1:8825/p/a2329a7e95180a5dca052b35218be339bc5e8496e66c694b3fddb97571b5a651/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/design/estudio-sintetico/</loc><image:image><image:loc>http://127.0.0.1:8825/p/a2329a7e95180a5dca052b35218be339bc5e8496e66c694b3fddb97571b5a651/960.jpg</image:loc></image:image></url>
+  <url><loc>http://127.0.0.1:8825/colecoes/amostras-curadas/</loc></url>
+</urlset>
