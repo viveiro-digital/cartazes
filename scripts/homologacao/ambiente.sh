@@ -53,8 +53,8 @@ api() {
   local method=$1 path=$2 code
   shift 2
   code=$(curl -sS --max-time 60 -o "$lock/api.json" -w '%{http_code}' -X "$method" \
-    -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
-    "$@" "$base/$path") || return
+    -H @- -H 'Content-Type: application/json' "$@" "$base/$path" \
+    <<< "Authorization: Bearer $CLOUDFLARE_API_TOKEN") || return
   if [[ $method == GET && $code == 404 ]]; then
     echo null
   elif [[ $code == 204 ]]; then
@@ -105,6 +105,8 @@ if $destroy; then
       objects=$(api GET "$path/objects?limit=100" | jq -r 'if type=="array" then . else error("Lista R2 inválida") end | .[] | .key | split("/") | map(@uri) | join("/")')
       [[ -n $objects ]] || break
       while IFS= read -r key; do
+        # Estes segmentos podem ser normalizados por servidores no caminho da API.
+        case "/$key/" in */./*|*/../*) die "Chave com segmento ambíguo em $bucket.";; esac
         api DELETE "$path/objects/$key" --path-as-is >/dev/null
       done <<< "$objects"
     done
@@ -121,6 +123,7 @@ if $destroy; then
   exit 0
 fi
 
+branch=$(git -C "$checkout" symbolic-ref --short HEAD) || die 'Use um checkout descartável com uma branch ativa.'
 subdomain=$(api GET workers/subdomain | jq -er '.subdomain | select(length > 0)')
 editor_url=https://$editor.$subdomain.workers.dev
 site_url=https://$site.$subdomain.workers.dev
@@ -242,7 +245,6 @@ NODE
 fi
 
 cd "$checkout"
-branch=$(git symbolic-ref --short HEAD)
 if [[ ! -d $dir/export.git ]]; then
   git init --bare -q "$dir/export.git"
 fi
