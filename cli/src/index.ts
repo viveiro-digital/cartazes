@@ -1,27 +1,16 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { DatabaseSync } from 'node:sqlite';
 import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
+import { backup, fixity, masterFilename, readOptional } from './masters.ts';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
 import { collect, downloadImage, encoder, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from './image.ts';
 import { diffLookup, uploadLookup } from './lookup.ts';
-
-async function readOptional(path: string, limit?: number) {
-  try {
-    if (limit !== undefined && (await stat(path)).size > limit) {
-      throw new Error('Arquivo local maior que o limite esperado.');
-    }
-    return await readFile(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    return null;
-  }
-}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -31,10 +20,11 @@ async function main() {
   }
   const dryRun = args.includes('--dry-run');
   const restore = args.length === 2 && args[0] === 'derivatives' && args[1] === '--all';
+  const maintenance = args.length === 1 && (args[0] === 'backup' || args[0] === 'fixity') ? args[0] : null;
   const positionals = args.filter(arg => arg !== '--dry-run');
-  if (!restore && (positionals.length > 1 || args.length - positionals.length > 1 ||
+  if (!restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
       !['publish', 'status'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
-    throw new Error('Uso: cartazes [publish [--dry-run] | status | derivatives --all | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
+    throw new Error('Uso: cartazes [publish [--dry-run] | status | backup | fixity | derivatives --all | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
   }
 
   const config = await loadConfig();
@@ -43,6 +33,7 @@ async function main() {
       method, body, redirect: 'error', signal: AbortSignal.timeout(60_000),
       headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': contentType },
     });
+    if (response.status === 404 && method === 'GET' && path.startsWith('objects/masters/')) return response;
     if (response.status === 404 && method === 'GET' && /^images\/[^/]+\/input$/.test(path)) {
       await response.body?.cancel();
       throw new ImageError('O arquivo enviado não está disponível.');
@@ -83,6 +74,22 @@ async function main() {
   }
 
   const dataDir = join(config.repo, 'data');
+  if (maintenance === 'fixity') {
+    if (await fixity(config, await json<string[]>('masters'), api)) process.exitCode = 1;
+    return;
+  }
+  if (maintenance === 'backup') {
+    await mkdir(dataDir, { recursive: true });
+    const lock = new DatabaseSync(join(dataDir, 'archive.sqlite.lock'), { timeout: 0 });
+    try {
+      lock.exec('BEGIN IMMEDIATE');
+      const { archive } = await json<Snapshot>('snapshot');
+      await backup(config, archive, await json<string[]>('masters'), api);
+    } finally {
+      lock.close();
+    }
+    return;
+  }
   const journal = join(dataDir, 'archive.sqlite.deployed');
   const status = await json<PublicationStatus>('status');
   const recovery = await readOptional(journal, 1024);
@@ -160,24 +167,21 @@ async function main() {
   }
 
   async function restoreDerivatives(reproduction: ArchiveRow) {
-    const master = JSON.parse(String(reproduction.master)) as { sha256: string; format: string };
-    if (!/^[a-f0-9]{64}$/.test(master.sha256) || !/^(jpg|png|tif|webp)$/.test(master.format)) {
-      throw new Error('Matriz inválida no Acervo.');
-    }
-    const filename = `${master.sha256}.${master.format}`;
+    const filename = masterFilename(reproduction.master);
     const bytes = await readOptional(join(config.masters, filename), maxBytes);
-    if (!bytes || sha256(bytes) !== master.sha256) throw new Error(`Matriz ausente ou alterada: ${filename}.`);
+    if (!bytes || sha256(bytes) !== filename.slice(0, 64)) throw new Error(`Matriz ausente ou alterada: ${filename}.`);
     const derivatives = JSON.parse(String(reproduction.derivatives)) as Derivative[];
     const legacy = derivatives.length === 1 && /^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(derivatives[0].path);
     if (legacy) {
       await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
       return 1;
     }
-    const recorded = derivatives.find(derivative => derivative.recipe)?.recipe;
-    if (recorded && (recorded.sharp !== encoder.sharp || recorded.libvips !== encoder.libvips)) {
+    const recorded = derivatives.find(({ recipe }) => recipe &&
+      (recipe.sharp !== encoder.sharp || recipe.libvips !== encoder.libvips))?.recipe;
+    if (recorded) {
       throw new Error(`Derivados gerados com sharp ${recorded.sharp} e libvips ${recorded.libvips}; instalados sharp ${encoder.sharp} e libvips ${encoder.libvips}. Use a versão original ou recupere os objetos do backup.`);
     }
-    const { derivatives: variants } = await prepareImage(bytes);
+    const { derivatives: variants } = await prepareImage(bytes, derivatives);
     const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
     if (derivatives.some(derivative => !byPath.has(derivative.path))) {
       throw new Error(`Os parâmetros ou a versão do codificador diferem dos usados em ${filename}.`);

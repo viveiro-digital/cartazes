@@ -44,6 +44,8 @@ export async function loadConfig() {
     gitRemote, gitBranch,
     repo: configuredPath(config.repo),
     masters: configuredPath(config.masters, join(homedir(), 'Acervo/masters')),
+    externalBackupMarker: typeof config.external_backup_marker === 'string' && config.external_backup_marker.trim()
+      ? configuredPath(config.external_backup_marker) : undefined,
     origin: editor.origin,
     local,
     siteWranglerConfig: local ? undefined : configuredPath(config.site_wrangler_config),
