@@ -4,22 +4,24 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { DatabaseSync } from 'node:sqlite';
-import type { Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
+import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { backup, fixity, masterFilename, readOptional } from './masters.ts';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
-import { collect, downloadImage, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from './image.ts';
+import { collect, downloadImage, encoder, ImageError, maxBytes, prepareImage, prepareLegacyDerivative, RetryableImageError, sha256 } from './image.ts';
+import { uploadLookup } from './lookup.ts';
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args[0] === 'lookup') return uploadLookup(args.slice(1));
   const dryRun = args.includes('--dry-run');
   const restore = args.length === 2 && args[0] === 'derivatives' && args[1] === '--all';
   const maintenance = args.length === 1 && (args[0] === 'backup' || args[0] === 'fixity') ? args[0] : null;
   const positionals = args.filter(arg => arg !== '--dry-run');
   if (!restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
       !['publish', 'status'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
-    throw new Error('Uso: cartazes [publish [--dry-run] | status | backup | fixity | derivatives --all]');
+    throw new Error('Uso: cartazes [publish [--dry-run] | status | backup | fixity | derivatives --all | lookup upload <origem> <arquivo.gz>]');
   }
 
   const config = await loadConfig();
@@ -50,25 +52,21 @@ async function main() {
   if (restore) {
     const { archive } = await json<Snapshot>('snapshot');
     let restored = 0;
+    const failures: string[] = [];
     for (const reproduction of archive.reproductions) {
-      const filename = masterFilename(reproduction.master);
-      const bytes = await readOptional(join(config.masters, filename), maxBytes);
-      if (!bytes || sha256(bytes) !== filename.slice(0, 64)) throw new Error(`Matriz ausente ou alterada: ${filename}.`);
-      const derivatives = JSON.parse(String(reproduction.derivatives)) as Derivative[];
-      const legacy = derivatives.length === 1 && /^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(derivatives[0].path);
-      if (legacy) {
-        await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
-      } else {
-        const { derivatives: variants } = await prepareImage(bytes);
-        const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
-        if (derivatives.some(derivative => !byPath.has(derivative.path))) {
-          throw new Error(`Os parâmetros ou a versão do codificador diferem dos usados em ${filename}.`);
-        }
-        for (const derivative of derivatives) await put(derivative.path, byPath.get(derivative.path)!);
+      // One missing or divergent Matriz must not block the recovery of the others.
+      try {
+        restored += await restoreDerivatives(reproduction);
+      } catch (error) {
+        failures.push(`${reproduction.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
-      restored += derivatives.length;
     }
     console.log(`${restored} Derivados restaurados.`);
+    if (failures.length) {
+      console.error(`${failures.length} ${failures.length === 1 ? 'Reprodução não restaurada' : 'Reproduções não restauradas'}:`);
+      for (const failure of failures) console.error(`- ${failure}`);
+      process.exitCode = 1;
+    }
     return;
   }
 
@@ -163,6 +161,29 @@ async function main() {
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
   } finally {
     lock.close();
+  }
+
+  async function restoreDerivatives(reproduction: ArchiveRow) {
+    const filename = masterFilename(reproduction.master);
+    const bytes = await readOptional(join(config.masters, filename), maxBytes);
+    if (!bytes || sha256(bytes) !== filename.slice(0, 64)) throw new Error(`Matriz ausente ou alterada: ${filename}.`);
+    const derivatives = JSON.parse(String(reproduction.derivatives)) as Derivative[];
+    const legacy = derivatives.length === 1 && /^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(derivatives[0].path);
+    if (legacy) {
+      await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
+      return 1;
+    }
+    const recorded = derivatives.find(derivative => derivative.recipe)?.recipe;
+    if (recorded && (recorded.sharp !== encoder.sharp || recorded.libvips !== encoder.libvips)) {
+      throw new Error(`Derivados gerados com sharp ${recorded.sharp} e libvips ${recorded.libvips}; instalados sharp ${encoder.sharp} e libvips ${encoder.libvips}. Use a versão original ou recupere os objetos do backup.`);
+    }
+    const { derivatives: variants } = await prepareImage(bytes);
+    const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
+    if (derivatives.some(derivative => !byPath.has(derivative.path))) {
+      throw new Error(`Os parâmetros ou a versão do codificador diferem dos usados em ${filename}.`);
+    }
+    for (const derivative of derivatives) await put(derivative.path, byPath.get(derivative.path)!);
+    return derivatives.length;
   }
 
   async function processImage(item: PendingImage) {

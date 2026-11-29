@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { archiveDump } from '../src/export.ts';
+import { prepareImage } from '../src/image.ts';
 import { createHash } from 'node:crypto';
 
 test('publication reconciles uncertain deploys and rolls back a confirmed deploy before pushing only the export', t => {
@@ -30,7 +31,7 @@ test('publication reconciles uncertain deploys and rolls back a confirmed deploy
 
   const archive = (caption: string) => ({
     films: [{ id: 'film', title: 'Filme sintético', public_id: 'abc1234' }],
-    posters: [{ id: 'poster', film_id: 'film', caption }], reproductions: [], sources: [],
+    posters: [{ id: 'poster', film_id: 'film', caption }], reproductions: [], sources: [], external_ids: [],
   });
   const aDigest = createHash('sha256').update(archiveDump(archive('A'))).digest('hex');
   const snapshot = join(root, 'snapshot.json');
@@ -135,4 +136,47 @@ test('a Publicação preserva a imagem pendente e a Matriz temporária após fal
   assert.match(result.stdout, /Imagem ainda pendente.*Filme sintético/);
   const staged = id + '-' + createHash('sha256').update('upload').digest('hex');
   assert.deepEqual(readFileSync(join(root, 'masters', '.incoming', staged)), input);
+});
+
+test('derivatives --all restaura as Reproduções disponíveis e relata as que faltam', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'cartazes-restore-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const input = await sharp({ create: { width: 30, height: 45, channels: 3, background: '#1f4fd4' } }).png().toBuffer();
+  const { master, derivatives } = await prepareImage(input);
+  mkdirSync(join(root, 'masters'));
+  writeFileSync(join(root, 'masters', `${master.sha256}.${master.format}`), input);
+  const missing = { ...master, sha256: 'f'.repeat(64) };
+  const otherEncoder = derivatives.map(({ derivative }) => ({ ...derivative, recipe: { ...derivative.recipe!, libvips: '0.0.1' } }));
+  const reproductions = [
+    { id: 'ausente', master: JSON.stringify(missing), derivatives: JSON.stringify([]) },
+    { id: 'outra-libvips', master: JSON.stringify(master), derivatives: JSON.stringify(otherEncoder) },
+    { id: 'presente', master: JSON.stringify(master), derivatives: JSON.stringify(derivatives.map(item => item.derivative)) },
+  ];
+  const config = join(root, 'config.toml');
+  const puts = join(root, 'puts.log');
+  writeFileSync(config, `repo = "${root}"\neditor_url = "http://localhost:8787"\nmasters = "${root}/masters"\n`);
+  const preload = join(root, 'preload.mjs');
+  writeFileSync(preload, `
+    import { appendFileSync } from 'node:fs';
+    globalThis.fetch = async (url, { method }) => {
+      const path = new URL(url).pathname.replace('/api/publication/', '');
+      if (method === 'GET' && path === 'snapshot') return Response.json({ ready: [], archive: { reproductions: ${JSON.stringify(reproductions)} } });
+      if (method === 'PUT' && path.startsWith('objects/')) {
+        appendFileSync(${JSON.stringify(puts)}, path.slice(8) + '\\n');
+        return new Response(null, { status: 204 });
+      }
+      throw new Error('Unexpected request: ' + method + ' ' + path);
+    };
+  `);
+  const result = spawnSync(process.execPath, [
+    '--import', preload, fileURLToPath(new URL('../src/index.ts', import.meta.url)), 'derivatives', '--all',
+  ], {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, CARTAZES_CONFIG: config, CARTAZES_PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests' },
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, new RegExp(`${derivatives.length} Derivados restaurados`));
+  assert.match(result.stderr, /2 Reproduções não restauradas:\n- ausente: Matriz ausente/);
+  assert.match(result.stderr, /- outra-libvips: Derivados gerados com sharp [\d.]+ e libvips 0\.0\.1/);
+  assert.deepEqual(readFileSync(puts, 'utf8').trim().split('\n'), derivatives.map(item => item.derivative.path));
 });

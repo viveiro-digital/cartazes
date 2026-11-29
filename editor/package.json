@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@cartazes/lookup": "workspace:*",
     "@cartazes/normalize": "workspace:*",
     "@cartazes/publication": "workspace:*",
     "aws4fetch": "1.0.20",

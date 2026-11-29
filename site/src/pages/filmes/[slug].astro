@@ -1,5 +1,6 @@
 ---
 import { colorFamilies } from '@cartazes/publication';
+import { designEntries, publicDesign, readDesign } from '@cartazes/publication/design';
 import Page from '../../layouts/Page.astro';
 import { permanentPath, readFilms } from '../../lib/archive.ts';
 
@@ -18,7 +19,7 @@ const shareUrl = share && Astro.site && new URL(`/${share.path}`, Astro.site);
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const palette = film.color.palette?.filter(item => /^#[a-f0-9]{6}$/i.test(item.hex));
 const families = film.color.color_families?.filter(family => Object.hasOwn(colorFamilies, family));
-
+const design = designEntries(readDesign(publicDesign(film.design)));
 const workTypes: Record<string, string> = { fiction: 'Ficção', documentary: 'Documentário', animation: 'Animação' };
 const rights: Record<string, string> = { copyright_not_evaluated: 'Direitos autorais não avaliados' };
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
@@ -44,27 +45,35 @@ const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
       </picture>
       <figcaption>{film.caption} <a href={`/${zoom.path}`}>Ampliar cartaz</a></figcaption>
     </figure>
-    <dl>
-      <dt>Ano</dt><dd>{film.year ?? 'Não registrado'}</dd>
-      <dt>Direção</dt><dd>{film.directors.join(', ') || 'Não registrada'}</dd>
-      {film.countries.length > 0 && <><dt>País de origem</dt><dd>{film.countries.map(code => countries.of(code)).join(', ')}</dd></>}
-      {film.runtime_min && <><dt>Duração</dt><dd>{film.runtime_min} min</dd></>}
-      {film.work_type && workTypes[film.work_type] && <><dt>Tipo de obra</dt><dd>{workTypes[film.work_type]}</dd></>}
-      {film.reproduction_credit && <><dt>Crédito da imagem</dt><dd>{film.reproduction_credit}</dd></>}
-      <dt>Direitos</dt><dd>{rights[film.rights_statement] ?? film.rights_statement}{film.rights_holder && ` · ${film.rights_holder}`}</dd>
-      {palette && palette.length > 0 && <><dt>Paleta</dt><dd>
-        <ul class="palette" role="list">
-          {palette.map(item => <li>
-            <svg aria-hidden="true" width="56" height="28" viewBox="0 0 56 28">
-              <rect width="56" height="28" fill={item.hex} />
-            </svg>
-            {item.hex} · {percent.format(item.proportion)}
-          </li>)}
-        </ul>
-      </dd></>}
-      {families && families.length > 0 && <><dt>Famílias de cor</dt><dd>{families.map(family => colorFamilies[family]).join(', ')}</dd></>}
-      <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
-    </dl>
+    <div>
+      <dl>
+        <dt>Ano</dt><dd>{film.year ?? 'Não registrado'}</dd>
+        <dt>Direção</dt><dd>{film.directors.join(', ') || 'Não registrada'}</dd>
+        {film.countries.length > 0 && <><dt>País de origem</dt><dd>{film.countries.map(code => countries.of(code)).join(', ')}</dd></>}
+        {film.runtime_min && <><dt>Duração</dt><dd>{film.runtime_min} min</dd></>}
+        {film.work_type && workTypes[film.work_type] && <><dt>Tipo de obra</dt><dd>{workTypes[film.work_type]}</dd></>}
+        {film.reproduction_credit && <><dt>Crédito da imagem</dt><dd>{film.reproduction_credit}</dd></>}
+        <dt>Direitos</dt><dd>{rights[film.rights_statement] ?? film.rights_statement}{film.rights_holder && ` · ${film.rights_holder}`}</dd>
+        {palette && palette.length > 0 && <><dt>Paleta</dt><dd>
+          <ul class="palette" role="list">
+            {palette.map(item => <li>
+              <svg aria-hidden="true" width="56" height="28" viewBox="0 0 56 28">
+                <rect width="56" height="28" fill={item.hex} />
+              </svg>
+              {item.hex} · {percent.format(item.proportion)}
+            </li>)}
+          </ul>
+        </dd></>}
+        {families && families.length > 0 && <><dt>Famílias de cor</dt><dd>{families.map(family => colorFamilies[family]).join(', ')}</dd></>}
+        <dt>Link permanente</dt><dd><a href={permanentPath(film.public_id)}>{permanentPath(film.public_id)}</a></dd>
+      </dl>
+      {design.length > 0 && <section aria-labelledby="poster-design">
+        <h2 id="poster-design">Metadados de design</h2>
+        <dl>
+          {design.map(({ field, value }) => <><dt>{field.label}</dt><dd>{value.label}</dd></>)}
+        </dl>
+      </section>}
+    </div>
   </div>
 </Page>
 <style>

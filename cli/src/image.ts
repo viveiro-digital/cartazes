@@ -16,6 +16,8 @@ const maxPixels = 40_000_000;
 const maxAvifDimension = 16_384;
 export class ImageError extends Error {}
 export class RetryableImageError extends Error {}
+/** Encoder versions recorded in each Derivative; restoring the same URLs requires the same ones (ADR-0005). */
+export const encoder = { sharp: sharp.versions.sharp ?? 'unknown', libvips: sharp.versions.vips };
 export const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 export async function collect(body: AsyncIterable<Uint8Array>, length?: string | null) {
@@ -142,13 +144,15 @@ export async function prepareImage(bytes: Buffer) {
     const poster = () => input.clone().autoOrient().withIccProfile('srgb').flatten({ background: '#fff' });
     const encode = async (pipeline: Sharp, format: Derivative['format'], kind?: Derivative['kind']) => {
       // Quality and widths remain provisional until issue 08.
-      const encoded = format === 'jpeg' ? pipeline.jpeg({ quality: 85 }) : pipeline.avif({ quality: 50 });
+      const quality = format === 'jpeg' ? 85 : 50;
+      const encoded = format === 'jpeg' ? pipeline.jpeg({ quality }) : pipeline.avif({ quality });
       const { data, info: { width, height } } = await encoded.toBuffer({ resolveWithObject: true });
-      if (data.length > maxBytes) throw new Error('Encoded derivative exceeds the upload limit');
+      if (data.length > maxBytes) throw new ImageError('Um Derivado da imagem passou de 10 MiB. Use uma Reprodução menor.');
       const filename = derivativeFilename({ width, format, kind });
       const hash = sha256(data);
       variants.push({ data, derivative: {
         path: `p/${hash}/${filename}`, format, width, height, bytes: data.length, sha256: hash, ...(kind && { kind }),
+        recipe: { quality, ...encoder },
       } });
     };
 
@@ -162,6 +166,7 @@ export async function prepareImage(bytes: Buffer) {
 
     const { color, background } = await measureColor(await poster()
       .resize({ width: 160, height: 160, fit: 'inside', withoutEnlargement: true }).png().toBuffer());
+    if (!color.palette.length) throw new ImageError('Não foi possível extrair a Paleta da imagem.');
     const scale = Math.min(1, shareDimensions.width / orientedWidth, shareDimensions.height / orientedHeight);
     const inset = await poster().resize({
       width: Math.max(1, Math.round(orientedWidth * scale)),
@@ -179,6 +184,8 @@ export async function prepareImage(bytes: Buffer) {
       derivatives: variants, color,
     };
   } catch (cause) {
+    // Deterministic defects of the image are terminal; encoder or runtime failures stay in the queue.
+    if (cause instanceof ImageError) throw cause;
     throw new RetryableImageError('Não foi possível processar a Reprodução agora. Continua na fila para a próxima publicação.', { cause });
   }
 }

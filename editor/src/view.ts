@@ -1,5 +1,6 @@
 import { colorFamilies } from '@cartazes/publication';
 import type { ReproductionColor } from '@cartazes/publication';
+import { designFields, designGroups, designNoteLimit, designOptions, other, readDesign } from '@cartazes/publication/design';
 import type { PosterRow } from './archive.ts';
 
 export function escape(value: unknown) {
@@ -42,18 +43,39 @@ export function page(content: string, loggedIn = false) {
   legend { padding: 0; font-size: 1.125rem; font-weight: 700; }
   .fields { display: grid; gap: 1rem; border-block-start: 1px solid; padding-block-start: .75rem; margin-block-start: .4rem; }
   .field { min-inline-size: 0; }
+  .lookup { margin-block-end: 1rem; }
+  .lookup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
+  .lookup-results li { margin-block: .65rem; overflow-wrap: anywhere; }
+  .lookup-results .meta { display: block; }
+  .lookup-results button { background: #fff; color: #000; text-align: start; }
+  [hidden] { display: none !important; }
   .image-choice { display: grid; gap: .65rem; }
   .image-choice .hint { overflow-wrap: anywhere; }
   .choice-divider { font-size: .9rem; font-weight: 600; }
   .login .field { margin-block: 1rem; }
   label { display: block; font-weight: 600; margin-block-end: .25rem; }
-  input, textarea, button { font: inherit; font-size: max(1rem, 1em); }
-  input, textarea { display: block; inline-size: 100%; min-block-size: 3rem; border: 1px solid; border-radius: 0; padding: .65rem; background: #fff; color: #000; }
+  input, select, textarea, button { font: inherit; font-size: max(1rem, 1em); }
+  input, select, textarea { display: block; inline-size: 100%; min-block-size: 3rem; border: 1px solid; border-radius: 0; padding: .65rem; background: #fff; color: #000; }
+  select { text-overflow: ellipsis; }
   textarea { resize: vertical; }
+  .design { margin-block-end: 1.5rem; }
+  .design summary { cursor: pointer; font-weight: 700; padding-block: .75rem; }
+  .design-note { margin-block-start: .5rem; }
+  .design-field:has(select option:checked:not([value="${other.slug}"]), input[type=radio]:checked:not([value="${other.slug}"])) .design-note { display: none; }
+  .design-presence { margin: 0; }
+  .design-presence legend { font-size: 1rem; font-weight: 600; }
+  .design-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .25rem; }
+  .design-choices label { display: flex; align-items: center; gap: .4rem; min-block-size: 3rem; margin: 0; cursor: pointer; font-weight: 400; }
+  .design-choices input { inline-size: 1rem; min-block-size: 0; margin: 0; accent-color: #000; }
+  .design-edit { max-inline-size: 36rem; }
+  .design-edit h1 { overflow-wrap: anywhere; }
+  .design-edit form { margin-block-start: 1.5rem; }
+  .review-note { white-space: pre-wrap; }
   input[type=file] { padding: .25rem; }
   input::file-selector-button { font: inherit; min-block-size: 2.5rem; margin-inline-end: .5rem; border: 1px solid; background: #fff; color: #000; cursor: pointer; }
   button { min-block-size: 3rem; border: 1px solid #000; border-radius: 0; cursor: pointer; padding: .55rem .9rem; background: #000; color: #fff; font-weight: 700; }
   button:hover { background: #fff; color: #000; }
+  button:disabled { background: #fff; color: #000; border-style: dashed; cursor: default; }
   .logout button { background: #fff; color: #000; }
   .logout button:hover { background: #000; color: #fff; }
   :focus-visible { outline: 2px solid; outline-color: #000; outline-offset: 3px; }
@@ -68,6 +90,10 @@ export function page(content: string, loggedIn = false) {
   .posters li { border-block-start: 1px solid; padding-block: .55rem; overflow-wrap: anywhere; }
   .posters li > * { display: block; }
   .meta { font-variant-numeric: tabular-nums; }
+  summary { padding-block: .6rem; cursor: pointer; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0 .75rem; margin-block: .25rem .75rem; }
+  .checks label { display: flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; margin: 0; font-weight: 400; }
+  .checks input { inline-size: 1.25rem; block-size: 1.25rem; min-block-size: 0; margin: 0; padding: 0; flex: none; accent-color: #000; }
   @media (min-width: 36rem) {
     .film-fields { grid-template-columns: minmax(0, 1fr) 8rem; }
     .film-fields .field:last-child { grid-column: 1 / -1; }
@@ -101,33 +127,95 @@ ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}<
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`);
 }
 
-interface EditorPageModel {
-  posters: PosterRow[];
-  publication: { lastPublishedAt?: string; awaiting: number };
-  token: string;
-  form: Record<string, unknown>;
-  errors: Record<string, string[] | undefined>;
-  saved: boolean;
-  message: string;
-  directUpload: boolean;
-}
+type FormErrors = Record<string, string[] | undefined>;
 
-export function editorPage({ posters, publication, token, form, errors, saved, message, directUpload }: EditorPageModel) {
+function formField(data: Record<string, unknown>, errors: FormErrors, message: string) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
-  const reselectFile = Boolean((firstError || message) && (form.image_file instanceof File || form.upload_receipt));
-  function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
+  return function field(name: string, label: string, attributes: string, hint = '', textarea = false, choices?: { slug: string; label: string }[], radios = false) {
     const error = errors[name]?.[0];
     const description = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ');
     const common = `id="${name}" name="${name}" ${attributes}
       ${description ? `aria-describedby="${description}"` : ''}
       ${error ? 'aria-invalid="true"' : ''} ${!message && firstError === name ? 'autofocus' : ''}`;
+    if (radios && choices) {
+      const selection = choices.some(choice => choice.slug === data[name]) ? data[name] : '';
+      return `<fieldset class="design-presence"><legend>${label}</legend><div class="design-choices">
+        ${choices.map(({ slug, label: optionLabel }, index) => `<label for="${name}-${index}">
+          <input type="radio" id="${name}-${index}" name="${name}" value="${escape(slug)}"
+            ${selection === slug ? 'checked' : ''}
+            ${error ? `aria-invalid="true" aria-describedby="${name}-error"` : ''}
+            ${!message && firstError === name && selection === slug ? 'autofocus' : ''}>
+          ${escape(optionLabel)}
+        </label>`).join('')}
+      </div>${error ? `<span class="error" id="${name}-error">${escape(error)}</span>` : ''}</fieldset>`;
+    }
     return `<div class="field"><label for="${name}">${label}</label>
       ${hint ? `<small class="hint" id="${name}-hint">${hint}</small>` : ''}
-      ${textarea ? `<textarea ${common}>\n${escape(form[name])}</textarea>`
-        : `<input ${common} ${name === 'image_file' ? '' : `value="${escape(form[name])}"`}>`}
+      ${choices ? `<select ${common}>${choices.map(({ slug, label }) =>
+        `<option value="${escape(slug)}"${(data[name] ?? '') === slug && slug !== '' ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select>`
+        : textarea ? `<textarea ${common}>\n${escape(data[name])}</textarea>`
+        : `<input ${common} ${name === 'image_file' ? '' : `value="${escape(data[name])}"`}>`}
       ${error ? `<span class="error" id="${name}-error">${escape(error)}</span>` : ''}
     </div>`;
   }
+}
+
+function designControls(field: ReturnType<typeof formField>, stored: Record<string, unknown> = {}) {
+  return `<p class="hint">Todos os campos são opcionais. Use “Outro” para sugerir um valor e deixar uma nota para revisão.</p>
+  ${designGroups.map(group => `<fieldset><legend>${escape(group.label)}</legend><div class="fields">
+    ${group.fields.map(config => `<div class="design-field">
+      ${field(config.key, escape(config.label), '', '', false, designOptions(config, stored[config.key]), !config.values)}
+      <div class="design-note">${field(config.key + '_note', `Nota para “Outro” · ${escape(config.label)}`,
+        `maxlength="${designNoteLimit}" rows="2"`, '', true)}</div>
+    </div>`).join('')}
+  </div></fieldset>`).join('')}`;
+}
+
+export function designEditorPage(poster: { id: string; title: string; design: string }, token: string, data: Record<string, unknown>,
+  errors: FormErrors = {}, saved = false, message = '') {
+  return page(`<div class="design-edit">
+    <p><a href="/">Voltar ao editor</a> · <a href="/notas-de-design">Notas de design</a></p>
+    <h1 id="edit-design">Editar design de ${escape(poster.title)}</h1>
+    ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)} Suas alterações continuam abaixo.
+      <a href="/design/${escape(poster.id)}" target="_blank" rel="noopener">Abrir a versão atual em outra aba</a> e copiar a nota para lá.</p>` : ''}
+    ${saved ? '<p class="notice" role="status" tabindex="-1" autofocus>Metadados de design salvos.</p>' : ''}
+    <form action="/design/${escape(poster.id)}" method="post" aria-labelledby="edit-design">
+      <input type="hidden" name="token" value="${escape(token)}">
+      ${designControls(formField(data, errors, message), readDesign(poster.design))}
+      ${message ? '' : '<button type="submit">Salvar metadados</button>'}
+    </form>
+  </div>`, true);
+}
+
+export function designNotesPage(notes: { id: string; title: string; field: string; note: string }[]) {
+  return page(`<div class="design-edit">
+    <p><a href="/">Voltar ao editor</a></p>
+    <h1>Notas de design</h1>
+    ${notes.length ? `<ul class="posters" role="list">${notes.map(note => `<li>
+      <a href="/design/${escape(note.id)}">Editar design de ${escape(note.title)}</a>
+      <strong>${escape(note.field)}</strong>
+      <p class="review-note" dir="auto">${escape(note.note)}</p>
+    </li>`).join('')}</ul>` : '<p class="empty">Nenhuma nota para revisar.</p>'}
+  </div>`, true);
+}
+
+interface EditorPageModel {
+  posters: PosterRow[];
+  publication: { lastPublishedAt?: string; awaiting: number };
+  token: string;
+  form: Record<string, unknown>;
+  errors: FormErrors;
+  saved: 'draft' | 'queued' | null;
+  message: string;
+  existingFilm?: string;
+  directUpload: boolean;
+  lookupEnabled: boolean;
+}
+
+export function editorPage({ posters, publication, token, form, errors, saved, message, existingFilm, directUpload, lookupEnabled }: EditorPageModel) {
+  const firstError = Object.keys(errors).find(name => errors[name]?.length);
+  const reselectFile = Boolean((firstError || message) && (form.image_file instanceof File || form.upload_receipt));
+  const field = formField(form, errors, message);
 
   const { awaiting, lastPublishedAt } = publication;
   const lastPublication = lastPublishedAt
@@ -136,21 +224,44 @@ export function editorPage({ posters, publication, token, form, errors, saved, m
     }).format(new Date(lastPublishedAt))}</time>`
     : 'nenhuma';
   const count = new Intl.NumberFormat('pt-BR').format(awaiting);
+  const feedback = saved === 'draft' ? 'Rascunho salvo. Confira os dados que faltam na lista de cartazes.'
+    : 'Cartaz salvo na fila da próxima publicação.';
+  function posterStatus(poster: PosterRow) {
+    if (poster.year === null && !poster.has_directors) return 'Rascunho · faltam ano e direção';
+    if (poster.year === null) return 'Rascunho · falta o ano';
+    if (!poster.has_directors) return 'Rascunho · falta a direção';
+    if (poster.editorial_status === 'in_review') return 'Rascunho';
+    if (poster.image_status === 'error') return 'Erro na imagem';
+    if (poster.publication_blocked) return 'Publicação bloqueada pela origem';
+    return poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação';
+  }
   return page(`<div class="editor">
 <div>
 <h1 id="new">Cadastrar cartaz</h1>
-${saved && !firstError && !message ? '<p class="notice" role="status" tabindex="-1" autofocus>Cartaz salvo na fila da próxima publicação.</p>' : ''}
+${saved && !firstError && !message ? `<p class="notice" role="status" tabindex="-1" autofocus>${feedback}</p>` : ''}
 <div class="publication">
 <p class="meta">Pré-lançamento. Última publicação: ${lastPublication}</p>
 <a class="queue-link" href="#fila">${count} ${awaiting === 1 ? 'cartaz aguardando publicação' : 'cartazes aguardando publicação'}</a>
 </div>
-${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
+${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}${existingFilm
+  ? ` <a href="/filmes/${escape(existingFilm)}">Abrir a ficha existente</a>.` : ''}</p>` : ''}
+${lookupEnabled ? `<div class="lookup">
+<form id="lookup-search" role="search" hidden>
+<label for="lookup-query">Buscar filme na Base de apoio</label>
+<input id="lookup-query" type="search" maxlength="300" autocomplete="off">
+<div class="lookup-actions"><button type="submit">Buscar</button>
+<button type="button" id="lookup-manual">Não encontrei</button></div>
+</form>
+<p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da ANCINE.' : ''}</p>
+<ol id="lookup-results" class="lookup-results"></ol>
+</div>` : ''}
 <form id="poster-form" aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data" autocomplete="off">
 ${directUpload ? '<input type="hidden" name="upload_receipt">' : ''}
-<fieldset><legend>Filme</legend><div class="fields film-fields">
+${lookupEnabled ? `<input type="hidden" name="lookup_reference" value="${escape(form.lookup_reference)}">` : ''}
+<fieldset id="film-fields"><legend>Filme</legend><div class="fields film-fields">
 ${field('title', 'Título do filme', 'required maxlength="300"')}
-${field('year', 'Ano', 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}
-${field('directors', 'Direção', 'required maxlength="500" rows="2"', 'Um nome por linha.', true)}
+${field('year', 'Ano', `${form.lookup_reference && !form.year ? '' : 'required'} inputmode="numeric" pattern="[0-9]{4}" maxlength="4"`)}
+${field('directors', 'Direção', `${form.lookup_reference && !form.directors ? '' : 'required'} maxlength="500" rows="2"`, 'Um nome por linha.', true)}
 </div></fieldset>
 <fieldset><legend>Imagem</legend><div class="fields">
 <div class="image-choice">
@@ -169,26 +280,31 @@ ${field('source_url', 'Link da fonte (opcional)', 'type="url" maxlength="2048"')
 ${field('caption', 'Legenda', 'required maxlength="1000" rows="2"', '', true)}
 ${field('alt_text', 'Descrição visual', 'required maxlength="1000" rows="3"', 'Descreva o que aparece no cartaz.', true)}
 </div></fieldset>
+<details class="design"${designFields.some(({ key }) => form[key] || errors[key]) ? ' open' : ''}>
+<summary>Metadados de design (opcional)</summary>
+${designControls(field)}
+</details>
 <button type="submit">Marcar para publicar</button>
 ${directUpload ? '<p id="upload-status" role="status"></p>' : ''}
 </form>
 ${directUpload ? '<script src="/envio.js" defer></script>' : ''}
+${lookupEnabled ? '<script src="/busca.js" defer></script>' : ''}
 </div>
 <aside class="queue" aria-labelledby="fila">
-<h2 id="fila" tabindex="-1">Fila de publicação</h2>
+<h2 id="fila" tabindex="-1">Cartazes cadastrados</h2>
+<a class="queue-link" href="/notas-de-design">Notas de design</a>
 ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
   const color: Partial<ReproductionColor> = JSON.parse(poster.color);
   return `<li>
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
-<span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
-  poster.publication_blocked ? 'Publicação bloqueada pela origem' :
-  poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação'}</span>
+<span class="meta">${posterStatus(poster)}</span>
+<a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 <details>
 <summary>Corrigir Famílias de cor</summary>
 <form method="post" action="/cores/${escape(poster.reproduction_id)}">
-<fieldset><legend>Famílias de cor do cartaz</legend>
+<fieldset class="checks"><legend>Famílias de cor do cartaz</legend>
 ${Object.entries(colorFamilies).map(([key, label]) =>
   `<label><input type="checkbox" name="color_family" value="${key}"${color.color_families?.includes(key as keyof typeof colorFamilies) ? ' checked' : ''}> ${label}</label>`).join(' ')}
 </fieldset>
@@ -198,4 +314,13 @@ ${Object.entries(colorFamilies).map(([key, label]) =>
 </li>`; }).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>
 </div>`, true);
+}
+
+export function filmPage(film: { title: string; year: number | null; directors: string; cpb: string | null; caption: string | null }) {
+  const directors: string[] = JSON.parse(film.directors);
+  return page(`<p><a href="/">Voltar ao editor</a></p>
+<h1>${escape(film.title)}</h1>
+<p>${escape(film.year ?? 'Ano não registrado')} · ${escape(directors.join(', ') || 'Direção não registrada')}</p>
+${film.cpb ? `<p>CPB (ANCINE) <code>${escape(film.cpb)}</code></p>` : ''}
+${film.caption ? `<p>${escape(film.caption)}</p>` : ''}`, true);
 }
