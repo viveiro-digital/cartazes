@@ -36,7 +36,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
 const requests = new Map();
 const samples = new Map();
 const run = Date.now().toString(36);
-let cookie, failure = false, round = 0, lines = [];
+let cookie, failure = false, round = 0, sequence = 0, lines = [];
 let variant = '';
 createInterface({ input: tail.stdout }).on('line', line => {
   if (line.startsWith('{')) lines = [];
@@ -60,7 +60,7 @@ function label(method, path) {
 }
 async function request(method, path, status = 200, body, headers = {}) {
   const route = label(method, path) + (variant ? ` (${variant})` : '');
-  const id = `cpu-${run}-${requests.size.toString(36)}`;
+  const id = `cpu-${run}-${(sequence++).toString(36)}`;
   const url = new URL(path, origin);
   url.searchParams.set('cpu', id);
   const entry = { route, status: 'erro de rede' };
