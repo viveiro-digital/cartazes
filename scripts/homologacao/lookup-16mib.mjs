@@ -1,5 +1,5 @@
 // Uso: node scripts/homologacao/lookup-16mib.mjs <saída.json.gz>
-// Imprime o JSON {json, gzip, version}; envie com PUT /api/lookup/<version>.
+// Imprime o JSON {json, gzip, version}; o roteiro envia primeiro os registros e depois o gzip.
 // Gera um array JSON sintético com exatamente 16 MiB descomprimidos e alta entropia.
 import { randomBytes, createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';

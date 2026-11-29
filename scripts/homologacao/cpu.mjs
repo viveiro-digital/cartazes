@@ -28,8 +28,13 @@ for (const event of events) {
 console.log(`${events.length} eventos`);
 for (const [route, list] of Object.entries(routes).sort(([, a], [, b]) =>
   Math.max(...b.map(item => item.cpu)) - Math.max(...a.map(item => item.cpu)))) {
+  const maximum = Math.max(...list.map(item => item.cpu));
+  if (maximum > 10) {
+    console.error(`${route}: máximo de ${maximum} ms (limite: 10 ms)`);
+    process.exitCode = 1;
+  }
   console.log(JSON.stringify({
-    route, requests: list.length, cpu_max_ms: Math.max(...list.map(item => item.cpu)),
+    route, requests: list.length, cpu_max_ms: maximum,
     wall_max_ms: Math.max(...list.map(item => item.wall)), largest_body: Math.max(...list.map(item => item.bytes)),
     outcomes: [...new Set(list.map(item => item.outcome))].join('/'),
   }));

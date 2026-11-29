@@ -47,7 +47,7 @@ async function main() {
     await (await api(path, 'POST', JSON.stringify(payload))).body?.cancel();
   };
   const put = async (path: string, bytes: Buffer) => {
-    await (await api(`objects/${path}`, 'PUT', new Uint8Array(bytes), 'application/octet-stream')).body?.cancel();
+    await (await api(`objects/${path}`, 'PUT', new Uint8Array(bytes), 'application/octet-stream', { 'X-Object-SHA256': sha256(bytes) })).body?.cancel();
   };
 
   const remove = async (path: string, hash: string, etag?: string) => {

@@ -1,3 +1,4 @@
+import { withLocalR2 } from '../../editor/test/local-r2.ts';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
@@ -29,7 +30,7 @@ test('Publicação com R2 local preserva uploads e links até conferir Mac e HD'
     await rm(root, { recursive: true, force: true });
   });
   const token = 'synthetic-publication-token-for-r2-tests';
-  const env = { ...platform.env, PUBLICATION_TOKEN: token };
+  const env = { ...withLocalR2(platform.env), PUBLICATION_TOKEN: token };
   const migrations = new URL('migrations/', editor);
   for (const migration of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
     const sql = await readFile(new URL(migration, migrations), 'utf8');
@@ -74,6 +75,8 @@ test('Publicação com R2 local preserva uploads e links até conferir Mac e HD'
         method: req.method, headers: {
           Authorization: req.headers.authorization ?? '',
           'Content-Type': req.headers['content-type'] ?? '',
+          'Content-Length': req.headers['content-length'] ?? '',
+          'X-Object-SHA256': String(req.headers['x-object-sha256'] ?? ''),
           'X-Verified-Master-SHA256': String(req.headers['x-verified-master-sha256'] ?? ''),
           'If-Match': req.headers['if-match'] ?? '',
         },

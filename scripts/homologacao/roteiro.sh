@@ -30,10 +30,17 @@ sleep 10
 echo '# Envio da Base e PUT de 16 MiB no limite'
 CARTAZES_LOOKUP_TEST_ORIGIN=$EDITOR_URL CARTAZES_LOOKUP_UPLOAD_TOKEN=$lookup_token \
   cli lookup upload "$EDITOR_URL" "$HOMOLOG_DIR/lookup.json.gz" | tee "$out/lookup-upload.log" || status=1
-version=$(node "$here/lookup-16mib.mjs" "$HOMOLOG_DIR/lookup-16mib.json.gz" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).version)')
-curl -s -o /dev/null -w 'PUT 16 MiB HTTP %{http_code} em %{time_total}s\n' -X PUT \
+limit_gzip=$HOMOLOG_DIR/lookup-16mib.json.gz
+limit_json=$HOMOLOG_DIR/lookup-16mib.json
+version=$(node "$here/lookup-16mib.mjs" "$limit_gzip" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).version)')
+gzip -dc "$limit_gzip" > "$limit_json"
+gzip_hash=$(shasum -a 256 "$limit_gzip" | cut -d ' ' -f 1)
+curl -fsS -o /dev/null -w 'PUT registros 16 MiB HTTP %{http_code} em %{time_total}s\n' -X PUT \
   -H "Authorization: Bearer $lookup_token" -H 'Content-Type: application/octet-stream' \
-  --data-binary "@$HOMOLOG_DIR/lookup-16mib.json.gz" "$EDITOR_URL/api/lookup/$version" | tee "$out/lookup-16mib.log"
+  --data-binary "@$limit_json" "$EDITOR_URL/api/lookup/$version/records" | tee "$out/lookup-16mib.log" || status=1
+curl -fsS -o /dev/null -w 'PUT gzip HTTP %{http_code} em %{time_total}s\n' -X PUT \
+  -H "Authorization: Bearer $lookup_token" -H "X-Gzip-SHA256: $gzip_hash" -H 'Content-Type: application/octet-stream' \
+  --data-binary "@$limit_gzip" "$EDITOR_URL/api/lookup/$version" | tee -a "$out/lookup-16mib.log" || status=1
 # Reativa a Base real; reenviar os mesmos bytes é idempotente.
 CARTAZES_LOOKUP_TEST_ORIGIN=$EDITOR_URL CARTAZES_LOOKUP_UPLOAD_TOKEN=$lookup_token \
   cli lookup upload "$EDITOR_URL" "$HOMOLOG_DIR/lookup.json.gz" >> "$out/lookup-16mib.log" || status=1
@@ -65,6 +72,6 @@ CHECKOUT=$checkout SITE_URL=$SITE_URL EDITOR_URL=$EDITOR_URL MASTERS=$HOMOLOG_DI
   bash "$here/cli.sh" || status=1
 
 kill $tail_pid 2>/dev/null
-node "$here/cpu.mjs" "$HOMOLOG_DIR/tail-editor.jsonl" > "$out/cpu-editor.log"
+node "$here/cpu.mjs" "$HOMOLOG_DIR/tail-editor.jsonl" > "$out/cpu-editor.log" || status=1
 head -4 "$out/cpu-editor.log"
 exit $status

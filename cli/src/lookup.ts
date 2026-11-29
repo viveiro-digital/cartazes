@@ -21,7 +21,7 @@ async function readLookupFile(path: string) {
   if (JSON.stringify(records) !== text || Buffer.byteLength(text) !== bytes.length) {
     throw new Error('Use o gzip gerado pelo ETL da Base de apoio.');
   }
-  return { compressed, records, version: sha256(bytes) };
+  return { compressed, bytes, records, version: sha256(bytes) };
 }
 
 export async function diffLookup(args: string[]) {
@@ -79,12 +79,15 @@ export async function uploadLookup(args: string[]) {
     throw new Error('Configure CARTAZES_LOOKUP_UPLOAD_TOKEN.');
   }
 
-  const { compressed, records, version } = await readLookupFile(path);
-  const response = await fetch(`${origin}/api/lookup/${version}`, {
-    method: 'PUT', body: new Uint8Array(compressed), redirect: 'error', signal: AbortSignal.timeout(60_000),
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' },
-  });
-  await response.body?.cancel();
-  if (!response.ok) throw new Error(`O editor recusou a Base de apoio (HTTP ${response.status}).`);
+  const { compressed, bytes, records, version } = await readLookupFile(path);
+  const gzipHash = sha256(compressed);
+  for (const [suffix, data] of [['/records', bytes], ['', compressed]] as const) {
+    const response = await fetch(`${origin}/api/lookup/${version}${suffix}`, {
+      method: 'PUT', body: new Uint8Array(data), redirect: 'error', signal: AbortSignal.timeout(60_000),
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'X-Gzip-SHA256': gzipHash },
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`O editor recusou a Base de apoio (HTTP ${response.status}).`);
+  }
   console.log(`Base de apoio ativa: ${version} · ${records.length} filmes.`);
 }

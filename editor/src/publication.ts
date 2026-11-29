@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { bearerAuthorized } from './auth.ts';
 import type { Env } from './env.ts';
 import { boundedBytes, imageType, maxImageBytes } from './input.ts';
+import { checksumError, storeVerified, verifyStored } from './r2.ts';
 import { deleteWithdrawnDerivatives, masterErasePlan, masterErasures, finishMasterErase, pendingMasterErase } from './withdrawal.ts';
 
 const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')), 'tmdb') > 0
@@ -355,8 +356,9 @@ export async function publicationApi(request: Request, env: Env, path: string) {
       if (request.headers.get('X-Verified-Master-SHA256') !== hash) {
         return respond({ error: 'A verificação da Matriz está ausente.' }, 409);
       }
-      const original = await env.MASTERS.get(key);
-      if (original && await contentHash(await original.arrayBuffer()) !== hash) {
+      const original = await env.MASTERS.head(key);
+      const etag = request.headers.get('If-Match');
+      if (original && ((etag && original.httpEtag !== etag) || !await verifyStored(env.MASTERS, original, hash))) {
         return respond({ error: 'SHA-256 divergente na entrada.' }, 409);
       }
       await env.MASTERS.delete(key);
@@ -393,14 +395,11 @@ export async function publicationApi(request: Request, env: Env, path: string) {
             const object = await bucket?.head(path);
             if (object?.size !== bytes || object.customMetadata?.sha256 !== sha ||
                 object.httpMetadata?.contentType !== mime) return false;
-            if (object.checksums.sha256) return hex(object.checksums.sha256) === sha;
-            // Older uploads stored only the custom digest.
-            const legacy = await bucket?.get(path, { onlyIf: { etagMatches: object.etag } });
-            return Boolean(legacy && 'body' in legacy && await contentHash(await legacy.arrayBuffer()) === sha);
+            return bucket && await verifyStored(bucket, object, sha);
           };
           const originalMatches = async (uploadKey: string) => {
-            const original = await env.MASTERS.get(uploadKey);
-            return original?.size === master.bytes && await contentHash(await original.arrayBuffer()) === master.sha256;
+            const original = await env.MASTERS.head(uploadKey);
+            return original?.size === master.bytes && await verifyStored(env.MASTERS, original, master.sha256);
           };
           const verified = await Promise.all([
             film.upload_key ? originalMatches(film.upload_key)
@@ -432,25 +431,42 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const master = masterKey.exec(key);
     const bucket = master ? env.MASTERS : derivativePath.test(key) ? env.DERIVATIVES : undefined;
     if (!bucket) return respond({ error: 'Destino do arquivo indisponível.' }, 404);
-    const bytes = await boundedBytes(request, maxImageBytes);
-    if (!bytes?.byteLength) return respond({ error: 'Arquivo inválido ou maior que 10 MiB.' }, 400);
-    const sha = await contentHash(bytes);
-    const expectedSha = master?.[1] ?? /^p\/([a-f0-9]{64})\//.exec(key)?.[1];
-    if (expectedSha && sha !== expectedSha) return respond({ error: 'SHA-256 divergente.' }, 400);
+    const size = Number(request.headers.get('Content-Length'));
+    if (!request.body || !Number.isSafeInteger(size) || size < 1 || size > maxImageBytes) {
+      return respond({ error: 'Arquivo inválido ou maior que 10 MiB.' }, 400);
+    }
+    const hashInPath = master?.[1] ?? /^p\/([a-f0-9]{64})\//.exec(key)?.[1];
+    const hash = request.headers.get('X-Object-SHA256') ?? hashInPath;
+    if (!hash || !/^[a-f0-9]{64}$/.test(hash) || (hashInPath && hash !== hashInPath)) {
+      return respond({ error: 'SHA-256 divergente.' }, 400);
+    }
     const contentType = master ? masterType[master[2] as keyof typeof masterType] : key.endsWith('.avif') ? 'image/avif' : 'image/jpeg';
-    const signature = imageType(bytes);
-    const avif = bytes.length >= 12 && new TextDecoder().decode(bytes.subarray(4, 12)) === 'ftypavif';
+    // Only inspect the image signature. Keep the original fixed-length stream for R2.
+    const reader = request.clone().body!.getReader();
+    const prefix = new Uint8Array(12);
+    let offset = 0;
+    while (offset < prefix.length) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const bytes = value.subarray(0, prefix.length - offset);
+      prefix.set(bytes, offset);
+      offset += bytes.length;
+    }
+    void reader.cancel().catch(() => {});
+    const signature = imageType(prefix.subarray(0, offset));
+    const avif = offset === 12 && new TextDecoder().decode(prefix.subarray(4)) === 'ftypavif';
     if (signature !== contentType && !(contentType === 'image/avif' && avif)) {
+      await request.body.cancel();
       return respond({ error: 'O conteúdo não corresponde ao formato do arquivo.' }, 400);
     }
-    const object = await bucket.put(key, bytes, {
-      onlyIf: { etagDoesNotMatch: '*' },
-      httpMetadata: { contentType, ...(master ? {} : { cacheControl: 'public, no-cache' }) },
-      customMetadata: { sha256: sha },
-      sha256: sha,
-    });
-    if (!object && (await bucket.head(key))?.customMetadata?.sha256 !== sha) {
-      return respond({ error: 'Já existe um arquivo diferente nesse caminho.' }, 409);
+    try {
+      if (!await storeVerified(bucket, key, request.body, size, hash, {
+        httpMetadata: { contentType, ...(master ? {} : { cacheControl: 'public, no-cache' }) },
+        customMetadata: { sha256: hash },
+      })) return respond({ error: 'Já existe um arquivo diferente nesse caminho.' }, 409);
+    } catch (error) {
+      if (checksumError(error)) return respond({ error: 'SHA-256 divergente.' }, 400);
+      throw error;
     }
     return respond({ ok: true });
   }

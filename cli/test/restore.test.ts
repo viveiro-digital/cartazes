@@ -1,3 +1,4 @@
+import { withLocalR2 } from '../../editor/test/local-r2.ts';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -31,7 +32,7 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
   const platform = await getPlatformProxy({ configPath, persist: false, envFiles: [], remoteBindings: false });
   t.after(() => platform.dispose());
   const token = 'synthetic-restore-token-for-tests';
-  const env = { ...platform.env, PUBLICATION_TOKEN: token };
+  const env = { ...withLocalR2(platform.env), PUBLICATION_TOKEN: token };
   const input = await sharp({ create: { width: 48, height: 64, channels: 3, background: '#34598f' } }).png().toBuffer();
   const defaults = await prepareImage(input);
   const original = await prepareImage(input, defaults.derivatives.map(({ derivative }) => ({
@@ -84,7 +85,11 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
       const chunks: Buffer[] = [];
       for await (const chunk of req) chunks.push(chunk);
       const response = await worker.fetch(new Request(`http://localhost:${port}${req.url}`, {
-        method: req.method, headers: { Authorization: req.headers.authorization ?? '' },
+        method: req.method, headers: {
+          Authorization: req.headers.authorization ?? '',
+          'Content-Length': req.headers['content-length'] ?? '',
+          'X-Object-SHA256': String(req.headers['x-object-sha256'] ?? ''),
+        },
         body: req.method === 'PUT' ? Buffer.concat(chunks) : undefined,
       }), env);
       res.writeHead(response.status, Object.fromEntries(response.headers));

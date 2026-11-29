@@ -2,7 +2,8 @@ import { AwsClient } from 'aws4fetch';
 import type { R2Bucket } from '@cloudflare/workers-types';
 import { ulid } from 'ulid';
 import { sign, uploadSeconds } from './auth.ts';
-import { maxImageBytes } from './input.ts';
+import { imageType, maxImageBytes } from './input.ts';
+import { storedChecksum } from './r2.ts';
 
 export interface UploadConfig {
   R2_S3_ENDPOINT?: string;
@@ -25,7 +26,7 @@ export function uploadOrigin(env: UploadConfig) {
 const contentType = 'application/octet-stream';
 const stagingKey = (id: string) => `staging/${id}`;
 
-export async function authorizeUpload(env: UploadConfig, origin: string, secret: string, scope: string) {
+export async function authorizeUpload(env: UploadConfig, origin: string, secret: string, scope: string, checksum: string) {
   const id = ulid();
   const client = new AwsClient({
     accessKeyId: env.R2_S3_ACCESS_KEY_ID!,
@@ -35,7 +36,7 @@ export async function authorizeUpload(env: UploadConfig, origin: string, secret:
   });
   const request = await client.sign(
     `${origin}/${env.R2_S3_BUCKET}/${stagingKey(id)}?X-Amz-Expires=${uploadSeconds}`,
-    { method: 'PUT', headers: { 'Content-Type': contentType }, aws: { signQuery: true, allHeaders: true } },
+    { method: 'PUT', headers: { 'Content-Type': contentType, 'X-Amz-Checksum-Sha256': checksum }, aws: { signQuery: true, allHeaders: true } },
   );
   return { url: request.url, contentType, receipt: await sign(secret, scope, id, uploadSeconds) };
 }
@@ -43,20 +44,10 @@ export async function authorizeUpload(env: UploadConfig, origin: string, secret:
 export async function readStagedImage(bucket: R2Bucket, id: string) {
   const key = stagingKey(id);
   const meta = await bucket.head(key);
-  if (!meta || meta.size < 1 || meta.size > maxImageBytes) return null;
-  const object = await bucket.get(key, { onlyIf: { etagMatches: meta.etag } });
-  if (!object || !('body' in object) || !object.body || object.size !== meta.size) return null;
-  const bytes = new Uint8Array(meta.size);
-  const reader = object.body.getReader();
-  let offset = 0;
-  while (true) {
-    const chunk = await reader.read();
-    if (chunk.done) return offset === bytes.length ? bytes.buffer : null;
-    if (offset + chunk.value.byteLength > bytes.length) {
-      await reader.cancel();
-      return null;
-    }
-    bytes.set(chunk.value, offset);
-    offset += chunk.value.byteLength;
-  }
+  const sha256 = storedChecksum(meta);
+  if (!meta || !sha256 || meta.size < 1 || meta.size > maxImageBytes) return null;
+  const prefix = await bucket.get(key, { range: { offset: 0, length: Math.min(meta.size, 12) }, onlyIf: { etagMatches: meta.etag } });
+  if (!prefix || !('body' in prefix)) return null;
+  const mime = imageType(new Uint8Array(await new Response(prefix.body as unknown as ReadableStream).arrayBuffer()));
+  return mime && { id, key, sha256, mime, etag: meta.etag };
 }

@@ -4,9 +4,10 @@ import { lookupIdentity, lookupRecord, maxLookupBytes, maxLookupRecordBytes } fr
 import type { LookupIdentity, LookupRecord } from '@cartazes/lookup';
 import { normalizeTitle } from '@cartazes/normalize';
 import { z } from 'zod';
-import { bearerAuthorized, toHex } from './auth.ts';
+import { bearerAuthorized } from './auth.ts';
 import { respond } from './http.ts';
 import { boundedBytes } from './input.ts';
+import { checksumError, storedChecksum, storeVerified } from './r2.ts';
 import { filmPage } from './view.ts';
 
 export interface LookupEnv {
@@ -24,44 +25,29 @@ const privateHeaders = {
 };
 const versionKey = (version: string, kind: string) => 'lookup-' + version + '.json' + (kind === 'gzip' ? '.gz' : '');
 
-async function contentDigest(bytes: Uint8Array<ArrayBuffer>) {
-  return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
-}
-
-async function storeLookupObject(bucket: R2Bucket, key: string, bytes: Uint8Array<ArrayBuffer>, digest: string) {
-  const written = await bucket.put(key, bytes, { onlyIf: { etagDoesNotMatch: '*' }, sha256: digest });
-  if (written) return true;
-  const existing = await bucket.head(key);
-  if (!existing || existing.size !== bytes.length) return false;
-  if (existing.checksums.sha256) return toHex(new Uint8Array(existing.checksums.sha256)) === digest;
-  // Compatibilidade com objetos gravados antes dos checksums.
-  const object = await bucket.get(key);
-  return Boolean(object && await contentDigest(new Uint8Array(await object.arrayBuffer())) === digest);
-}
-
 export async function lookupUpload(request: Request, env: LookupEnv) {
-  const headers = privateHeaders;
-  if (env.LOOKUP_WRITE_ENV !== 'test' || !env.LOOKUP) return new Response(null, { status: 404, headers });
-  if (!await bearerAuthorized(env.LOOKUP_UPLOAD_TOKEN, request.headers.get('Authorization'))) {
-    return new Response(null, { status: 401, headers });
+  const reply = (status: number) => new Response(null, { status, headers: privateHeaders });
+  const bucket = env.LOOKUP;
+  if (env.LOOKUP_WRITE_ENV !== 'test' || !bucket) return reply(404);
+  if (!await bearerAuthorized(env.LOOKUP_UPLOAD_TOKEN, request.headers.get('Authorization'))) return reply(401);
+  const match = /^\/api\/lookup\/([a-f0-9]{64})(\/records)?$/.exec(new URL(request.url).pathname);
+  if (request.method !== 'PUT' || !match) return reply(404);
+  const [, version, isRecords] = match;
+  const size = Number(request.headers.get('Content-Length'));
+  if (!request.body || !Number.isSafeInteger(size) || size < 1 || size > maxLookupBytes) return reply(413);
+  const digest = isRecords ? version : request.headers.get('X-Gzip-SHA256');
+  if (!digest || !versionPattern.test(digest)) return reply(422);
+  const recordsKey = versionKey(version, 'records');
+  if (!isRecords && storedChecksum(await bucket.head(recordsKey)) !== version) return reply(409);
+  const key = isRecords ? recordsKey : versionKey(version, 'gzip');
+  try {
+    if (!await storeVerified(bucket, key, request.body, size, digest)) return reply(409);
+  } catch (error) {
+    if (checksumError(error)) return reply(422);
+    throw error;
   }
-  const version = new URL(request.url).pathname.slice('/api/lookup/'.length);
-  if (request.method !== 'PUT' || !versionPattern.test(version)) return new Response(null, { status: 404, headers });
-
-  const gzip = await boundedBytes(request, maxLookupBytes);
-  if (!gzip?.length) return new Response(null, { status: 413, headers });
-  const decoded = new Blob([gzip]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const records = await boundedBytes(new Response(decoded), maxLookupBytes);
-  if (!records || records[0] !== 0x5b || records.at(-1) !== 0x5d || await contentDigest(records) !== version) {
-    return new Response(null, { status: 422, headers });
-  }
-
-  if (!await storeLookupObject(env.LOOKUP, versionKey(version, 'gzip'), gzip, await contentDigest(gzip)) ||
-      !await storeLookupObject(env.LOOKUP, versionKey(version, 'records'), records, version)) {
-    return new Response(null, { status: 409, headers });
-  }
-  await env.LOOKUP.put('current', version);
-  return new Response(null, { status: 204, headers });
+  if (!isRecords) await bucket.put('current', version);
+  return reply(204);
 }
 
 export async function readLookup(env: LookupEnv) {
