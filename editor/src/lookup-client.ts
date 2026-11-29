@@ -4,6 +4,7 @@ import { rankLookup } from './lookup-search.ts';
 
 // O editor serve o JS na própria origem, usando funções sem dependências de escopo.
 export const lookupScript = `
+{
 const normalizeTitle = ${normalizeTitle.toString()};
 const displayName = ${displayName.toString()};
 const rankLookup = ${rankLookup.toString()};
@@ -134,4 +135,5 @@ search.addEventListener('submit', async event => {
     if (id === searchId) status.textContent = 'A Base de apoio está indisponível. Use o cadastro manual ou tente novamente.';
   }
 });
+}
 `;
