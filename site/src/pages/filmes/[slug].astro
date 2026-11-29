@@ -21,7 +21,7 @@ const { film, galleryPage, collections } = Astro.props;
 const sizes = '(min-width: 78rem) 41.4rem, (min-width: 46rem) calc((100vw - 2 * clamp(1rem, 4vw, 3rem) - 3rem) * .6), calc(100vw - 2 * clamp(1rem, 4vw, 3rem))';
 const zoom = film.derivatives.find(item => item.kind === 'zoom') ?? film.poster;
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
-const palette = film.color.palette?.filter(item => /^#[a-f0-9]{6}$/i.test(item.hex));
+const palette = film.color.palette?.filter(item => item.proportion > 0 && /^#[a-f0-9]{6}$/i.test(item.hex));
 const families = film.color.color_families?.filter(family => Object.hasOwn(colorFamilies, family));
 const design = designEntries(readDesign(publicDesign(film.design)));
 const workTypes: Record<string, string> = { fiction: 'Ficção', documentary: 'Documentário', animation: 'Animação' };
@@ -77,7 +77,7 @@ const structuredData = site && {
               <svg aria-hidden="true" width="56" height="28" viewBox="0 0 56 28">
                 <rect width="56" height="28" fill={item.hex} />
               </svg>
-              {item.hex} · {percent.format(item.proportion)}
+              {item.hex} · {item.proportion < .001 ? `menos de ${percent.format(.001)}` : item.proportion > .999 && item.proportion < 1 ? `mais de ${percent.format(.999)}` : percent.format(item.proportion)}
             </li>)}
           </ul>
         </dd></>}
