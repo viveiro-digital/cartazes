@@ -1,6 +1,7 @@
 import { maxImageBytes } from './input.ts';
 
 export const directUploadScript = `
+{
 const form = document.querySelector('#poster-form');
 const fileInput = form.elements.image_file;
 const receipt = form.elements.upload_receipt;
@@ -60,4 +61,5 @@ form.addEventListener('submit', async event => {
     receipt.value = '';
   }
 });
+}
 `;
