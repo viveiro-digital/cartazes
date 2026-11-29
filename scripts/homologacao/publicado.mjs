@@ -108,6 +108,9 @@ try {
       await permanent(collection.public_id, collectionPath);
       const sitemap = await (await get('/sitemap.xml')).text();
       assert.ok(sitemap.includes(`<loc>${site}${collectionPath}</loc>`), 'Coleção no sitemap');
+      const listing = await get('/colecoes/');
+      assert.equal(listing.status, 200);
+      assert.ok((await listing.text()).includes(`href="${collectionPath}"`), 'Coleção na listagem /colecoes/');
       await page.goto(`${site}/filmes/${film('Macunaíma').slug}/`);
       const link = page.getByRole('region', { name: 'Coleções' }).getByRole('link', { name: curadoria.collection.title });
       assert.equal(await link.getAttribute('href'), collectionPath);
