@@ -1,0 +1,67 @@
+
+> @cartazes/site@0.0.0 build <checkout>/site
+> astro build
+
+20:05:53 [types] Generated 28ms
+20:05:53 [build] output: "static"
+20:05:53 [build] mode: "static"
+20:05:53 [build] directory: <checkout>/site/dist/
+20:05:53 [build] Collecting build info...
+20:05:53 [build] ✓ Completed in 44ms.
+20:05:53 [build] Building static entrypoints...
+20:05:53 [vite] ✓ built in 130ms
+20:05:53 [vite] ✓ built in 29ms
+20:05:53 [build] Rearranging server assets...
+
+ generating static routes 
+20:05:53   ├─ /404.html (+7ms) 
+20:05:53   ├─ /colecoes/colecao-sintetica-da-homologacao/index.html (+2ms) 
+20:05:53   ├─ /colecoes/index.html (+2ms) 
+20:05:53   ├─ /design/estudio-sintetico-homologacao/index.html (+8ms) 
+20:05:53   ├─ /filmes/filme-sintetico-01-2001/index.html (+5ms) 
+20:05:53   ├─ /filmes/filme-sintetico-03-2003/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-04-2004/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-05-2005/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-06-2006/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-07-2007/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-08-2008/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-09-2009/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-10-2010/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-11-2011/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-12-2012/index.html (+1ms) 
+20:05:53   ├─ /filmes/macunaima-1969/index.html (+1ms) 
+20:05:53   ├─ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html (+1ms) 
+20:05:53   ├─ /filmes/filme-sintetico-02-2002/index.html (+1ms) 
+20:05:53   ├─ /gallery-cards.json (+2ms) 
+20:05:53   ├─ /gallery-index.json (+33ms) 
+20:05:53   ├─ /pagina/2/index.html (+2ms) 
+20:05:53   ├─ /sitemap.xml (+2ms) 
+20:05:53   ├─ /sobre/index.html (+1ms) 
+20:05:53   ├─ /index.html (+1ms) 
+20:05:53 ✓ Completed in 90ms.
+
+20:05:53 [build] ✓ Completed in 273ms.
+20:05:53 [build] 21 page(s) built in 324ms
+20:05:53 [build] Complete!
+
+ ⛅️ wrangler 4.166.0 (update available 4.169.1)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 57 files from the assets directory <checkout>/site/dist
+🌀 Starting asset upload...
+No updated asset files to upload. Proceeding with deployment...
+Total Upload: 8.09 KiB / gzip: 3.01 KiB
+Your Worker has access to the following bindings:
+Binding                                           Resource       
+env.DERIVATIVES (cartazes-lote2-derivatives)      R2 Bucket      
+env.ASSETS                                        Assets         
+
+Uploaded cartazes-lote2-site (7.42 sec)
+Deployed cartazes-lote2-site triggers (1.98 sec)
+  https://cartazes-lote2-site.bibliotecadezines.workers.dev
+Current Version ID: 141492e2-7a75-48b6-831f-938fb4090a0b
+From /private/tmp/cartazes-l2h/homolog/export
+ * branch            homolog/lote-2 -> FETCH_HEAD
+To /private/tmp/cartazes-l2h/homolog/export.git
+   752799e..177fa59  HEAD -> homolog/lote-2
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.

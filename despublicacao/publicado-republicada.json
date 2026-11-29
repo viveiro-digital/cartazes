@@ -1,0 +1,12 @@
+[
+  {
+    "step": "Coleção republicada",
+    "ok": true,
+    "detail": "listagem, sitemap, fichas, export, página e /id/"
+  },
+  {
+    "step": "Coleção nunca publicada sem rastro",
+    "ok": true,
+    "detail": "export, /colecoes/colecao-sintetica-nunca-publicada/ 404, listagem, sitemap, /id/ 404"
+  }
+]

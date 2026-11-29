@@ -20,6 +20,19 @@
 | Cabeçalhos e Observatory | O site tem CSP `default-src 'none'`, HSTS, XFO, nosniff, Referrer e Permissions-Policy em 5 rotas. O editor tem CSP com `frame-ancestors 'none'`, `no-store` e `noindex`. Observatory: site **A+ (125, 0 falhas)**; editor **A+ (110, 1 falha: SRI no script do Turnstile)** | [site](site.log) · [Observatory site](observatory-cartazes-lote2-site.bibliotecadezines.workers.dev.json) · [Observatory editor](observatory-cartazes-lote2-editor.bibliotecadezines.workers.dev.json) |
 | CPU | O gate reprova. Ver abaixo | [medição](cpu/cpu-editor-medicao.log) · [amostras](cpu/amostras.json) · [tail do roteiro](cpu-editor.log) |
 
+## Rodada 2 · Despublicação de Coleção (`main` em `89f3999`)
+
+O `cartazes-lote2` foi atualizado para `89f3999`, que inclui a #29 e a #30, e só o trecho novo `despublicacao.sh` foi executado.
+
+| Passo | Resultado | Evidência |
+| --- | --- | --- |
+| Despublicar | A Coleção publicada foi marcada para despublicar. Uma Coleção de teste foi criada e despublicada antes de qualquer Publicação | [50](despublicacao/50-colecao-despublicar.png) · [51](despublicacao/51-colecoes-despublicadas.png) |
+| Após a Publicação | A Coleção sai de `/colecoes/`, do sitemap, das fichas de Macunaíma e Pixote e da tabela `collections` do export. A página e o `/id/` (301) mostram “Coleção despublicada” com HTTP 200 e `noindex`. A data do aviso é a da Publicação, igual em `withdrawal_notices` e no `<time>` | [52](despublicacao/52-colecao-aviso.png) · [log](despublicacao/publicado-despublicada.log) |
+| Nunca publicada | Fica fora do export (inclusive dos avisos) e do CSV e do dump. `/colecoes/<slug>/` e `/id/<public_id>/` respondem 404, e a Coleção não aparece na listagem nem no sitemap | [log](despublicacao/publicado-despublicada.log) |
+| Republicar | A listagem, o sitemap, as fichas, o export, a página com a ordem e a assinatura e o `/id/` voltam, e o aviso sai do export | [53](despublicacao/53-colecao-republicar.png) · [54](despublicacao/54-colecao-republicada.png) · [log](despublicacao/publicado-republicada.log) |
+
+O clique e a Publicação aconteceram no mesmo dia, então o ensaio não distingue a data da Publicação da data do clique. Essa diferença está coberta nos testes da #29.
+
 ## CPU (gate de 10 ms)
 
 A medição completa foi feita com `cpu-editor.mjs` num ambiente descartável `cartazes-lote2-cpu`, na `main` em `2ebd6bf`. Foram 7 rodadas, com pelo menos 5 amostras em cada um dos 52 cenários, todos com desfecho `ok`. Rotas acima do limite:

@@ -1,0 +1,12 @@
+[
+  {
+    "step": "despublicar Coleção publicada",
+    "ok": true,
+    "detail": "Coleção Sintética da Homologação"
+  },
+  {
+    "step": "Coleção despublicada antes da primeira Publicação",
+    "ok": true,
+    "detail": "Coleção Sintética Nunca Publicada"
+  }
+]
