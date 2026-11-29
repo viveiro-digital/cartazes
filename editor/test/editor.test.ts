@@ -122,6 +122,14 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('title', 'O Farol da Serra');
   upload.set('image_url', 'https://example.test/cartaz.png');
   const linkAction = await action();
+  upload.set('image_url', 'http://example.test/cartaz.png');
+  const invalidLink = await post(linkAction, upload);
+  assert.equal(invalidLink.status, 422);
+  const invalidLinkHtml = await invalidLink.text();
+  assert.match(invalidLinkHtml, /id="image_url"[^>]+aria-invalid="true" autofocus/);
+  assert.match(invalidLinkHtml, /id="image_url-error">Informe um endereço HTTPS válido\./);
+  assert.match(invalidLinkHtml, /value="http:\/\/example\.test\/cartaz\.png"/);
+  upload.set('image_url', 'https://example.test/cartaz.png');
   upload.set('caption', '  ');
   upload.delete('alt_text');
   const invalid = await post(linkAction, upload);

@@ -58,7 +58,7 @@ export function page(content: string, loggedIn = false) {
   [aria-invalid=true] { border-style: dashed; }
   .error { font-weight: 700; }
   .hint, .error, .meta { font-size: .9rem; }
-  .hint, .error { display: block; margin-block-start: .25rem; }
+  .hint, .error { display: block; margin-block: .35rem; }
   .notice { padding: .65rem .85rem; border-inline-start: .25rem solid; margin-block: .75rem; }
   .queue { border-block-start: 1px solid; padding-block-start: 1rem; }
   .empty { margin-block-start: .5rem; }
@@ -104,7 +104,8 @@ export function editorPage(posters: PosterRow[], token: string, data: Record<str
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
   const reselectFile = Boolean((firstError || message) && data.image_file instanceof File);
   function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
-    const error = errors[name]?.[0];
+    const validationMessage = errors[name]?.[0];
+    const error = validationMessage === 'Invalid URL' ? 'Informe um endereço HTTPS válido.' : validationMessage;
     const description = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ');
     const common = `id="${name}" name="${name}" ${attributes}
       ${description ? `aria-describedby="${description}"` : ''}
