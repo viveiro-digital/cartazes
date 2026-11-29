@@ -11,3 +11,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Delivery and orchestration
+
+Read `AGENTS.md` and the local Acervo orchestration guide it links before implementing, reviewing, or syncing stacked PRs.

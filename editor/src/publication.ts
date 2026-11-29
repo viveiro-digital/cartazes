@@ -1,6 +1,7 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
 import { columns, tables } from '@cartazes/publication';
+import { publicDesign } from '@cartazes/publication/design';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
 import { bearerAuthorized } from './auth.ts';
@@ -72,6 +73,7 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
     db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue} ORDER BY q.poster_id`),
   ]);
   const archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Archive;
+  for (const poster of archive.posters) poster.design = publicDesign(poster.design as string | null);
   for (const source of archive.sources) {
     if (typeof source.url !== 'string') continue;
     try {

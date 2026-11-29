@@ -1,7 +1,7 @@
 
 import { readFile, stat } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import { lookupRecord, maxLookupBytes, validateLookupRecords } from '@cartazes/lookup';
+import { lookupSnapshot, maxLookupBytes, validateLookupRecords } from '@cartazes/lookup';
 import { loadConfig } from './config.ts';
 import { sha256 } from './image.ts';
 
@@ -41,7 +41,7 @@ export async function diffLookup(args: string[]) {
   const lines: string[] = [];
   for (const link of links) {
     const key = `${link.source}:${link.external_id}`;
-    const before = lookupRecord.parse(JSON.parse(link.snapshot));
+    const before = lookupSnapshot.parse(JSON.parse(link.snapshot));
     if (before.key !== key) throw new Error(`Snapshot com vínculo divergente (${key}).`);
     const after = current.get(key);
     const prefix = `${JSON.stringify(link.title)} (${link.film_id}) · ${key}`;

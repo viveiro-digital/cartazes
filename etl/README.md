@@ -22,6 +22,14 @@ suprime repetições e descarta nomes mascarados. O CSV de lançamentos comercia
 fica disponível para conferência, pois o registro da Base de apoio não usa seus
 campos nesta etapa.
 
+A duração sai em minutos inteiros, arredondada ao minuto mais próximo (meio
+minuto sobe); uma duração positiva menor que meio minuto vira 1. O título vai
+para a grafia de exibição quando a fonte está toda em caixa alta, preservando
+numerais romanos. Os nomes de direção ficam como a ANCINE registra, e é assim
+que o snapshot do Acervo os guarda; o editor preenche o Filme com a grafia de
+exibição provisória (`displayName`), com partículas em minúsculas (de, da, do,
+dos, das, e), que a Giu pode corrigir antes de salvar.
+
 ## Envio para o editor de teste
 
 O editor precisa da migração D1 `0006_external_ids.sql` e do binding `LOOKUP`

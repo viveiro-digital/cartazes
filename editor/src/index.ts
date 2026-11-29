@@ -1,3 +1,4 @@
+import { editPosterDesign, showDesignNotes } from './design.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
 import { lookupMatches, lookupUpload, readLookup, showFilm } from './lookup.ts';
@@ -38,6 +39,9 @@ async function handle(request: Request, env: Env) {
   if (!session) return redirect('/entrar');
 
   if (method === 'GET' && path === '/') return showEditor(request, env, session);
+  if (method === 'GET' && path === '/notas-de-design') return showDesignNotes(env);
+  const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (designId && (method === 'GET' || method === 'POST')) return editPosterDesign(request, env, session, designId);
   if (method === 'POST' && path === '/sair') return logout(env, session);
   if (method === 'GET' && path === '/base-de-apoio') return readLookup(env);
   if (method === 'POST' && path === '/base-de-apoio/vinculos') return lookupMatches(request, env.DB);

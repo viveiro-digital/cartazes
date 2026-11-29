@@ -14,12 +14,17 @@ const workTypes = new Map([
 ]);
 const lowercaseWords = new Set(['a', 'as', 'o', 'os', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'na', 'nas', 'no', 'nos']);
 
+// Numerais romanos de duas letras ou mais, exceto "vi", que é também verbo.
+const romanNumeral = /^(?!vi$)x{0,3}(?:ix|iv|v?i{0,3})$/;
+
 function displayTitle(title: string) {
-  if (title !== title.toUpperCase()) return title;
+  const spaced = title.replace(/\s+/g, ' ');
+  if (spaced !== spaced.toUpperCase()) return spaced;
   let firstWord = true;
-  return title.toLowerCase().replace(/[\p{L}\p{M}]+/gu, (word: string) => {
+  return spaced.toLowerCase().replace(/[\p{L}\p{M}]+/gu, (word: string) => {
     const capitalize = firstWord || !lowercaseWords.has(word);
     firstWord = false;
+    if (word.length > 1 && romanNumeral.test(word)) return word.toUpperCase();
     return capitalize ? word[0].toUpperCase() + word.slice(1) : word;
   });
 }
@@ -61,7 +66,8 @@ function runtimeMinutes(value: string, cpb: string) {
   if (!/^\d+(?:[,.]\d+)?$/.test(text) || !Number.isFinite(number)) {
     throw new Error(`${cpb}: duração inválida (${text})`);
   }
-  return number;
+  // Minutos inteiros: arredonda ao mais próximo, e uma duração positiva nunca vira zero.
+  return number > 0 ? Math.max(1, Math.round(number)) : 0;
 }
 
 function buildLookup(directory: string) {
