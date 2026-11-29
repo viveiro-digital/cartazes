@@ -1,10 +1,11 @@
 
-import { normalizeTitle } from '@cartazes/normalize';
+import { displayName, normalizeTitle } from '@cartazes/normalize';
 import { rankLookup } from './lookup-search.ts';
 
 // O editor serve o JS na própria origem, usando funções sem dependências de escopo.
 export const lookupScript = `
 const normalizeTitle = ${normalizeTitle.toString()};
+const displayName = ${displayName.toString()};
 const rankLookup = ${rankLookup.toString()};
 const search = document.querySelector('#lookup-search');
 const query = document.querySelector('#lookup-query');
@@ -109,7 +110,8 @@ search.addEventListener('submit', async event => {
           reference.value = [version, encoder.encode(text.slice(0, start)).length, encoder.encode(serialized).length].join(':');
           title.value = row.title;
           year.value = row.year ?? '';
-          directors.value = row.directors.join('\\n');
+          // O snapshot guarda os nomes da ANCINE; o Filme recebe a grafia de exibição.
+          directors.value = row.directors.map(displayName).join('\\n');
           year.required = row.year !== null;
           directors.required = row.directors.length > 0;
           status.textContent = row.title + ' selecionado da ANCINE.';
@@ -123,7 +125,7 @@ search.addEventListener('submit', async event => {
       details.className = 'meta';
       const runtime = row.runtime_min === null ? '' : row.runtime_min.toLocaleString('pt-BR') + ' min';
       details.textContent = [row.year ?? 'Ano não registrado', types[row.work_type], runtime,
-        row.directors.join(', ') || 'Direção não registrada', 'ANCINE'].filter(Boolean).join(' · ');
+        row.directors.map(displayName).join(', ') || 'Direção não registrada', 'ANCINE'].filter(Boolean).join(' · ');
       item.append(action, details);
       return item;
     }));
