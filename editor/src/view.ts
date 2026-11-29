@@ -215,7 +215,9 @@ export function designNotesPage(notes: { id: string; title: string; field: strin
 interface EditorPageModel {
   posters: PosterRow[];
   publication: { lastPublishedAt?: string; awaiting: number };
-  token: string;
+  action: string;
+  target?: { mode: 'edit' | 'additional'; id: string; filmId: string; title: string };
+  duplicate?: { posters: { id: string; title: string; caption: string | null }[]; key: string };
   form: Record<string, unknown>;
   errors: FormErrors;
   saved: 'draft' | 'queued' | null;
@@ -225,9 +227,11 @@ interface EditorPageModel {
   lookupEnabled: boolean;
 }
 
-export function editorPage({ posters, publication, token, form, errors, saved, message, existingFilm, directUpload, lookupEnabled }: EditorPageModel) {
+export function editorPage({ posters, publication, action, target, duplicate, form, errors, saved, message, existingFilm, directUpload, lookupEnabled }: EditorPageModel) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
-  const reselectFile = Boolean((firstError || message) && (form.image_file instanceof File || form.upload_receipt));
+  const editing = target?.mode === 'edit';
+  const keptReceipt = directUpload && duplicate ? form.upload_receipt : '';
+  const reselectFile = Boolean((firstError || message || duplicate) && !keptReceipt && (form.image_file instanceof File || form.upload_receipt));
   const field = formField(form, errors, message);
 
   const { awaiting, lastPublishedAt } = publication;
@@ -251,7 +255,10 @@ export function editorPage({ posters, publication, token, form, errors, saved, m
   }
   return page(`<div class="editor">
 <div>
-<h1 id="new">Cadastrar cartaz</h1>
+${target ? `<p><a href="/">Voltar ao editor</a> · <a href="/filmes/${escape(target.filmId)}">Abrir ficha do Filme</a></p>` : ''}
+<h1 id="new">${editing ? 'Editar Cartaz' : target ? 'Cadastrar Cartaz adicional' : 'Cadastrar cartaz'}</h1>
+${target ? `<p>${escape(target.title)}</p>` : ''}
+${target?.mode === 'additional' ? '<p class="notice">Este Filme já tem um Cartaz principal. O Cartaz adicional terá sua própria página após a Publicação.</p>' : ''}
 <a class="queue-link" href="/colecoes">Coleções</a>
 ${saved && !firstError && !message ? `<p class="notice" role="status" tabindex="-1" autofocus>${feedback}</p>` : ''}
 <div class="publication">
@@ -270,17 +277,23 @@ ${lookupEnabled ? `<div class="lookup">
 <p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da ANCINE.' : ''}</p>
 <ol id="lookup-results" class="lookup-results"></ol>
 </div>` : ''}
-<form id="poster-form" aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data" autocomplete="off">
-${directUpload ? '<input type="hidden" name="upload_receipt">' : ''}
+<form id="poster-form" aria-labelledby="new" action="${escape(action)}" method="post" enctype="multipart/form-data" autocomplete="off">
+${directUpload ? `<input type="hidden" name="upload_receipt" value="${escape(keptReceipt)}">` : ''}
+${duplicate ? `<div class="notice">
+<p tabindex="-1" autofocus>Uma URL de Fonte já está cadastrada.</p>
+<ul>${duplicate.posters.map(poster => `<li><a href="/cartazes/editar/${escape(poster.id)}" target="_blank" rel="noopener">${escape(poster.title)}${poster.caption ? ` · ${escape(poster.caption)}` : ''} (abre em nova aba)</a></li>`).join('')}</ul>
+<div class="checks"><label><input type="checkbox" name="duplicate_confirmation" value="${escape(duplicate.key)}"> Usar a mesma URL de Fonte</label></div>
+</div>` : ''}
 ${lookupEnabled ? `<input type="hidden" name="lookup_reference" value="${escape(form.lookup_reference)}">` : ''}
-<fieldset id="film-fields"><legend>Filme</legend><div class="fields film-fields">
+${target ? '' : `<fieldset id="film-fields"><legend>Filme</legend><div class="fields film-fields">
 ${field('title', 'Título do filme', 'required maxlength="300"')}
 ${field('year', 'Ano', `${form.lookup_reference && !form.year ? '' : 'required'} inputmode="numeric" pattern="[0-9]{4}" maxlength="4"`)}
 ${field('directors', 'Direção', `${form.lookup_reference && !form.directors ? '' : 'required'} maxlength="500" rows="2"`, 'Um nome por linha.', true)}
-</div></fieldset>
+</div></fieldset>`}
 <fieldset><legend>Imagem</legend><div class="fields">
 <div class="image-choice">
-<p>Preencha uma das opções abaixo.</p>
+<p>${editing ? 'Preencha uma opção para trocar a imagem da mesma peça. A imagem atual continua em uso até a nova ficar pronta.' : 'Preencha uma das opções abaixo.'}</p>
+${keptReceipt ? '<p role="status">Arquivo enviado. Você pode confirmar a Fonte ou selecionar outro arquivo.</p>' : ''}
 ${field('image_file', 'Arquivo da imagem', 'type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.webp,image/jpeg,image/png,image/tiff,image/webp"',
   reselectFile ? 'Selecione o arquivo novamente. Use JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.' : 'JPEG, PNG, TIFF ou WebP de até 10&nbsp;MiB.')}
 ${field('image_source_name', 'Procedência do arquivo', 'maxlength="300"', 'Para arquivo, indique de quem ou de onde veio a imagem.')}
@@ -295,11 +308,11 @@ ${field('source_url', 'Link da fonte (opcional)', 'type="url" maxlength="2048"')
 ${field('caption', 'Legenda', 'required maxlength="1000" rows="2"', '', true)}
 ${field('alt_text', 'Descrição visual', 'required maxlength="1000" rows="3"', 'Descreva o que aparece no cartaz.', true)}
 </div></fieldset>
-<details class="design"${designFields.some(({ key }) => form[key] || errors[key]) ? ' open' : ''}>
+${editing ? '' : `<details class="design"${designFields.some(({ key }) => form[key] || errors[key]) ? ' open' : ''}>
 <summary>Metadados de design (opcional)</summary>
 ${designControls(field)}
-</details>
-<button type="submit">Marcar para publicar</button>
+</details>`}
+<button type="submit">${editing ? 'Salvar alterações' : 'Marcar para publicar'}</button>
 ${directUpload ? '<p id="upload-status" role="status"></p>' : ''}
 </form>
 ${directUpload ? '<script src="/envio.js" defer></script>' : ''}
@@ -314,6 +327,11 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${posterStatus(poster)}</span>
+${poster.replacement_status === 'pending' ? '<span class="meta">Nova imagem aguardando processamento</span>' : ''}
+${poster.replacement_error ? `<span class="error">Erro na nova imagem. ${escape(poster.replacement_error)}</span>` : ''}
+<p>${escape(poster.caption)}</p>
+<a class="meta" href="/filmes/${escape(poster.film_id)}">Abrir ficha de ${escape(poster.title)}</a>
+${poster.withdrawn_at ? '' : `<a class="meta" href="/cartazes/editar/${escape(poster.id)}">Editar Cartaz ${poster.is_primary ? 'principal' : 'adicional'}</a>`}
 <a class="meta" href="/creditos/${escape(poster.id)}">Créditos de ${escape(poster.title)}</a>
 <a class="meta" href="/direitos/${escape(poster.id)}">Direitos e retirada de ${escape(poster.title)}</a>
 <a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
@@ -333,12 +351,18 @@ ${Object.entries(colorFamilies).map(([key, label]) =>
 </div>`, true);
 }
 
-export function filmPage(film: { title: string; year: number | null; directors: string; cpb: string | null; caption: string | null; poster_id: string | null }) {
+export function filmPage(film: { id: string; title: string; year: number | null; directors: string; cpb: string | null },
+  posters: { id: string; is_primary: number; caption: string | null; withdrawn_at: string | null }[]) {
   const directors: string[] = JSON.parse(film.directors);
   return page(`<p><a href="/">Voltar ao editor</a></p>
 <h1>${escape(film.title)}</h1>
 <p>${escape(film.year ?? 'Ano não registrado')} · ${escape(directors.join(', ') || 'Direção não registrada')}</p>
 ${film.cpb ? `<p>CPB (ANCINE) <code>${escape(film.cpb)}</code></p>` : ''}
-${film.caption ? `<p>${escape(film.caption)}</p>` : ''}
-${film.poster_id ? `<p><a href="/creditos/${escape(film.poster_id)}">Créditos do Cartaz</a></p>` : ''}`, true);
+${posters.some(poster => poster.is_primary) ? `<p><a class="queue-link" href="/filmes/${escape(film.id)}/novo-cartaz">Cadastrar outro Cartaz</a></p>` : ''}
+<ul class="posters" role="list">${posters.map(poster => `<li>
+<strong>Cartaz ${poster.is_primary ? 'principal' : 'adicional'}${poster.withdrawn_at ? ' · Retirado' : ''}</strong>
+<p>${escape(poster.caption)}</p>
+${poster.withdrawn_at ? '' : `<a href="/cartazes/editar/${escape(poster.id)}">Editar Cartaz</a>`}
+<a href="/creditos/${escape(poster.id)}">Créditos do Cartaz</a>
+</li>`).join('')}</ul>`, true);
 }

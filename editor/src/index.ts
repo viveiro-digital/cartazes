@@ -66,10 +66,21 @@ async function handle(request: Request, env: Env) {
   if (method === 'POST' && path === '/base-de-apoio/vinculos') return lookupMatches(request, env.DB);
   const filmId = /^\/filmes\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (method === 'GET' && filmId) return showFilm(env.DB, filmId);
-  if (method === 'POST' && path.startsWith('/cartazes/')) {
-    const [token, action, extra] = path.slice('/cartazes/'.length).split('/');
-    if (action === undefined) return submitPoster(request, env, session, token);
-    if (action === 'upload' && extra === undefined) return authorizePosterUpload(request, env, session, token);
+  const edit = /^\/cartazes\/editar\/([0-9A-HJKMNP-TV-Z]{26})(?:\/([^/]+)(\/upload)?)?$/.exec(path);
+  const additional = /^\/filmes\/([0-9A-HJKMNP-TV-Z]{26})\/novo-cartaz(?:\/([^/]+)(\/upload)?)?$/.exec(path);
+  const matched = edit ?? additional;
+  if (matched) {
+    const target = { mode: edit ? 'edit' : 'additional', id: matched[1] } as const;
+    if (method === 'GET' && !matched[2]) return showEditor(request, env, session, target);
+    if (method === 'POST' && matched[2]) {
+      const save = matched[3] ? authorizePosterUpload : submitPoster;
+      return save(request, env, session, matched[2], target);
+    }
+  }
+  const create = /^\/cartazes\/([^/]+)(\/upload)?$/.exec(path);
+  if (method === 'POST' && create) {
+    const save = create[2] ? authorizePosterUpload : submitPoster;
+    return save(request, env, session, create[1]);
   }
 
   return respond('Página não encontrada.', 404);

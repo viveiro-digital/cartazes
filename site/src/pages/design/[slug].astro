@@ -2,7 +2,7 @@
 import WithdrawalNotice from '../../components/WithdrawalNotice.astro';
 import PosterImage from '../../components/PosterImage.astro';
 import Page from '../../layouts/Page.astro';
-import { agentPath, filmPath, permanentPath, readDesigners, readWithdrawalNotices } from '../../lib/archive.ts';
+import { agentPath, posterPath, permanentPath, readDesigners, readWithdrawalNotices } from '../../lib/archive.ts';
 
 export function getStaticPaths() {
   return [
@@ -39,7 +39,7 @@ const structuredData = site && designer && {
     {films.map((film, index) => <li>
       <figure>
         <PosterImage {film} sizes="(min-width: 52rem) 24rem, (min-width: 36rem) 45vw, 92vw" loading={index > 1 ? 'lazy' : undefined} />
-        <figcaption><a href={filmPath(film.slug)}>{film.title}</a>{film.year && ` (${film.year})`}</figcaption>
+        <figcaption><a href={posterPath(film)}>{film.title}</a>{film.year && ` (${film.year})`}</figcaption>
       </figure>
     </li>)}
   </ul>

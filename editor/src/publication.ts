@@ -56,9 +56,9 @@ async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
       UNION ALL SELECT id, title ${changedCollections} ORDER BY title, id`),
     db.prepare(`SELECT r.id, f.title, r.input_url, ${restricted} AS restricted FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL
-      AND r.is_displayed = 1 AND r.image_status = 'pending' ORDER BY r.id`),
+      AND (r.is_displayed = 1 OR r.replacement = 1) AND r.image_status = 'pending' ORDER BY r.id`),
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
-      JOIN films f ON f.id = p.film_id WHERE r.is_displayed = 1 AND r.image_status = 'error' ORDER BY r.id`),
+      JOIN films f ON f.id = p.film_id WHERE (r.is_displayed = 1 OR r.replacement = 1) AND p.withdrawn_at IS NULL AND r.image_status = 'error' ORDER BY r.id`),
   ]);
   const masterInputsPending = queue.results[0].master_inputs_pending ||
     (await MASTERS.list({ prefix: 'masters/', limit: 1 })).objects.length > 0;
@@ -80,7 +80,7 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     films: `id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
     posters: `id IN (${publishable})`,
     reproductions: `poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'`,
-    sources: `NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
+    sources: `superseded_at IS NULL AND NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
     credits: `poster_id IN (${publishable})`,
     agents: `id IN (SELECT agent_id FROM credits WHERE agent_id IS NOT NULL AND poster_id IN (${publishable}))`,
@@ -111,10 +111,14 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     db.prepare(`SELECT f.public_id, 'poster' AS kind, f.slug, coalesce(p.withdrawal_published_at, ?) AS at
       FROM posters p JOIN films f ON f.id = p.film_id
       WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
+      UNION ALL SELECT p.public_id, 'additional_poster', f.slug, coalesce(p.withdrawal_published_at, ?)
+      FROM posters p JOIN films f ON f.id = p.film_id
+      WHERE p.is_primary = 0 AND p.public_id IS NOT NULL AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
+        AND EXISTS (SELECT 1 FROM reproductions WHERE poster_id = p.id AND image_status = 'ready')
       UNION ALL SELECT public_id, 'agent', slug, '' FROM agents WHERE slug IS NOT NULL AND NOT ${scopes.agents}
       UNION ALL SELECT public_id, 'collection', slug, coalesce(unpublish_published_at, ?)
       FROM collections WHERE ever_published = 1 AND unpublished_at IS NOT NULL
-      ORDER BY public_id`).bind(withdrawalDate, withdrawalDate),
+      ORDER BY public_id`).bind(withdrawalDate, withdrawalDate, withdrawalDate),
     db.prepare(`SELECT p.id FROM posters p JOIN publication_queue q ON q.poster_id = p.id
       WHERE p.withdrawn_at IS NOT NULL ORDER BY p.id`),
     db.prepare(`SELECT id, CASE WHEN unpublished_at IS NULL THEN NULL ELSE ? END AS unpublishedOn

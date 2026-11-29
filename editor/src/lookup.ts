@@ -120,11 +120,13 @@ export async function existingFilm(db: D1Database, record: LookupIdentity & { ti
 
 export async function showFilm(db: D1Database, filmId: string) {
   const film = await db.prepare(`
-    SELECT f.title, f.year, f.directors, e.external_id AS cpb, p.caption, p.id AS poster_id
-    FROM films f LEFT JOIN external_ids e ON e.film_id = f.id AND e.source = 'ancine'
-    LEFT JOIN posters p ON p.film_id = f.id AND p.is_primary = 1 WHERE f.id = ?
+    SELECT f.id, f.title, f.year, f.directors, e.external_id AS cpb
+    FROM films f LEFT JOIN external_ids e ON e.film_id = f.id AND e.source = 'ancine' WHERE f.id = ?
   `).bind(filmId).first<Parameters<typeof filmPage>[0]>();
-  return film ? respond(filmPage(film)) : respond('Filme não encontrado.', 404);
+  if (!film) return respond('Filme não encontrado.', 404);
+  const posters = await db.prepare(`SELECT id, caption, is_primary, withdrawn_at FROM posters
+    WHERE film_id = ? ORDER BY is_primary DESC, id`).bind(filmId).all<Parameters<typeof filmPage>[1][number]>();
+  return respond(filmPage(film, posters.results));
 }
 
 export async function lookupMatches(request: Request, db: D1Database) {

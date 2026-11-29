@@ -4,12 +4,16 @@ import { creditRoles, creditCertainties, derivativePath, schemaVersion } from '@
 import type { Derivative, ReproductionColor, WithdrawalNotice } from '@cartazes/publication';
 
 export const filmPath = (slug: string) => `/filmes/${slug}/`;
+export const posterPath = (poster: { slug: string; poster_public_id?: string | null }) =>
+  poster.poster_public_id ? `${filmPath(poster.slug)}${poster.poster_public_id}/` : filmPath(poster.slug);
 export const agentPath = (slug: string) => `/design/${slug}/`;
 export const collectionPath = (slug: string) => `/colecoes/${slug}/`;
 export const permanentPath = (id: string) => `/id/${id}/`;
 
 interface FilmRow {
   poster_id: string;
+  poster_public_id: string | null;
+  is_primary: number;
   slug: string;
   public_id: string;
   title: string;
@@ -88,7 +92,8 @@ function readCredits(db: DatabaseSync, version: number) {
 export function readFilms(includeAdditional = false) {
   const { db, version } = openArchive();
   try {
-    const rows = db.prepare(`SELECT p.id AS poster_id, f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
+    const rows = db.prepare(`SELECT p.id AS poster_id, ${version >= 6 ? 'p.public_id' : 'NULL'} AS poster_public_id,
+        p.is_primary, f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
         p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id
@@ -98,6 +103,7 @@ export function readFilms(includeAdditional = false) {
     const credits = readCredits(db, version);
     return rows.map(row => {
       validateAddress(row.slug, row.public_id);
+      if (row.poster_public_id) validateAddress(row.slug, row.poster_public_id);
       const derivatives: Derivative[] = JSON.parse(row.derivatives);
       const variants = derivatives.filter(item => !item.kind).sort((a, b) => a.width - b.width);
       const poster = variants.findLast(item => item.format === 'jpeg');
@@ -120,7 +126,6 @@ export function readFilms(includeAdditional = false) {
 
 export type PublishedFilm = ReturnType<typeof readFilms>[number];
 
-// Until Cartazes adicionais have their own routes, their images link to the parent Filme.
 export function readDesigners(films = readFilms(true)) {
   const designers = new Map<string, Agent & { films: PublishedFilm[] }>();
   for (const film of films) {
@@ -176,10 +181,14 @@ export function readWithdrawalNotices(kind?: WithdrawalNotice['kind']) {
 }
 
 export function permanentLinks() {
+  const posters = readFilms(true);
   return Object.fromEntries([
-    ...readFilms().map(film => [film.public_id, filmPath(film.slug)]),
-    ...readWithdrawalNotices().map(notice => [notice.public_id, ({ collection: collectionPath, poster: filmPath, agent: agentPath })[notice.kind](notice.slug)]),
-    ...readDesigners().map(agent => [agent.public_id, agentPath(agent.slug)]),
+    ...posters.filter(film => film.poster_public_id || film.is_primary === 1)
+      .map(film => [film.poster_public_id ?? film.public_id, posterPath(film)]),
+    ...readWithdrawalNotices().map(notice => [notice.public_id, notice.kind === 'additional_poster'
+      ? posterPath({ slug: notice.slug, poster_public_id: notice.public_id })
+      : ({ collection: collectionPath, poster: filmPath, agent: agentPath })[notice.kind](notice.slug)]),
+    ...readDesigners(posters).map(agent => [agent.public_id, agentPath(agent.slug)]),
     ...readCollections().map(collection => [collection.public_id, collectionPath(collection.slug)]),
   ]);
 }

@@ -1,0 +1,20 @@
+---
+import Film from '../../../components/Film.astro';
+import WithdrawalNotice from '../../../components/WithdrawalNotice.astro';
+import { readFilms, readWithdrawalNotices } from '../../../lib/archive.ts';
+
+export function getStaticPaths() {
+  return [
+    ...readFilms(true).flatMap(film => film.poster_public_id ? [{
+      params: { slug: film.slug, poster: film.poster_public_id }, props: { film, notice: null },
+    }] : []),
+    ...readWithdrawalNotices('additional_poster').map(notice => ({
+      params: { slug: notice.slug, poster: notice.public_id }, props: { notice },
+    })),
+  ];
+}
+
+const props = Astro.props;
+---
+{props.notice ? <WithdrawalNotice notice={props.notice} />
+  : <Film film={props.film} galleryPage={1} collections={[]} />}

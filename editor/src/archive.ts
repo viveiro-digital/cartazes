@@ -4,8 +4,7 @@ import { normalizeTitle } from '@cartazes/normalize';
 import { defaultRightsStatement } from '@cartazes/publication/rights';
 import type { ReproductionColor } from '@cartazes/publication';
 import { ulid } from 'ulid';
-import type { z } from 'zod';
-import { imageType, posterSchema } from './input.ts';
+import { imageType, type PosterInput } from './input.ts';
 import { newPublicId } from './public-id.ts';
 import { contentHash, restricted } from './publication.ts';
 import type { readStagedImage } from './direct-upload.ts';
@@ -13,6 +12,11 @@ import { existingFilm } from './lookup.ts';
 
 export interface PosterRow {
   id: string;
+  film_id: string;
+  caption: string | null;
+  is_primary: number;
+  replacement_status: string | null;
+  replacement_error: string | null;
   reproduction_id: string;
   color: string;
   title: string;
@@ -29,35 +33,79 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT p.id, r.id AS reproduction_id, r.color, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
+    SELECT p.id, p.film_id, p.caption, p.is_primary, next.image_status AS replacement_status,
+           next.image_error AS replacement_error, r.id AS reproduction_id, r.color, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
            p.editorial_status, p.withdrawn_at, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
     FROM posters p
     JOIN films f ON f.id = p.film_id
     JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
+    LEFT JOIN reproductions next ON next.poster_id = p.id AND next.replacement = 1
     LEFT JOIN publication_queue q ON q.poster_id = p.id
     ORDER BY p.created_at DESC, p.id DESC
   `).all<PosterRow>();
   return result.results;
 }
 
+export type PosterTarget = { mode: 'edit' | 'additional'; id: string };
+
+const currentSource = `superseded_at IS NULL AND uses = '["identification"]'`;
+
+export async function readPosterTarget(db: D1Database, target: PosterTarget) {
+  const film = 'f.id AS film_id, f.title, f.year, f.directors';
+  if (target.mode === 'additional') {
+    const row = await db.prepare(`SELECT ${film} FROM films f WHERE f.id = ? AND f.merged_into IS NULL
+      AND EXISTS (SELECT 1 FROM posters WHERE film_id = f.id AND is_primary = 1)`)
+      .bind(target.id).first<{ film_id: string; title: string; year: number | null; directors: string }>();
+    return row && { ...row, caption: '', alt_text: '', source_name: '', source_url: '', withdrawn_at: null };
+  }
+  return db.prepare(`SELECT ${film}, p.caption, p.alt_text, p.withdrawn_at, s.name AS source_name, s.url AS source_url
+    FROM posters p JOIN films f ON f.id = p.film_id
+    LEFT JOIN sources s ON s.id = (SELECT id FROM sources WHERE poster_id = p.id AND ${currentSource} ORDER BY id DESC LIMIT 1)
+    WHERE p.id = ?`).bind(target.id).first<{
+    film_id: string; title: string; year: number | null; directors: string;
+    caption: string | null; alt_text: string | null; source_name: string | null; source_url: string | null; withdrawn_at: string | null;
+  }>();
+}
+
+export async function repeatedSources(db: D1Database, input: PosterInput, editedId: string | null) {
+  const urls = [...new Set([input.source_url, input.image_url || (input.image_file || input.upload_receipt ? input.image_source_url : '')].filter(Boolean))];
+  if (!urls.length) return [];
+  const { results } = await db.prepare(`SELECT DISTINCT p.id, f.title, p.caption
+    FROM sources s LEFT JOIN reproductions r ON r.id = s.reproduction_id
+    JOIN posters p ON p.id = coalesce(s.poster_id, r.poster_id) JOIN films f ON f.id = p.film_id
+    WHERE s.url IN (SELECT value FROM json_each(?)) AND p.id IS NOT ?
+    ORDER BY p.id`).bind(JSON.stringify(urls), editedId).all<{ id: string; title: string; caption: string | null }>();
+  return results;
+}
+
 export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
-  input: z.infer<typeof posterSchema>, design: string, staged?: NonNullable<Awaited<ReturnType<typeof readStagedImage>>>, lookup?: LookupRecord | null) {
-  const status = await db.prepare('SELECT editorial_status FROM posters WHERE id = ?')
-    .bind(id).first<{ editorial_status: string }>();
-  if (status) return { draft: status.editorial_status === 'in_review' };
-  const existing = lookup && await existingFilm(db, lookup);
+  input: PosterInput, design: string, staged?: NonNullable<Awaited<ReturnType<typeof readStagedImage>>>,
+  lookup?: LookupRecord | null, target?: PosterTarget) {
+  const editing = target?.mode === 'edit';
+  const posterId = editing ? target.id : id;
+  const replacement = editing && Boolean(staged || input.image_file || input.image_url);
+  const reproductionId = replacement ? id : ulid();
+  const attempt = () => editing
+    ? db.prepare(`SELECT r.upload_key, p.editorial_status FROM reproductions r JOIN posters p ON p.id = r.poster_id
+        WHERE r.id = ? AND p.id = ?`).bind(id, posterId).first<{ upload_key: string | null; editorial_status: string }>()
+    : db.prepare(`SELECT r.upload_key, p.editorial_status FROM posters p LEFT JOIN reproductions r
+        ON r.poster_id = p.id AND r.id = ? WHERE p.id = ?`).bind(reproductionId, id)
+      .first<{ upload_key: string | null; editorial_status: string }>();
+  const previous = await attempt();
+  if (previous) return { draft: previous.editorial_status === 'in_review' };
+  const existing = !target && lookup && await existingFilm(db, lookup);
   if (existing) return { existing };
 
-  const filmId = ulid();
-  const reproductionId = ulid();
-  const publicId = newPublicId();
+  const filmId = target?.mode === 'additional' ? target.id : ulid();
   const bytes = await input.image_file?.arrayBuffer();
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
-  const uploadKey = staged || bytes ? `uploads/${reproductionId}` : null;
+  const uploadKey = staged || bytes ? `uploads/${replacement ? ulid() : reproductionId}` : null;
   const draft = input.year === null || !input.directors.length;
+  const active = 'EXISTS (SELECT 1 FROM posters WHERE id = ? AND withdrawn_at IS NULL)';
+  const sourceUrl = input.source_url || null;
 
   try {
     if (uploadKey && staged) {
@@ -70,36 +118,57 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       const sha256 = await contentHash(bytes);
       await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime }, customMetadata: { sha256 }, sha256 });
     }
-    await db.batch([
-      db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(filmId, publicId, input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors),
-          input.year !== null && lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
-          lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
-      ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
-        VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
-      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, design, editorial_status, rights_statement, is_test)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, design, draft ? 'in_review' : 'published', defaultRightsStatement),
-      db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
-        VALUES (?, ?, 'pending', ?, ?)`).bind(reproductionId, id, uploadKey, input.image_url || null),
-      ...(staged ? [db.prepare(`INSERT INTO reproduction_objects (poster_id, kind, path) VALUES (?, 'upload', ?)`)
-        .bind(id, `staging/${staged.id}`)] : []),
+
+    const [posterWrite] = await db.batch([
+      ...(!target ? [
+        db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .bind(filmId, newPublicId(), input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors),
+            input.year !== null && lookup?.year === input.year ? 'production' : 'unknown', JSON.stringify(lookup?.countries ?? []),
+            lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
+        ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
+          VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
+      ] : []),
+      ...(editing ? [
+        db.prepare('UPDATE posters SET caption = ?, alt_text = ? WHERE id = ? AND withdrawn_at IS NULL')
+          .bind(input.caption, input.alt_text, posterId),
+        db.prepare(`UPDATE sources SET superseded_at = CURRENT_TIMESTAMP WHERE poster_id = ? AND ${currentSource}
+          AND (name IS NOT ? OR url IS NOT ?) AND ${active}`).bind(posterId, input.source_name, sourceUrl, posterId),
+      ] : [
+        db.prepare(`INSERT INTO posters (id, film_id, is_primary, public_id, caption, alt_text, design, editorial_status, rights_statement, is_test)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
+          .bind(posterId, filmId, target ? 0 : 1, target ? newPublicId() : null, input.caption, input.alt_text, design,
+            draft ? 'in_review' : 'published', defaultRightsStatement),
+      ]),
       db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
-        VALUES (?, ?, 'other', ?, ?, '["identification"]')`).bind(ulid(), id, input.source_name, input.source_url || null),
-      db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
-        VALUES (?, ?, 'other', ?, ?, '["reproduction"]')`)
-        .bind(ulid(), reproductionId, input.image_url ? 'Procedência não identificada' : input.image_source_name,
-          input.image_url || input.image_source_url || null),
-      ...(draft ? [db.prepare('DELETE FROM publication_queue WHERE poster_id = ?').bind(id)] : []),
+        SELECT ?, ?, 'other', ?, ?, '["identification"]' WHERE ${active}
+        AND NOT EXISTS (SELECT 1 FROM sources WHERE poster_id = ? AND ${currentSource})`)
+        .bind(ulid(), posterId, input.source_name, sourceUrl, posterId, posterId),
+      ...(replacement ? [db.prepare(`UPDATE reproductions SET replacement = 0
+        WHERE poster_id = ? AND replacement = 1 AND ${active}`).bind(posterId, posterId)] : []),
+      ...(!editing || replacement ? [
+        db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url, is_displayed, replacement)
+          SELECT ?, ?, 'pending', ?, ?, ?, ? WHERE ${active}`)
+          .bind(reproductionId, posterId, uploadKey, input.image_url || null, editing ? 0 : 1, editing ? 1 : 0, posterId),
+        db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
+          SELECT ?, id, 'other', ?, ?, '["reproduction"]' FROM reproductions WHERE id = ?`)
+          .bind(ulid(), input.image_url ? 'Procedência não identificada' : input.image_source_name,
+            input.image_url || input.image_source_url || null, reproductionId),
+        ...(staged ? [db.prepare(`INSERT INTO reproduction_objects (poster_id, kind, path)
+          SELECT poster_id, 'upload', ? FROM reproductions WHERE id = ?`).bind(`staging/${staged.id}`, reproductionId)] : []),
+      ] : []),
+      ...(!editing && draft ? [db.prepare('DELETE FROM publication_queue WHERE poster_id = ?').bind(posterId)] : []),
     ]);
+    if (editing && !posterWrite.meta.changes) {
+      if (uploadKey) await masters.delete(uploadKey);
+      return { withdrawn: true };
+    }
   } catch (error) {
-    // Either write can succeed before its response fails. Keep any object referenced by the winning row.
-    const saved = await db.prepare(`SELECT r.upload_key, p.editorial_status
-      FROM reproductions r JOIN posters p ON p.id = r.poster_id WHERE r.poster_id = ? AND r.is_displayed = 1`)
-      .bind(id).first<{ upload_key: string | null; editorial_status: string }>();
+    // A write can succeed before its response fails. Keep any object referenced by the winning row.
+    const saved = await attempt();
     if (uploadKey && saved?.upload_key !== uploadKey) await masters.delete(uploadKey);
     if (!saved) {
-      const existing = lookup && await existingFilm(db, lookup);
+      const existing = !target && lookup && await existingFilm(db, lookup);
       if (existing) return { existing };
       throw error;
     }

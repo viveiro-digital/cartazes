@@ -76,8 +76,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     TURNSTILE_SECRET_KEY: 'synthetic-secret-key',
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
-  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql', '0011_credits.sql', '0012_collection_publication.sql', '0013_collection_publication_history.sql']) {
+  for (const file of (await readdir(new URL('../migrations/', import.meta.url))).sort()) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -620,6 +619,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('title', lookupRecord.title);
   upload.set('year', '');
   upload.set('directors', '');
+  upload.set('image_url', 'https://example.test/cartaz-ancine.png');
   const lookupAction = await action();
   const noSelection = await post(lookupAction, upload, lookupEnv);
   assert.equal(noSelection.status, 422);
@@ -681,9 +681,11 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   await env.DB.prepare("UPDATE posters SET editorial_status = 'in_review' WHERE id = ?").bind(draftPoster!.id).run();
   upload.set('title', removed.title);
   upload.set('lookup_reference', reference(1));
+  upload.set('image_url', `https://example.test/cartaz-ancine-${upload.get('lookup_reference')}.png`);
   assert.equal((await post(await action(), upload, lookupEnv)).headers.get('Location'), '/?salvo=rascunho');
   upload.set('title', identical.title);
   upload.set('lookup_reference', reference(2));
+  upload.set('image_url', `https://example.test/cartaz-ancine-${upload.get('lookup_reference')}.png`);
   assert.equal((await post(await action(), upload, lookupEnv)).headers.get('Location'), '/?salvo=rascunho');
   const removedFilm = await env.DB.prepare('SELECT film_id FROM external_ids WHERE external_id = ?')
     .bind(removed.ids.ancine).first<string>('film_id');
@@ -941,7 +943,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal((await authorize(image.length)).status, 200);
     upload.delete('upload_receipt');
     upload.set('title', 'Link cadastrado depois do prazo de envio');
-    upload.set('image_url', 'https://example.test/cartaz.png');
+    upload.set('image_url', 'https://example.test/apos-o-prazo.png');
+    upload.set('source_url', '');
     assert.equal((await finalize(delayedLinkAction)).status, 303);
     assert.ok(await env.DB.prepare("SELECT id FROM films WHERE title = 'Link cadastrado depois do prazo de envio'").first());
   } finally {
@@ -1240,6 +1243,117 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
         assert.ok(row!.slug.length <= 80);
       }
     });
+  });
+
+  await t.test('edição, substituição e cadastros adicionais preservam Filme, fila e histórico', async () => {
+    const newForm = (fields: Record<string, string>) => {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(fields)) body.set(key, value);
+      return body;
+    };
+    const getPage = (path: string) => worker.fetch(new Request(origin + path, { headers: { Cookie: cookie } }), env);
+    const formAction = async (path: string) => (await (await getPage(path)).text())
+      .match(/id="poster-form"[^>]*action="([^"]+)"/)![1];
+    const snapshotNow = async () => await (await api('snapshot')).json() as Snapshot;
+    const fields = {
+      source_name: 'Arquivo sintético', source_url: 'https://example.test/fonte-original',
+      caption: 'Principal de teste', alt_text: 'Descrição original', image_url: '',
+    };
+    const primary = newForm({ ...fields, title: 'Espelho de Papel', year: '2024', directors: 'Direção sintética',
+      image_source_name: 'Digitalização sintética' });
+    primary.set('image_file', new File([image], 'principal.png'));
+    assert.equal((await post(await action(), primary)).status, 303);
+    const film = await env.DB.prepare("SELECT * FROM films WHERE title = 'Espelho de Papel'").first<{ id: string; public_id: string }>();
+    assert.ok(film);
+    const filmPath = `/filmes/${film.id}`;
+    const poster = await env.DB.prepare('SELECT id FROM posters WHERE film_id = ? AND is_primary = 1')
+      .bind(film.id).first<{ id: string }>();
+    assert.ok(poster);
+    const editPath = `/cartazes/editar/${poster.id}`;
+    const additionalPath = filmPath + '/novo-cartaz';
+    const ficha = await (await getPage(filmPath)).text();
+    assert.ok(ficha.includes(editPath) && ficha.includes(additionalPath) && ficha.includes(fields.caption));
+    const pending = async () => (await (await api('status')).json() as { pending: { id: string; title: string }[] }).pending;
+    const initial = (await pending()).find(item => item.title === 'Espelho de Papel')!;
+    const ready = (id: string, data = report) => api('images/' + id, 'POST', JSON.stringify(data));
+    assert.equal((await ready(initial.id)).status, 200);
+    const deployed = await snapshotNow();
+    assert.ok(deployed.ready.some(item => item.id === poster.id));
+    const edit = await (await getPage(editPath)).text();
+    assert.match(edit, /Editar Cartaz/);
+    assert.ok(edit.includes(fields.caption) && edit.includes(fields.alt_text) && edit.includes(fields.source_url));
+    const invalid = await post(await formAction(editPath), newForm({ ...fields, caption: ' ' }));
+    assert.equal(invalid.status, 422);
+    assert.match(await invalid.text(), /aria-invalid="true" autofocus/);
+    const revised = { ...fields, title: 'Tentativa de mudar Filme', caption: 'Legenda editada',
+      alt_text: 'Descrição editada', source_url: 'https://example.test/fonte-editada' };
+    assert.equal((await post(await formAction(editPath), newForm(revised))).status, 303);
+    const complete = (snapshot: Snapshot) => api('complete', 'POST', JSON.stringify({ digest: masterHash, ready: snapshot.ready, deployed: true }));
+    assert.equal((await complete(deployed)).status, 200);
+    const revisedSnapshot = await snapshotNow();
+    assert.ok(revisedSnapshot.ready.some(item => item.id === poster.id));
+    assert.equal(revisedSnapshot.archive.posters.find(item => item.id === poster.id)?.caption, revised.caption);
+    assert.equal(revisedSnapshot.archive.posters.find(item => item.id === poster.id)?.alt_text, revised.alt_text);
+    assert.deepEqual(revisedSnapshot.archive.sources.filter(item => item.poster_id === poster.id).map(item => item.url), [revised.source_url]);
+    const historical = await env.DB.prepare('SELECT url, superseded_at FROM sources WHERE poster_id = ? ORDER BY id')
+      .bind(poster.id).all();
+    assert.equal(historical.results.length, 2);
+    assert.equal(historical.results[0].url, fields.source_url);
+    assert.ok(historical.results[0].superseded_at);
+    assert.equal((await complete(revisedSnapshot)).status, 200);
+
+    const failedImage = newForm({ ...revised, image_url: 'https://example.test/imagem-com-erro.png' });
+    assert.equal((await post(await formAction(editPath), failedImage)).status, 303);
+    const failedId = (await pending()).find(item => item.title === 'Espelho de Papel')!.id;
+    assert.equal((await api('images/' + failedId, 'POST', JSON.stringify({
+      image_status: 'error', image_error: 'Imagem de teste ilegível.',
+    }))).status, 200);
+    assert.match(await (await getPage(editPath)).text(), /Erro na nova imagem/);
+    assert.equal((await snapshotNow()).archive.reproductions.find(item => item.poster_id === poster.id)?.id, initial.id);
+
+    const next = newForm({ ...revised, image_source_name: 'Cópia sintética nova' });
+    const newImage = Buffer.concat([image, Buffer.from('sintético')]);
+    const newHash = createHash('sha256').update(newImage).digest('hex');
+    next.set('image_file', new File([newImage], 'reproducao.png'));
+    const nextAction = await formAction(editPath);
+    assert.equal((await post(nextAction, next)).status, 303);
+    assert.equal((await post(nextAction, next)).status, 303);
+    const replacement = (await pending()).filter(item => item.title === 'Espelho de Papel');
+    assert.equal(replacement.length, 1);
+    assert.equal((await snapshotNow()).archive.reproductions.find(item => item.poster_id === poster.id)?.id, initial.id);
+
+    const newJpeg = Buffer.concat([jpeg, Buffer.from('sintético')]);
+    const replacementDerivative = { ...derivative, path: `p/${newHash.slice(0, 12)}/1.jpg`,
+      sha256: createHash('sha256').update(newJpeg).digest('hex'), bytes: newJpeg.length };
+    assert.equal((await api('objects/' + replacementDerivative.path, 'PUT', new Uint8Array(newJpeg))).status, 200);
+    assert.equal((await ready(replacement[0].id, { ...report, master: { ...report.master, sha256: newHash, bytes: newImage.length },
+      derivatives: [replacementDerivative] })).status, 200);
+    assert.equal((await snapshotNow()).archive.reproductions.find(item => item.poster_id === poster.id)?.id, replacement[0].id);
+    assert.deepEqual(new Uint8Array(await (await env.DERIVATIVES!.get(derivative.path))!.arrayBuffer()), new Uint8Array(jpeg));
+    assert.ok(await env.DB.prepare("SELECT 1 FROM reproduction_objects WHERE poster_id = ? AND path = ?")
+      .bind(poster.id, derivative.path).first());
+
+    const incoming = newForm({ ...fields, caption: 'Adicional', image_url: 'https://example.test/adicional.png' });
+    const additionalAction = await formAction(additionalPath);
+    const warned = await post(additionalAction, incoming);
+    assert.equal(warned.status, 409);
+    const warning = await warned.text();
+    assert.match(warning, /Uma URL de Fonte já está cadastrada/);
+    assert.ok(warning.includes(editPath) && warning.includes('value="https://example.test/adicional.png"'));
+    assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM posters WHERE film_id = ?').bind(film.id).first())?.n, 1);
+    incoming.set('source_url', 'https://example.test/fonte-adicional');
+    const concurrent = newForm({ ...fields, source_url: '', caption: 'Outro adicional', image_url: 'https://example.test/outro-adicional.png' });
+    const responses = await Promise.all([post(additionalAction, incoming), post(await formAction(additionalPath), concurrent)]);
+    assert.deepEqual(responses.map(response => response.status), [303, 303]);
+    const siblings = (await env.DB.prepare(`SELECT p.id, p.is_primary, p.public_id, r.is_displayed FROM posters p
+      JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1 WHERE p.film_id = ? ORDER BY p.is_primary DESC, p.id`)
+      .bind(film.id).all()).results;
+    assert.deepEqual(siblings.map(row => [row.is_primary, row.is_displayed]), [[1, 1], [0, 1], [0, 1]]);
+    assert.equal(siblings[0].id, poster.id);
+    for (const sibling of siblings.slice(1)) assert.match(String(sibling.public_id), /^[0-9a-hjkmnp-tv-z]{7}$/);
+    assert.equal(new Set(siblings.slice(1).map(row => row.public_id)).size, 2);
+    assert.deepEqual(await env.DB.prepare('SELECT id, public_id, title FROM films WHERE id = ?').bind(film.id).first(),
+      { id: film.id, public_id: film.public_id, title: 'Espelho de Papel' });
   });
 
   const logout = await worker.fetch(new Request(origin + '/sair', {
