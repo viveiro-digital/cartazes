@@ -13,6 +13,7 @@ interface FilmRow {
   slug: string;
   public_id: string;
   title: string;
+  alt_titles: string | null;
   year: number | null;
   directors: string;
   runtime_min: number | null;
@@ -22,6 +23,7 @@ interface FilmRow {
   poster_year: number | null;
   alt_text: string;
   rights_statement: string;
+  rights_statement_uri: string | null;
   rights_holder: string | null;
   reproduction_credit: string | null;
   derivatives: string;
@@ -88,8 +90,8 @@ function readCredits(db: DatabaseSync, version: number) {
 export function readFilms(includeAdditional = false) {
   const { db, version } = openArchive();
   try {
-    const rows = db.prepare(`SELECT p.id AS poster_id, f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
-        p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_holder, p.design,
+    const rows = db.prepare(`SELECT p.id AS poster_id, f.slug, f.public_id, f.title, f.alt_titles, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
+        p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_statement_uri, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
@@ -109,6 +111,7 @@ export function readFilms(includeAdditional = false) {
       return {
         ...row, directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
         credits: credits.get(row.poster_id) ?? [],
+        altTitles: JSON.parse(row.alt_titles ?? '[]') as string[],
         poster, derivatives, variants, share: { image: share, alt: row.alt_text },
         color: JSON.parse(row.color) as Partial<ReproductionColor>,
       };

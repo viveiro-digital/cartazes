@@ -2,6 +2,7 @@
 import { collectionSignature } from '../../../../config/site.json';
 import PosterImage from '../../components/PosterImage.astro';
 import WithdrawalNotice from '../../components/WithdrawalNotice.astro';
+import { creditedImages } from '../../lib/image-metadata.ts';
 import Page from '../../layouts/Page.astro';
 import { collectionPath, filmPath, permanentPath, readCollections, readFilms, readWithdrawalNotices } from '../../lib/archive.ts';
 
@@ -22,11 +23,13 @@ const permanent = collection ? permanentPath(collection.public_id) : '';
 const description = collection?.description.replace(/\s+/g, ' ').trim();
 const sizes = '(min-width: 52rem) 24rem, (min-width: 36rem) 45vw, 92vw';
 const site = Astro.site;
+const images = creditedImages(films, site);
 const structuredData = site && collection && {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: collection.title,
   description,
+  image: images.length ? images : undefined,
   url: new URL(collectionPath(collection.slug), site).href,
   identifier: new URL(permanent, site).href,
 };

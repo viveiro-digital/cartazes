@@ -5,6 +5,7 @@ import { rightsStatement } from '@cartazes/publication/rights';
 import { designEntries, publicDesign, readDesign } from '@cartazes/publication/design';
 import Page from '../layouts/Page.astro';
 import { agentPath, collectionPath, filmPath, permanentPath, type PublishedFilm, type readCollections } from '../lib/archive.ts';
+import { imageMetadata, rightsContactPath } from '../lib/image-metadata.ts';
 import { galleryPath, posterAnchor } from '../lib/gallery.ts';
 
 interface Props {
@@ -41,16 +42,13 @@ const structuredData = site && {
   url: new URL(filmPath(film.slug), site).href,
   name: `Cartaz de ${film.title}`,
   description: film.caption,
-  image: {
-    '@type': 'ImageObject',
-    contentUrl: new URL(`/${film.poster.path}`, site).href,
-    description: film.alt_text,
-  },
+  image: imageMetadata(film, site),
   dateCreated: film.poster_year == null ? undefined : String(film.poster_year),
   creator: creators.length ? creators : undefined,
   about: {
     '@type': 'Movie',
     name: film.title,
+    alternateName: film.altTitles.length ? film.altTitles : undefined,
     // Unrecorded lists are omitted rather than published as empty.
     director: film.directors.length ? film.directors.map(name => ({ '@type': 'Person', name })) : undefined,
     dateCreated: film.year == null ? undefined : String(film.year),
@@ -67,7 +65,7 @@ const structuredData = site && {
       <div><dt>Detentor dos direitos</dt><dd>{film.rights_holder || 'Não registrado'}</dd></div>
       <div><dt>Crédito da Reprodução</dt><dd>{film.reproduction_credit || 'Não registrado'}</dd></div>
     </dl>
-    <a href="/sobre/">Pedir correção ou retirada</a>
+    <a href={rightsContactPath}>Pedir correção ou retirada</a>
   </div>
   <div class="film">
     <figure>

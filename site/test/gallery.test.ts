@@ -45,8 +45,8 @@ test('the static site paginates ready posters and gives each film a way back to 
       db.prepare(`INSERT INTO posters (id, film_id, is_primary, year, caption, alt_text, rights_statement, editorial_status)
         VALUES (?, ?, 1, 2002, ?, '</script><svg onload=x>', 'copyright_not_evaluated', ?)`)
         .run(id, id, number === 14 ? 'Legenda de teste\r\nSegunda linha' : 'Legenda de teste', number === 16 ? 'draft' : 'published');
-      db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color)
-        VALUES (?, ?, 1, ?, ?, '{}')`).run(id, id, number === 15 ? 'pending' : 'ready', derivatives);
+      db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color, reproduction_credit)
+        VALUES (?, ?, 1, ?, ?, '{}', ?)`).run(id, id, number === 15 ? 'pending' : 'ready', derivatives, number === 14 ? null : 'Arquivo sintético');
       if (number === 13) {
         db.prepare('UPDATE posters SET design = ? WHERE id = ?')
           .run(JSON.stringify({ title_lettering: 'mao' }), id);
@@ -141,7 +141,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.throws(() => output('filmes/filme-16/index.html'), { code: 'ENOENT' });
 
     const film = output('filmes/filme-13/index.html');
-    assert.match(film, /vocab\/CNE\/1.0\/[\s\S]*href="\/sobre\/"[\s\S]*<picture/);
+    assert.match(film, /vocab\/CNE\/1.0\/[\s\S]*href="\/sobre\/#correcao-ou-retirada"[\s\S]*<picture/);
     assert.match(film, /href="\/pagina\/2\/#cartaz-0000013"/);
     assert.match(film, /Letreiramento desenhado à mão/);
     assert.match(film, /#6e4c53 · menos de 0,1%/);
@@ -189,6 +189,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(unrecorded, /name="description" content="Cartaz de Filme 14 \(2001\)\. Legenda de teste Segunda linha"/);
     assert.match(unrecorded, /autoria não identificada/);
     const sparse = JSON.parse(unrecorded.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    assert.equal(sparse.image.description, '</script><svg onload=x>');
+    assert.equal(sparse.image.creditText, undefined);
     assert.equal(sparse.about.director, undefined);
     assert.equal(sparse.about.countryOfOrigin, undefined);
     assert.deepEqual(artwork.about.countryOfOrigin, [{ '@type': 'Country', name: 'Brasil' }]);
