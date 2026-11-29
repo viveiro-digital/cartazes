@@ -5,7 +5,7 @@ Acervo visual de cartazes de filmes brasileiros, curado pela Giu, que destaca a 
 ## Bases
 
 **Acervo** (`archive`):
-O conjunto de Cartazes que a Giu curou. É a única base que o site lê.
+O conjunto de Cartazes que a Giu curou. O build do site lê o Acervo exclusivamente pelo export `archive.sqlite`.
 _Evitar_: banco, catálogo, base do site
 
 **Base de apoio** (`lookup`):
@@ -48,7 +48,7 @@ Pessoa ou estúdio que criou um Cartaz (design, ilustração, fotografia, direç
 _Evitar_: autor, artista, designer (como nome da entidade)
 
 **Crédito** (`Credit`):
-A atribuição de um papel a um Agente num Cartaz, com o nome exatamente como a fonte o registra.
+A atribuição de um papel num Cartaz, com o nome exatamente como a fonte o registra. O vínculo com um Agente é opcional.
 _Evitar_: autoria, assinatura
 
 **Fonte** (`Source`):
@@ -68,8 +68,8 @@ _Evitar_: tags, atributos
 **Paleta** (`palette`):
 As cores dominantes da Reprodução exibida, com a proporção de cada uma.
 
-**Família de cor** (`color_family`):
-Um nome de cor amplo (vermelho, azul, preto e branco…) atribuído a partir da Paleta, usado para navegar.
+**Família de cor** (`color_families`):
+Um nome de cor amplo, como vermelho ou azul, usado para navegar. A Paleta pode render várias Famílias de cor, e a Giu pode corrigir a lista.
 _Evitar_: categoria de cor
 
 **Recorte** (`facet`):
@@ -82,11 +82,11 @@ _Evitar_: lista, exposição, playlist
 
 ## Estados e endereços
 
-**Publicado**:
-Um Cartaz que a Giu marcou para o site e cuja Reprodução exibida já está pronta. Só então ele aparece no site.
+**Publicado** (`editorial_status = published`):
+Estado editorial de um Cartaz que a Giu marcou para o site. Na próxima Publicação, um Cartaz marcado e sem retirada aparece no site se a Reprodução exibida estiver pronta (`image_status = ready`).
 
 **Retirado**:
-Um Cartaz removido do Acervo a pedido ou por decisão curatorial. A página dele continua existindo, sem imagem e com o aviso de retirada.
+Um Cartaz que sai da galeria, do sitemap e do Dataset aberto. O registro é preservado, os Derivados públicos são apagados e a página continua acessível com o aviso de retirada, sem imagem e com `noindex`. A Matriz fica em privado, salvo pedido explícito de apagar.
 _Evitar_: apagado, excluído
 
 **Publicação**:
@@ -94,7 +94,7 @@ Uma rodada do comando local que processa o que a Giu marcou e atualiza o site.
 _Evitar_: deploy, sync
 
 **Link permanente** (`public_id`):
-Endereço curto de cada página que nunca muda nem é reutilizado, e sempre leva à URL amigável atual.
+Endereço curto de cada página que leva à URL amigável atual. A partir do lançamento público, o `public_id` de cada página é fixo e nunca é reutilizado.
 _Evitar_: ID, permalink
 
 **Pré-lançamento**:
