@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { DatabaseSync } from 'node:sqlite';
-import type { Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
+import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
@@ -59,29 +59,21 @@ async function main() {
   if (restore) {
     const { archive } = await json<Snapshot>('snapshot');
     let restored = 0;
+    const failures: string[] = [];
     for (const reproduction of archive.reproductions) {
-      const master = JSON.parse(String(reproduction.master)) as { sha256: string; format: string };
-      if (!/^[a-f0-9]{64}$/.test(master.sha256) || !/^(jpg|png|tif|webp)$/.test(master.format)) {
-        throw new Error('Matriz inválida no Acervo.');
+      // One missing or divergent Matriz must not block the recovery of the others.
+      try {
+        restored += await restoreDerivatives(reproduction);
+      } catch (error) {
+        failures.push(`${reproduction.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
-      const filename = `${master.sha256}.${master.format}`;
-      const bytes = await readOptional(join(config.masters, filename), maxBytes);
-      if (!bytes || sha256(bytes) !== master.sha256) throw new Error(`Matriz ausente ou alterada: ${filename}.`);
-      const derivatives = JSON.parse(String(reproduction.derivatives)) as Derivative[];
-      const legacy = derivatives.length === 1 && /^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(derivatives[0].path);
-      if (legacy) {
-        await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
-      } else {
-        const { derivatives: variants } = await prepareImage(bytes);
-        const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
-        if (derivatives.some(derivative => !byPath.has(derivative.path))) {
-          throw new Error(`Os parâmetros ou a versão do codificador diferem dos usados em ${filename}.`);
-        }
-        for (const derivative of derivatives) await put(derivative.path, byPath.get(derivative.path)!);
-      }
-      restored += derivatives.length;
     }
     console.log(`${restored} Derivados restaurados.`);
+    if (failures.length) {
+      console.error(`${failures.length} ${failures.length === 1 ? 'Reprodução não restaurada' : 'Reproduções não restauradas'}:`);
+      for (const failure of failures) console.error(`- ${failure}`);
+      process.exitCode = 1;
+    }
     return;
   }
 
@@ -160,6 +152,29 @@ async function main() {
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
   } finally {
     lock.close();
+  }
+
+  async function restoreDerivatives(reproduction: ArchiveRow) {
+    const master = JSON.parse(String(reproduction.master)) as { sha256: string; format: string };
+    if (!/^[a-f0-9]{64}$/.test(master.sha256) || !/^(jpg|png|tif|webp)$/.test(master.format)) {
+      throw new Error('Matriz inválida no Acervo.');
+    }
+    const filename = `${master.sha256}.${master.format}`;
+    const bytes = await readOptional(join(config.masters, filename), maxBytes);
+    if (!bytes || sha256(bytes) !== master.sha256) throw new Error(`Matriz ausente ou alterada: ${filename}.`);
+    const derivatives = JSON.parse(String(reproduction.derivatives)) as Derivative[];
+    const legacy = derivatives.length === 1 && /^p\/[a-f0-9]{12}\/\d+\.jpg$/.test(derivatives[0].path);
+    if (legacy) {
+      await put(derivatives[0].path, await prepareLegacyDerivative(bytes, derivatives[0]));
+      return 1;
+    }
+    const { derivatives: variants } = await prepareImage(bytes);
+    const byPath = new Map(variants.map(({ derivative, data }) => [derivative.path, data]));
+    if (derivatives.some(derivative => !byPath.has(derivative.path))) {
+      throw new Error(`Os parâmetros ou a versão do codificador diferem dos usados em ${filename}.`);
+    }
+    for (const derivative of derivatives) await put(derivative.path, byPath.get(derivative.path)!);
+    return derivatives.length;
   }
 
   async function processImage(item: PendingImage) {
