@@ -24,9 +24,10 @@ test('Migração de Coleções preserva endereços e conteúdo existentes', asyn
   db.exec(await readFile(new URL('../migrations/0007_collections.sql', import.meta.url), 'utf8'));
   db.exec(`INSERT INTO collections VALUES ('original', '0000042', 'papel', 'Papel', 'Texto', '[]', 'r1', 'r1')`);
   db.exec(await readFile(new URL('../migrations/0012_collection_publication.sql', import.meta.url), 'utf8'));
+  db.exec(await readFile(new URL('../migrations/0013_collection_publication_history.sql', import.meta.url), 'utf8'));
   assert.deepEqual({ ...db.prepare('SELECT * FROM collections').get() }, {
     id: 'original', public_id: '0000042', slug: 'papel', title: 'Papel', description: 'Texto',
-    poster_ids: '[]', revision: 'r1', published_revision: 'r1', unpublished_at: null, is_test: 0,
+    poster_ids: '[]', revision: 'r1', published_revision: 'r1', unpublished_at: null, is_test: 0, ever_published: 1, unpublish_published_at: null,
   });
   db.exec("UPDATE collections SET unpublished_at = '2026-11-29T12:00:00Z'");
   const insert = db.prepare(`INSERT INTO collections (id, public_id, slug, title, description, poster_ids, revision)
@@ -76,7 +77,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql', '0011_credits.sql', '0012_collection_publication.sql']) {
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql', '0011_credits.sql', '0012_collection_publication.sql', '0013_collection_publication_history.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -1072,6 +1073,9 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
       worker.fetch(new Request(origin + path, { method: 'POST', headers: { Cookie: cookie, Origin: origin }, body }), env);
 
     assert.equal((await send(newPath, form('publish', []))).status, 422);
+    const visibilityWithoutCollection = await send(newPath, form('unpublish'));
+    assert.equal(visibilityWithoutCollection.status, 400);
+    assert.match(await visibilityWithoutCollection.text(), /Salve a Coleção antes/);
     assert.doesNotMatch(await (await read(newPath)).text(), new RegExp(`value="${additional}"`));
     assert.equal((await send(newPath, form('publish', [additional]))).status, 422);
     const reorder = await (await send(newPath, form(`up:${ids[1]}`))).text();
@@ -1111,16 +1115,16 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     edit.set('is_test', '1');
     assert.equal((await send(path, edit)).status, 303);
     assert.equal((await send(path, edit)).status, 409);
-    const complete = (ready: Snapshot['ready']) => api('complete', 'POST', JSON.stringify({
-      digest: masterHash, ready, deployed: true,
+    const complete = ({ ready, withdrawalDate, withdrawalIds, collectionPublications }: Snapshot, deployed = true) => api('complete', 'POST', JSON.stringify({
+      ready, withdrawalDate, withdrawalIds, collectionPublications, digest: masterHash, deployed,
     }));
-    await complete(first.ready);
+    assert.equal((await complete(first)).status, 200);
     const updated = await (await api('snapshot')).json() as Snapshot;
     assert.ok(updated.ready.some(entry => entry.id === collection.id));
     assert.equal(updated.archive.collections[0].title, 'Título corrigido');
     assert.equal(updated.archive.collections[0].slug, collection.slug);
     assert.equal(updated.archive.collections[0].public_id, collection.public_id);
-    await complete(updated.ready);
+    assert.equal((await complete(updated)).status, 200);
     const clean = await (await api('snapshot')).json() as Snapshot;
     assert.ok(!clean.ready.some(entry => entry.id === collection.id));
 
@@ -1128,11 +1132,12 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal((await send(path, unpublish)).status, 303);
     assert.equal((await send(path, unpublish)).status, 409);
     assert.equal((await send(path, new URLSearchParams({ action: 'republish', token }))).status, 403);
-    const unpublished = await (await api('snapshot')).json() as Snapshot;
+    const publicDay = '2026-12-04';
+    const withdrawnNotice = { kind: 'collection', public_id: collection.public_id, slug: collection.slug, at: publicDay };
+    const unpublished = await (await api('snapshot?withdrawalDate=' + publicDay)).json() as Snapshot;
     assert.deepEqual(unpublished.archive.collections, []);
-    const notice = unpublished.archive.withdrawal_notices?.find(item => item.public_id === collection.public_id);
-    assert.deepEqual(notice, { kind: 'collection', public_id: collection.public_id, slug: collection.slug, at: notice?.at });
-    assert.match(notice!.at, /^\d{4}-\d{2}-\d{2}T/);
+    assert.deepEqual(unpublished.archive.withdrawal_notices?.find(item => item.public_id === collection.public_id), withdrawnNotice);
+    assert.equal(unpublished.withdrawalDate, publicDay);
     const hiddenExport = new DatabaseSync(':memory:');
     try {
       hiddenExport.exec(archiveDump(unpublished.archive));
@@ -1143,17 +1148,61 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
       hiddenExport.close();
     }
     assert.ok(unpublished.ready.some(entry => entry.id === collection.id));
-    await complete(unpublished.ready);
+    assert.equal((await complete(unpublished)).status, 200);
     const settled = await (await api('snapshot')).json() as Snapshot;
     assert.ok(!settled.ready.some(entry => entry.id === collection.id));
+    assert.deepEqual(settled.archive.withdrawal_notices?.find(item => item.public_id === collection.public_id), withdrawnNotice);
 
     const republish = new URLSearchParams({ action: 'republish', token: await tokenFrom(path) });
     assert.equal((await send(path, republish)).status, 303);
-    await complete(unpublished.ready);
+    assert.equal((await complete(unpublished)).status, 200);
     const republished = await (await api('snapshot')).json() as Snapshot;
     assert.deepEqual(republished.archive.collections, updated.archive.collections);
     assert.ok(!republished.archive.withdrawal_notices?.some(item => item.public_id === collection.public_id));
     assert.ok(republished.ready.some(entry => entry.id === collection.id));
+    assert.equal((await complete(republished)).status, 200);
+
+    const unpublishAgain = new URLSearchParams({ action: 'unpublish', token: await tokenFrom(path) });
+    assert.equal((await send(path, unpublishAgain)).status, 303);
+    const nextDay = '2026-12-10';
+    const unpublishedAgain = await (await api('snapshot?withdrawalDate=' + nextDay)).json() as Snapshot;
+    assert.deepEqual(unpublishedAgain.archive.withdrawal_notices?.find(item => item.public_id === collection.public_id),
+      { ...withdrawnNotice, at: nextDay });
+    assert.equal((await complete(unpublishedAgain)).status, 200);
+    const republishAgain = new URLSearchParams({ action: 'republish', token: await tokenFrom(path) });
+    assert.equal((await send(path, republishAgain)).status, 303);
+    assert.equal((await complete(await (await api('snapshot')).json() as Snapshot)).status, 200);
+
+    await collectionsTest.test('Coleção despublicada antes de aparecer no site permanece privada', async () => {
+      const newDraft = form('publish', ordered);
+      newDraft.set('token', await tokenFrom(newPath));
+      newDraft.set('title', 'Seleção inédita');
+      const created = await send(newPath, newDraft);
+      assert.equal(created.status, 303);
+      const draftPath = created.headers.get('Location')!.split('?')[0];
+      const visibility = new URLSearchParams({ action: 'unpublish', token: await tokenFrom(draftPath) });
+      assert.equal((await send(draftPath, visibility)).status, 303);
+      for (const settled of [false, true]) {
+        const snapshot = await (await api('snapshot')).json() as Snapshot;
+        assert.ok(!snapshot.archive.collections.some(item => item.slug === 'selecao-inedita'));
+        assert.ok(!snapshot.archive.withdrawal_notices?.some(item => item.slug === 'selecao-inedita'));
+        if (!settled) assert.equal((await complete(snapshot, false)).status, 200);
+        else assert.ok(!snapshot.ready.some(entry => draftPath.endsWith('/' + entry.id)));
+      }
+
+      const changeVisibility = async (action: string) =>
+        send(draftPath, new URLSearchParams({ action, token: await tokenFrom(draftPath) }));
+      assert.equal((await changeVisibility('republish')).status, 303);
+      const firstVisible = await (await api('snapshot')).json() as Snapshot;
+      const visible = firstVisible.archive.collections.find(item => item.slug === 'selecao-inedita');
+      assert.ok(visible);
+      assert.equal((await changeVisibility('unpublish')).status, 303);
+      assert.equal((await complete(firstVisible)).status, 200);
+      const hiddenAfterFirstPublication = await (await api('snapshot?withdrawalDate=' + publicDay)).json() as Snapshot;
+      assert.deepEqual(hiddenAfterFirstPublication.archive.withdrawal_notices?.find(item => item.public_id === visible.public_id),
+        { kind: 'collection', public_id: visible.public_id, slug: visible.slug, at: publicDay });
+      assert.equal((await complete(hiddenAfterFirstPublication)).status, 200);
+    });
 
     await env.DB.prepare('UPDATE posters SET withdrawn_at = CURRENT_TIMESTAMP WHERE id = ?').bind(ids[1]).run();
     const after = await (await api('snapshot')).json() as Snapshot;

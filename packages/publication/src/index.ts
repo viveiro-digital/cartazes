@@ -57,6 +57,7 @@ export interface Snapshot {
   ready: { id: string; revision: string }[];
   withdrawalIds?: string[];
   withdrawalDate?: string;
+  collectionPublications?: { id: string; unpublishedOn: string | null }[];
 }
 export interface WithdrawalCleanup {
   masters: string[];

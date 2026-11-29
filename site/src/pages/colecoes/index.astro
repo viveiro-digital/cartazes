@@ -1,8 +1,8 @@
 ---
 import Page from '../../layouts/Page.astro';
-import { collectionPath, readCollections } from '../../lib/archive.ts';
+import { collectionPath, readListedCollections } from '../../lib/archive.ts';
 
-const collections = readCollections();
+const collections = readListedCollections();
 ---
 <Page title="Coleções">
   <h1>Coleções</h1>

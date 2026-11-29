@@ -160,7 +160,7 @@ async function main() {
       dump = archiveDump(snapshot.archive);
       digest = sha256(dump);
     }
-    const { archive, ready: revisions, withdrawalIds, withdrawalDate } = snapshot;
+    const { archive, ready: revisions, withdrawalIds, withdrawalDate, collectionPublications } = snapshot;
     const confirmedDigest = journalEntry?.[1] === 'confirmed' ? journalEntry[2]
       : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
     if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
@@ -192,7 +192,7 @@ async function main() {
     }
     if (withdrawalIds?.length) await post('withdrawals', { withdrawalIds });
     if ((deploy || recorded) && !config.local) pushExport(config.repo, config.gitRemote, config.gitBranch);
-    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded), withdrawalIds, withdrawalDate });
+    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded), withdrawalIds, withdrawalDate, collectionPublications });
     await rm(journal, { force: true });
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
     if (withdrawalIds?.length || current.masterErasuresPending) await eraseMasters();

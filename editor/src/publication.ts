@@ -112,10 +112,16 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
       FROM posters p JOIN films f ON f.id = p.film_id
       WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
       UNION ALL SELECT public_id, 'agent', slug, '' FROM agents WHERE slug IS NOT NULL AND NOT ${scopes.agents}
-      UNION ALL SELECT public_id, 'collection', slug, unpublished_at FROM collections WHERE unpublished_at IS NOT NULL
-      ORDER BY public_id`).bind(withdrawalDate),
+      UNION ALL SELECT public_id, 'collection', slug, coalesce(unpublish_published_at, ?)
+      FROM collections WHERE ever_published = 1 AND unpublished_at IS NOT NULL
+      ORDER BY public_id`).bind(withdrawalDate, withdrawalDate),
     db.prepare(`SELECT p.id FROM posters p JOIN publication_queue q ON q.poster_id = p.id
       WHERE p.withdrawn_at IS NOT NULL ORDER BY p.id`),
+    db.prepare(`SELECT id, CASE WHEN unpublished_at IS NULL THEN NULL ELSE ? END AS unpublishedOn
+      FROM collections
+      WHERE (unpublished_at IS NULL AND (ever_published = 0 OR unpublish_published_at IS NOT NULL))
+        OR (unpublished_at IS NOT NULL AND ever_published = 1 AND unpublish_published_at IS NULL)
+      ORDER BY id`).bind(withdrawalDate),
   ]);
   const archive: Archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Record<Table, ArchiveRow[]>;
   const notices = results[tables.length + 1].results as unknown as NonNullable<Archive['withdrawal_notices']>;
@@ -136,8 +142,11 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     }
   }
   const withdrawalIds = results[tables.length + 2].results.map(row => String(row.id));
+  const collectionPublications = results[tables.length + 3].results as Snapshot['collectionPublications'];
   return { archive, ready: results[tables.length].results as Snapshot['ready'],
-    ...(withdrawalIds.length ? { withdrawalIds, withdrawalDate } : {}) };
+    ...(withdrawalIds.length ? { withdrawalIds } : {}),
+    ...(collectionPublications?.length ? { collectionPublications } : {}),
+    ...(withdrawalIds.length || collectionPublications?.some(item => item.unpublishedOn) ? { withdrawalDate } : {}) };
 }
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -227,6 +236,7 @@ const publicationResult = z.object({
   ready: z.array(z.object({ id: z.string().regex(idPattern), revision: z.string().regex(/^[a-f0-9]{32}$/) })),
   withdrawalDate: day.optional(),
   withdrawalIds: z.array(z.string().regex(idPattern)).optional(),
+  collectionPublications: z.array(z.object({ id: z.string().regex(idPattern), unpublishedOn: day.nullable() })).optional(),
 });
 const withdrawalRequest = publicationResult.pick({ withdrawalIds: true }).required();
 
@@ -355,6 +365,14 @@ export async function publicationApi(request: Request, env: Env, path: string) {
       db.prepare(`DELETE FROM publication_queue WHERE (poster_id, revision) IN
         (SELECT json_extract(value, '$.id'), json_extract(value, '$.revision') FROM json_each(?))`)
         .bind(revisions),
+      // A newer editorial revision does not undo an address made public by this snapshot.
+      ...(result.data.collectionPublications?.length ? [db.prepare(`UPDATE collections AS c
+        SET ever_published = 1,
+          unpublish_published_at = CASE WHEN changes.unpublished_on IS NULL THEN NULL
+            ELSE coalesce(c.unpublish_published_at, changes.unpublished_on) END
+        FROM (SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.unpublishedOn') AS unpublished_on
+          FROM json_each(?)) AS changes WHERE c.id = changes.id`)
+        .bind(JSON.stringify(result.data.collectionPublications))] : []),
       db.prepare(`UPDATE collections SET published_revision = revision WHERE (id, revision) IN
         (SELECT json_extract(value, '$.id'), json_extract(value, '$.revision') FROM json_each(?))`).bind(revisions),
     ]);
