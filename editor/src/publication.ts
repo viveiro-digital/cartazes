@@ -3,6 +3,7 @@ import { normalizeTitle } from '@cartazes/normalize';
 import { columns, tables } from '@cartazes/publication';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
+import type { Env } from './env.ts';
 import { boundedBytes, imageType, maxImageBytes } from './input.ts';
 
 const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')), 'tmdb') > 0
@@ -130,14 +131,7 @@ async function jsonBody(request: Request, limit: number) {
   }
 }
 
-interface PublicationEnv {
-  DB: D1Database;
-  MASTERS: R2Bucket;
-  DERIVATIVES?: R2Bucket;
-  PUBLICATION_TOKEN?: string;
-}
-
-export async function publicationApi(request: Request, env: PublicationEnv, path: string) {
+export async function publicationApi(request: Request, env: Env, path: string) {
   const respond = (body: unknown, status = 200) => Response.json(body, {
     status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' },
   });
