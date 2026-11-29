@@ -273,6 +273,6 @@ fi
 
 jq -nr --arg repo "$checkout" --arg editor "$editor_url" --arg site "$site_url" \
   --arg branch "$branch" --arg remote "$remote" '
-  "repo = \($repo | @json)\nmasters = \"masters\"\neditor_url = \($editor | @json)\nsite_url = \($site | @json)\nsite_wrangler_config = \"site.json\"\ngit_branch = \($branch | @json)\ngit_remote = \($remote | @json)"
+  "repo = \($repo | @json)\nmasters = \"masters\"\nexternal_masters = \"hd/masters\"\nexternal_backup_marker = \"hd/ultima-copia\"\neditor_url = \($editor | @json)\nsite_url = \($site | @json)\nsite_wrangler_config = \"site.json\"\ngit_branch = \($branch | @json)\ngit_remote = \($remote | @json)"
 ' | save "$dir/cli.toml"
 printf 'Ambiente %s pronto\nEDITOR_URL=%s\nSITE_URL=%s\nHOMOLOG_EMAIL=%s\n' "$prefix" "$editor_url" "$site_url" "$email"

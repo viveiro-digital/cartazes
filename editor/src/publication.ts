@@ -1,4 +1,4 @@
-import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import type { D1Database, R2Bucket, R2ObjectBody } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
 import { colorFamilies, editorialColumns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
 import { publicDesign } from '@cartazes/publication/design';
@@ -40,11 +40,15 @@ export async function editorPublicationStatus(db: D1Database) {
   return { lastPublishedAt: state.results[0]?.published_at as string | undefined, awaiting: Number(queue.results[0].awaiting) };
 }
 
-async function status(db: D1Database): Promise<PublicationStatus> {
+const masterInputs = `FROM reproductions r JOIN posters p ON p.id = r.poster_id
+  WHERE r.upload_key IS NOT NULL AND r.upload_cleared_at IS NULL AND p.master_erase_committed_at IS NULL`;
+
+async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
   const [state, queue, ready, pending, errors] = await db.batch<ArchiveRow>([
     db.prepare('SELECT published_at, digest FROM publication_state WHERE id = 1'),
     db.prepare(`SELECT (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting,
-      EXISTS (SELECT 1 FROM posters WHERE ${pendingMasterErase}) AS master_erasures_pending`),
+      EXISTS (SELECT 1 FROM posters WHERE ${pendingMasterErase}) AS master_erasures_pending,
+      EXISTS (SELECT 1 ${masterInputs} AND r.image_status = 'ready') AS master_inputs_pending`),
     db.prepare(`SELECT q.poster_id AS id, (SELECT f.title FROM posters p JOIN films f ON p.film_id = f.id
       WHERE p.id = q.poster_id) AS title ${actionableQueue}
       UNION ALL SELECT id, title ${changedCollections} ORDER BY title, id`),
@@ -54,6 +58,8 @@ async function status(db: D1Database): Promise<PublicationStatus> {
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE r.is_displayed = 1 AND r.image_status = 'error' ORDER BY r.id`),
   ]);
+  const masterInputsPending = queue.results[0].master_inputs_pending ||
+    (await MASTERS.list({ prefix: 'masters/', limit: 1 })).objects.length > 0;
   return {
     lastPublishedAt: (state.results[0]?.published_at as string | undefined) ?? null,
     publishedDigest: (state.results[0]?.digest as string | undefined) ?? null,
@@ -62,6 +68,7 @@ async function status(db: D1Database): Promise<PublicationStatus> {
     readyItems: ready.results as PublicationStatus['readyItems'],
     pending: pending.results as unknown as PendingImage[],
     errors: errors.results as PublicationStatus['errors'],
+    ...(masterInputsPending ? { masterInputsPending: true } : {}),
     ...(queue.results[0].master_erasures_pending ? { masterErasuresPending: true } : {}),
   };
 }
@@ -122,7 +129,7 @@ const imageExtension = z.enum(['jpg', 'png', 'tif', 'webp']);
 const masterKey = /^masters\/([a-f0-9]{64})\.(jpg|png|tif|webp)$/;
 const masterType = { jpg: 'image/jpeg', png: 'image/png', tif: 'image/tiff', webp: 'image/webp' } as const;
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
-const contentHash = async (bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) => hex(await crypto.subtle.digest('SHA-256', bytes));
+export const contentHash = async (bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) => hex(await crypto.subtle.digest('SHA-256', bytes));
 const dimensions = z.number().int().positive();
 const colorResult = z.object({
   palette: z.array(z.object({
@@ -236,7 +243,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
 
   const db = env.DB;
   const { method } = request;
-  if (method === 'GET' && path === '/status') return respond(await status(db));
+  if (method === 'GET' && path === '/status') return respond(await status(env));
   if (method === 'GET' && path === '/snapshot') {
     const previousDay = day.safeParse(new URL(request.url).searchParams.get('withdrawalDate'));
     return respond(await snapshot(db, previousDay.success ? previousDay.data : new Date().toISOString().slice(0, 10)));
@@ -258,17 +265,44 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   }
   if (method === 'GET' && path === '/masters') {
     const { results } = await db.prepare(`SELECT DISTINCT r.master FROM reproductions r JOIN posters p ON p.id = r.poster_id
-      WHERE r.master IS NOT NULL AND p.master_erase_committed_at IS NULL ORDER BY r.master`)
+      WHERE r.master IS NOT NULL AND p.erase_master = 0 AND p.master_erase_committed_at IS NULL ORDER BY r.master`)
       .all<{ master: string }>();
     return respond(results.map(row => row.master));
   }
-  if (method === 'GET' && path.startsWith('/objects/') && masterKey.test(path.slice('/objects/'.length))) {
-    const object = await env.MASTERS?.get(path.slice('/objects/'.length));
+  function privateInput(object: R2ObjectBody | null) {
     if (!object) return respond({ error: 'Matriz indisponível.' }, 404);
     return new Response(object.body as unknown as ReadableStream, { headers: {
-      'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff',
-      'Content-Type': 'application/octet-stream', 'Content-Length': String(object.size),
+      'Content-Length': String(object.size), 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
+      'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', ETag: object.httpEtag,
+      ...(object.customMetadata?.sha256 ? { 'X-Master-SHA256': object.customMetadata.sha256 } : {}),
     } });
+  }
+
+  if (method === 'GET' && path === '/master-inputs') {
+    const { results: uploads } = await db.prepare(`SELECT r.id,
+      CASE WHEN r.image_status = 'ready' THEN r.master END AS master ${masterInputs}
+      ORDER BY r.id`).all<{ id: string; master: string | null }>();
+    return respond(uploads);
+  }
+  if (method === 'GET' && path === '/legacy-masters') {
+    const cursor = new URL(request.url).searchParams.get('cursor') ?? undefined;
+    const page = await env.MASTERS.list({ prefix: 'masters/', cursor });
+    return respond({ names: page.objects.map(object => object.key.slice('masters/'.length))
+      .filter(name => masterKey.test(`masters/${name}`)), cursor: page.truncated ? page.cursor : null });
+  }
+  if (path.startsWith('/objects/') && masterKey.test(path.slice('/objects/'.length))) {
+    const key = path.slice('/objects/'.length);
+    if (method === 'GET') return privateInput(await env.MASTERS.get(key));
+    if (method === 'DELETE') {
+      // A CLI autenticada atesta a conferência local e envia o ETag que leu.
+      const object = await env.MASTERS.head(key);
+      if (object && (request.headers.get('X-Verified-Master-SHA256') !== masterKey.exec(key)?.[1] ||
+          request.headers.get('If-Match') !== object.httpEtag)) {
+        return respond({ error: 'A verificação da Matriz está ausente ou o objeto mudou.' }, 409);
+      }
+      if (object) await env.MASTERS.delete(key);
+      return respond({ ok: true });
+    }
   }
   if (method === 'GET' && path === '/lookup-snapshots') {
     const { results } = await db.prepare(`
@@ -308,15 +342,27 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const image = /^\/images\/([^/]+)(\/input)?$/.exec(path);
   if (image && idPattern.test(image[1])) {
     const id = image[1];
-    if (method === 'GET' && image[2]) {
-      const row = await db.prepare("SELECT upload_key FROM reproductions WHERE id = ? AND image_status = 'pending'")
-        .bind(id).first<{ upload_key: string | null }>();
-      const object = row?.upload_key && await env.MASTERS.get(row.upload_key);
-      if (!object) return respond({ error: 'Arquivo enviado não encontrado.' }, 404);
-      return new Response(object.body as unknown as ReadableStream, { headers: {
-        'Content-Length': String(object.size), 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
-        'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
-      } });
+    if (image[2] && (method === 'GET' || method === 'DELETE')) {
+      const row = await db.prepare(`SELECT r.upload_key, r.master, r.image_status FROM reproductions r
+        JOIN posters p ON p.id = r.poster_id WHERE r.id = ? AND r.upload_cleared_at IS NULL
+        AND p.master_erase_committed_at IS NULL`).bind(id)
+        .first<{ upload_key: string | null; master: string | null; image_status: string }>();
+      const key = row?.upload_key;
+      if (method === 'GET') return privateInput(key ? await env.MASTERS.get(key) : null);
+      if (!key) return respond({ ok: true });
+      if (row.image_status !== 'ready' || !row.master) return respond({ error: 'A entrada ainda está pendente.' }, 409);
+      const hash = JSON.parse(row.master).sha256;
+      if (request.headers.get('X-Verified-Master-SHA256') !== hash) {
+        return respond({ error: 'A verificação da Matriz está ausente.' }, 409);
+      }
+      const original = await env.MASTERS.get(key);
+      if (original && await contentHash(await original.arrayBuffer()) !== hash) {
+        return respond({ error: 'SHA-256 divergente na entrada.' }, 409);
+      }
+      await env.MASTERS.delete(key);
+      await db.prepare('UPDATE reproductions SET upload_cleared_at = ? WHERE id = ? AND upload_key = ?')
+        .bind(new Date().toISOString(), id, key).run();
+      return respond({ ok: true });
     }
 
     if (method === 'POST' && !image[2]) {
@@ -357,8 +403,8 @@ export async function publicationApi(request: Request, env: Env, path: string) {
             return original?.size === master.bytes && await contentHash(await original.arrayBuffer()) === master.sha256;
           };
           const verified = await Promise.all([
-            film.upload_key ? originalMatches(film.upload_key) : true,
-            matches(env.MASTERS, `masters/${master.sha256}.${master.format}`, master.bytes, master.sha256, masterType[master.format]),
+            film.upload_key ? originalMatches(film.upload_key)
+              : matches(env.MASTERS, `masters/${master.sha256}.${master.format}`, master.bytes, master.sha256, masterType[master.format]),
             ...derivatives.map(item => matches(env.DERIVATIVES, item.path, item.bytes, item.sha256, `image/${item.format}`)),
           ]);
           if (verified.includes(false)) return respond({ error: 'Matriz ou derivado ausente ou inconsistente.' }, 409);

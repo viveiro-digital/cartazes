@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { DatabaseSync } from 'node:sqlite';
 import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
-import { backup, fixity, masterFilename, readOptional, removeMasterCopies } from './masters.ts';
+import { backup, cleanupMasterInputs, fixity, masterFilename, readOptional, removeMasterCopies } from './masters.ts';
 import { loadConfig } from './config.ts';
 import { archiveDump, exportArchive, writeAtomic } from './export.ts';
 import { pushExport } from './git-export.ts';
@@ -23,21 +23,19 @@ async function main() {
   const maintenance = args.length === 1 && (args[0] === 'backup' || args[0] === 'fixity') ? args[0] : null;
   const positionals = args.filter(arg => arg !== '--dry-run');
   if (!restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
-      !['publish', 'status'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
-    throw new Error('Uso: cartazes [publish [--dry-run] | status | backup | fixity | derivatives --all | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
+      !['publish', 'status', 'cleanup-masters'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
+    throw new Error('Uso: cartazes [publish [--dry-run] | status | cleanup-masters [--dry-run] | backup | fixity | derivatives --all | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
   }
 
   const config = await loadConfig();
-  const api = async (path: string, method = 'GET', body?: BodyInit, contentType = 'application/json') => {
+  const api = async (path: string, method = 'GET', body?: BodyInit, contentType = 'application/json', headers?: Record<string, string>) => {
     const response = await fetch(`${config.origin}/api/publication/${path}`, {
       method, body, redirect: 'error', signal: AbortSignal.timeout(60_000),
-      headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': contentType },
+      headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': contentType, ...headers },
     });
-    if (response.status === 404 && method === 'GET' && path.startsWith('objects/masters/')) return response;
-    if (response.status === 404 && method === 'GET' && /^images\/[^/]+\/input$/.test(path)) {
-      await response.body?.cancel();
-      throw new ImageError('O arquivo enviado não está disponível.');
-    }
+    if (response.status === 404 && method === 'GET' &&
+        (path.startsWith('objects/masters/') || /^images\/[^/]+\/input$/.test(path))) return response;
+    if (response.status === 409 && method === 'DELETE') return response;
     if (!response.ok) {
       await response.body?.cancel();
       throw new Error(`Editor recusou a operação (${method} ${path}, HTTP ${response.status}).`);
@@ -50,6 +48,15 @@ async function main() {
   };
   const put = async (path: string, bytes: Buffer) => {
     await (await api(`objects/${path}`, 'PUT', new Uint8Array(bytes), 'application/octet-stream')).body?.cancel();
+  };
+
+  const remove = async (path: string, hash: string, etag?: string) => {
+    const response = await api(path, 'DELETE', undefined, undefined, {
+      'X-Verified-Master-SHA256': hash,
+      ...(etag ? { 'If-Match': etag } : {}),
+    });
+    await response.body?.cancel();
+    return response.ok;
   };
 
   if (restore) {
@@ -73,18 +80,26 @@ async function main() {
     return;
   }
 
+  if (positionals[0] === 'cleanup-masters' && dryRun) {
+    await cleanupMasterInputs(config, api, remove, true);
+    return;
+  }
   const dataDir = join(config.repo, 'data');
   if (maintenance === 'fixity') {
     if (await fixity(config, await json<string[]>('masters'), api)) process.exitCode = 1;
     return;
   }
-  if (maintenance === 'backup') {
+  if (maintenance === 'backup' || positionals[0] === 'cleanup-masters') {
     await mkdir(dataDir, { recursive: true });
     const lock = new DatabaseSync(join(dataDir, 'archive.sqlite.lock'), { timeout: 0 });
     try {
       lock.exec('BEGIN IMMEDIATE');
-      const { archive } = await json<Snapshot>('snapshot');
-      await backup(config, archive, await json<string[]>('masters'), api);
+      if (positionals[0] === 'cleanup-masters') {
+        await cleanupMasterInputs(config, api, remove);
+      } else {
+        const { archive } = await json<Snapshot>('snapshot');
+        await backup(config, archive, await json<string[]>('masters'), api);
+      }
     } finally {
       lock.close();
     }
@@ -97,6 +112,7 @@ async function main() {
     console.log(`Última publicação: ${status.lastPublishedAt ?? 'nenhuma'} · ${status.awaiting} aguardando`);
     for (const item of status.pending) console.log(`Imagem a processar: ${item.title}`);
     for (const item of status.readyItems) console.log(`Alteração pronta: ${item.title ?? item.id}`);
+    if (status.masterInputsPending) console.log('Há entradas de Matrizes aguardando a limpeza do R2.');
     if (status.masterErasuresPending) console.log('Há exclusões de Matrizes aguardando a limpeza do armazenamento.');
     if (recovery) console.log('Há uma publicação interrompida para retomar.');
     for (const item of status.errors) console.log(`Erro na imagem: ${item.title} · ${item.image_error}`);
@@ -105,7 +121,7 @@ async function main() {
     }
     return;
   }
-  if (!status.pending.length && !status.readyChanges && !recovery && !status.masterErasuresPending) {
+  if (!status.pending.length && !status.readyChanges && !recovery && !status.masterErasuresPending && !status.masterInputsPending) {
     console.log('Nenhuma alteração aguardando publicação.');
     return;
   }
@@ -131,6 +147,7 @@ async function main() {
     let snapshot = await json<Snapshot>(snapshotPath);
     if (!recorded && !snapshot.ready.length) {
       if (current.masterErasuresPending) await eraseMasters();
+      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
       console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
       return;
     }
@@ -148,6 +165,7 @@ async function main() {
     if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
         !archive.withdrawal_notices?.length && !withdrawalIds?.length) {
       await post('complete', { digest, ready: revisions, deployed: false });
+      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
       return;
     }
 
@@ -177,6 +195,7 @@ async function main() {
     await rm(journal, { force: true });
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
     if (withdrawalIds?.length || current.masterErasuresPending) await eraseMasters();
+    if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
   } finally {
     lock.close();
   }
@@ -233,7 +252,10 @@ async function main() {
           bytes = await downloadImage(item.input_url);
         } else {
           const response = await api(`images/${item.id}/input`);
-          if (!response.body) throw new ImageError('O arquivo enviado está vazio.');
+          if (response.status === 404 || !response.body) {
+            await response.body?.cancel();
+            throw new ImageError('O arquivo enviado não está disponível.');
+          }
           bytes = await collect(response.body as unknown as ReadableStream<Uint8Array>, response.headers.get('Content-Length'));
         }
       }
@@ -256,11 +278,14 @@ async function main() {
 
     const { master, derivatives, color } = prepared;
     const filename = `${master.sha256}.${master.format}`;
+    if (item.input_url) await put(`masters/${filename}`, bytes);
     const masterPath = join(config.masters, filename);
-    const existing = await readOptional(masterPath, maxBytes);
-    if (existing && sha256(existing) !== master.sha256) throw new Error(`SHA-256 divergente na matriz local ${filename}.`);
-    if (!existing) await writeAtomic(masterPath, bytes);
-    await put(`masters/${filename}`, bytes);
+    let stored = await readOptional(masterPath, maxBytes);
+    if (!stored) {
+      await writeAtomic(masterPath, bytes, { replace: false, flush: true });
+      stored = await readOptional(masterPath, maxBytes);
+    }
+    if (!stored || sha256(stored) !== master.sha256) throw new Error(`SHA-256 divergente na Matriz local ${filename}.`);
     for (const { derivative, data } of derivatives) await put(derivative.path, data);
     await post(`images/${item.id}`, { image_status: 'ready', master, derivatives: derivatives.map(item => item.derivative), color });
     await rm(staged, { force: true });

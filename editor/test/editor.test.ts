@@ -68,7 +68,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
   for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
-    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql']) {
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql', '0007_collections.sql', '0008_withdrawal.sql', '0009_withdrawal_lifecycle.sql', '0010_master_upload_cleanup.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -243,11 +243,14 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     { uses: '["reproduction"]', total: 2 },
   ]);
 
-  const api = (path: string, method = 'GET', body?: BodyInit) => worker.fetch(new Request(
-    origin + '/api/publication/' + path, { method, body, headers: { Authorization: `Bearer ${env.PUBLICATION_TOKEN}` } },
+  const api = (path: string, method = 'GET', body?: BodyInit, headers?: Record<string, string>) => worker.fetch(new Request(
+    origin + '/api/publication/' + path, { method, body, headers: { Authorization: `Bearer ${env.PUBLICATION_TOKEN}`, ...headers } },
   ), env);
   const initial = await (await api('status')).json() as { pending: { id: string; title: string }[] };
   const reproduction = initial.pending.find(item => item.title === 'Maré de Papel')!;
+  const inputRoute = `images/${reproduction.id}/input`;
+  assert.equal((await api(inputRoute, 'DELETE')).status, 409);
+  assert.equal((await api(inputRoute)).status, 200);
   const colorAction = `/cores/${reproduction.id}`;
   assert.ok((await (await get()).text()).includes(`action="${colorAction}"`));
   const correction = new FormData();
@@ -310,11 +313,23 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.equal((await mark()).status, 409);
   derivative.sha256 = jpegHash;
   assert.equal((await mark()).status, 200);
+  assert.equal((await (await api('status')).json() as { masterInputsPending?: boolean }).masterInputsPending, true);
+  const proof = { 'X-Verified-Master-SHA256': masterHash };
+  assert.equal((await api(inputRoute, 'DELETE')).status, 409);
+  await env.MASTERS.put(queue.results[0].upload_key!, 'bytes divergentes');
+  assert.equal((await api(inputRoute, 'DELETE', undefined, proof)).status, 409);
+  await env.MASTERS.put(queue.results[0].upload_key!, new Uint8Array(image));
+  assert.equal((await api(inputRoute, 'DELETE', undefined, proof)).status, 200);
+  assert.equal((await api(inputRoute, 'DELETE', undefined, proof)).status, 200);
+  assert.equal((await api(inputRoute)).status, 404);
+  assert.equal(await env.MASTERS.get(queue.results[0].upload_key!), null);
   const masterRoute = `objects/masters/${masterHash}.png`;
   const anonymous = await worker.fetch(new Request(`${origin}/api/publication/${masterRoute}`), env);
   assert.equal(anonymous.status, 401);
   const privateMaster = await api(masterRoute);
   assert.equal(privateMaster.headers.get('Cache-Control'), 'no-store');
+  assert.equal((await api(masterRoute, 'DELETE')).status, 409);
+  assert.equal((await api(masterRoute, 'DELETE', undefined, { ...proof, 'If-Match': '"changed"' })).status, 409);
   assert.deepEqual(Buffer.from(await privateMaster.arrayBuffer()), image);
   assert.equal((await api(`objects/masters/${'0'.repeat(64)}.png`)).status, 404);
   assert.equal((await api(`objects/${derivative.path}`)).status, 404);

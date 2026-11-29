@@ -7,7 +7,7 @@ import { ulid } from 'ulid';
 import type { z } from 'zod';
 import { imageType, posterSchema } from './input.ts';
 import { newPublicId } from './public-id.ts';
-import { restricted } from './publication.ts';
+import { contentHash, restricted } from './publication.ts';
 import { existingFilm } from './lookup.ts';
 
 export interface PosterRow {
@@ -60,7 +60,8 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
 
   try {
     if (uploadKey && bytes && mime) {
-      await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime } });
+      const sha256 = await contentHash(bytes);
+      await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime }, customMetadata: { sha256 }, sha256 });
     }
     await db.batch([
       db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors, year_kind, countries, work_type, runtime_min, metadata_origin)
