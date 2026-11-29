@@ -88,6 +88,9 @@ export async function listDesignNotes(db: D1Database) {
 }
 
 export async function updatePosterDesign(db: D1Database, id: string, previous: string, patch: string) {
-  return db.prepare('UPDATE posters SET design = json_patch(design, ?) WHERE id = ? AND design = ? RETURNING id')
-    .bind(patch, id, previous).first();
+  // json_patch removes null keys but leaves an empty manual_notes object behind.
+  return db.prepare(`UPDATE posters SET design = CASE
+      WHEN json_extract(json_patch(design, ?1), '$.manual_notes') = '{}' THEN json_remove(json_patch(design, ?1), '$.manual_notes')
+      ELSE json_patch(design, ?1) END
+    WHERE id = ?2 AND design = ?3 RETURNING id`).bind(patch, id, previous).first();
 }

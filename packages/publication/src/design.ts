@@ -31,3 +31,10 @@ export function designEntries(design: ReturnType<typeof readDesign>) {
     return value ? [{ field, value }] : [];
   });
 }
+
+// "Outro" is an internal request for a new value; public outputs treat it as unfilled.
+export function publicDesign(json: string | null) {
+  const { manual_notes: _notes, ...design } = readDesign(json);
+  return JSON.stringify(Object.fromEntries(Object.entries(design).filter(([key, value]) =>
+    !(value === other.slug && designFields.some(field => field.key === key)))));
+}

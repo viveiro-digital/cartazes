@@ -1,6 +1,7 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
 import { columns, tables } from '@cartazes/publication';
+import { publicDesign } from '@cartazes/publication/design';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
 import type { Env } from './env.ts';
@@ -63,13 +64,11 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
   };
   const results = await db.batch<ArchiveRow>([
-    ...tables.map(table => db.prepare(`SELECT ${columns(table).map(column => table === 'posters' && column === 'design'
-      ? `CASE WHEN json_type(design, '$.manual_notes') IS NOT NULL
-          THEN json_remove(design, '$.manual_notes') ELSE design END AS design`
-      : column).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`)),
+    ...tables.map(table => db.prepare(`SELECT ${columns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`)),
     db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue} ORDER BY q.poster_id`),
   ]);
   const archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Archive;
+  for (const poster of archive.posters) poster.design = publicDesign(poster.design as string | null);
   for (const source of archive.sources) {
     if (typeof source.url !== 'string') continue;
     try {

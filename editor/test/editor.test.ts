@@ -187,6 +187,14 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.match(designHtml, /<option value="serifada">Serifada<\/option>/);
   const design = new FormData();
   design.set('token', designToken);
+  design.set('technique', 'nao-existe');
+  const invalidSlug = await post(designPath, design);
+  assert.equal(invalidSlug.status, 422);
+  assert.match(await invalidSlug.text(), /id="technique-error">Escolha um valor da lista\./);
+  const tampered = new FormData();
+  tampered.set('token', designToken.slice(0, -2) + (designToken.endsWith('aa') ? 'bb' : 'aa'));
+  tampered.set('technique', 'gravura');
+  assert.equal((await post(designPath, tampered)).status, 403);
   design.set('technique', 'other');
   const missingNote = await post(designPath, design);
   assert.equal(missingNote.status, 422);
@@ -292,7 +300,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     ORDER BY f.slug`).all();
   assert.deepEqual(metadata.map(row => [row.slug, JSON.parse(String(row.design))]), [
     ['mare-de-papel-2024', {}],
-    ['o-farol-da-serra-2024', { title_type_class: 'serifada', technique: 'other', has_tagline: 'present' }],
+    ['o-farol-da-serra-2024', { title_type_class: 'serifada', has_tagline: 'present' }],
   ]);
 
   const freshHtml = await getDesign();
@@ -324,6 +332,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const posterId = designPath.split('/').at(-1);
   assert.equal(revised.archive.posters.find(row => row.id === posterId)?.design, '{"technique":"gravura"}');
   assert.notEqual(revised.ready.find(row => row.id === posterId)?.revision, published.ready.find(row => row.id === posterId)?.revision);
+  const storedDesign = await env.DB.prepare('SELECT design FROM posters WHERE id = ?').bind(posterId).first<{ design: string }>();
+  assert.equal(storedDesign?.design, '{"technique":"gravura"}');
   const revisedReview = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
   assert.match(await revisedReview.text(), /Nenhuma nota para revisar/);
 
