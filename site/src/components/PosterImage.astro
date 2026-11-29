@@ -1,0 +1,25 @@
+---
+import type { PublishedFilm } from '../lib/archive.ts';
+
+interface Props {
+  film: PublishedFilm;
+  sizes: string;
+  loading?: 'lazy';
+  priority?: 'high';
+}
+
+const { film, sizes, loading, priority } = Astro.props;
+const srcset = (format: 'jpeg' | 'avif') => film.variants.filter(item => item.format === format)
+  .map(item => `/${item.path} ${item.width}w`).join(', ');
+const avif = srcset('avif');
+---
+<picture>
+  {avif && <source type="image/avif" srcset={avif} sizes={sizes} />}
+  <img src={`/${film.poster.path}`} srcset={srcset('jpeg')} sizes={sizes}
+    alt={film.alt_text} width={film.poster.width} height={film.poster.height}
+    {loading} fetchpriority={priority} />
+</picture>
+
+<style>
+  img { display: block; max-width: 100%; height: auto; }
+</style>

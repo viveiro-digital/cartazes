@@ -16,6 +16,7 @@ interface FilmRow {
   work_type: string | null;
   countries: string;
   caption: string;
+  poster_year: number | null;
   alt_text: string;
   rights_statement: string;
   rights_holder: string | null;
@@ -34,7 +35,7 @@ export function readFilms() {
       throw new Error('Versão do esquema do Acervo incompatível com o site.');
     }
     const rows = db.prepare(`SELECT f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
-        p.caption, p.alt_text, p.rights_statement, p.rights_holder, p.design,
+        p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id AND p.is_primary = 1
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
@@ -51,12 +52,16 @@ export function readFilms() {
         !Number.isInteger(item.width) || item.width < 1 || !Number.isInteger(item.height) || item.height < 1)) {
         throw new Error(`Derivado ausente ou inválido para ${row.slug}.`);
       }
+      const share = derivatives.find(item => item.kind === 'share') ?? poster;
       return {
         ...row, directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
-        poster, derivatives, variants, color: JSON.parse(row.color) as Partial<ReproductionColor>,
+        poster, derivatives, variants, share: { image: share, alt: row.alt_text },
+        color: JSON.parse(row.color) as Partial<ReproductionColor>,
       };
     });
   } finally {
     db.close();
   }
 }
+
+export type PublishedFilm = ReturnType<typeof readFilms>[number];
