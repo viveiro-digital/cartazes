@@ -25,13 +25,12 @@ const sizes = '(min-width: 78rem) 23rem, (min-width: 56rem) calc((100vw - 2 * cl
         const anchor = posterAnchor(film.public_id);
         return (
           <li>
-            <figure>
-              <a id={anchor} href={filmPath(film.slug)} aria-labelledby={`${anchor}-titulo`}>
-                <PosterImage {film} {sizes} loading={index >= 3 ? 'lazy' : undefined} priority={index === 0 ? 'high' : undefined} />
-                <span id={`${anchor}-titulo`} class="film-title">{film.title}{film.year && ` (${film.year})`}</span>
-              </a>
-              <figcaption>{film.caption}</figcaption>
-            </figure>
+            {/* A figure would take the caption as its name and screen readers would announce it twice. */}
+            <a id={anchor} href={filmPath(film.slug)} aria-labelledby={`${anchor}-titulo`}>
+              <PosterImage {film} {sizes} loading={index >= 3 ? 'lazy' : undefined} priority={index === 0 ? 'high' : undefined} />
+              <span id={`${anchor}-titulo`} class="film-title">{film.title}{film.year && ` (${film.year})`}</span>
+            </a>
+            <p class="caption">{film.caption}</p>
           </li>
         );
       })}
@@ -53,10 +52,9 @@ const sizes = '(min-width: 78rem) 23rem, (min-width: 56rem) calc((100vw - 2 * cl
     padding: 0;
     list-style: none;
   }
-  figure { margin: 0; }
-  figure a { display: block; scroll-margin-block-start: var(--space); }
+  .gallery a { display: block; scroll-margin-block-start: var(--space); }
   .film-title { display: block; margin-block-start: var(--caption-gap); font-weight: var(--label-weight); }
-  figcaption { margin-block-start: var(--caption-gap); white-space: pre-line; }
+  .caption { margin-block: var(--caption-gap) 0; white-space: pre-line; }
   nav {
     display: flex;
     flex-wrap: wrap;

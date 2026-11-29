@@ -21,10 +21,11 @@ test('the static site paginates ready posters and gives each film a way back to 
     for (let number = 1; number <= 16; number++) {
       const id = String(number).padStart(7, '0');
       db.prepare(`INSERT INTO films (id, public_id, slug, title, title_normalized, year, directors, countries)
-        VALUES (?, ?, ?, ?, ?, 2001, '["Diretora de teste"]', '["BR"]')`).run(id, id, `filme-${number}`, `Filme ${number}`, id);
+        VALUES (?, ?, ?, ?, ?, 2001, ?, ?)`).run(id, id, `filme-${number}`, `Filme ${number}`, id,
+        number === 14 ? '[]' : '["Diretora de teste"]', number === 14 ? '[]' : '["BR"]');
       db.prepare(`INSERT INTO posters (id, film_id, is_primary, year, caption, alt_text, rights_statement, editorial_status)
-        VALUES (?, ?, 1, 2002, 'Legenda de teste', '</script><svg onload=x>', 'copyright_not_evaluated', ?)`)
-        .run(id, id, number === 16 ? 'draft' : 'published');
+        VALUES (?, ?, 1, 2002, ?, '</script><svg onload=x>', 'copyright_not_evaluated', ?)`)
+        .run(id, id, number === 14 ? 'Legenda de teste\r\nSegunda linha' : 'Legenda de teste', number === 16 ? 'draft' : 'published');
       db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color)
         VALUES (?, ?, 1, ?, ?, '{}')`).run(id, id, number === 15 ? 'pending' : 'ready', derivatives);
     }
@@ -49,6 +50,9 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(second, /href="\/filmes\/filme-13\/"/);
     assert.match(second, /rel="canonical" href="https:\/\/cartazes\.example\/pagina\/2\/"/);
     assert.doesNotMatch(second, /filme-1[56]/);
+    // Each card is one link named by the title, with the caption once as plain text.
+    assert.doesNotMatch(second, /<figure|<figcaption/);
+    assert.match(second, /<p class="caption"[^>]*>Legenda de teste\r?\nSegunda linha<\/p>/);
     assert.throws(() => output('pagina/1/index.html'), { code: 'ENOENT' });
     assert.throws(() => output('filmes/filme-15/index.html'), { code: 'ENOENT' });
     assert.throws(() => output('filmes/filme-16/index.html'), { code: 'ENOENT' });
@@ -65,6 +69,12 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.equal(artwork.image.description, '</script><svg onload=x>');
     assert.equal(artwork.about.dateCreated, '2001');
     assert.match(film, /name="robots" content="noindex"/);
+    const unrecorded = output('filmes/filme-14/index.html');
+    assert.match(unrecorded, /name="description" content="Cartaz de Filme 14 \(2001\)\. Legenda de teste Segunda linha"/);
+    const sparse = JSON.parse(unrecorded.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    assert.equal(sparse.about.director, undefined);
+    assert.equal(sparse.about.countryOfOrigin, undefined);
+    assert.deepEqual(artwork.about.countryOfOrigin, [{ '@type': 'Country', name: 'Brasil' }]);
     const sitemap = output('sitemap.xml');
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/pagina\/2\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);

@@ -24,7 +24,8 @@ const rights: Record<string, string> = { copyright_not_evaluated: 'Direitos auto
 const countries = new Intl.DisplayNames('pt-BR', { type: 'region' });
 const site = Astro.site;
 const title = film.year ? `${film.title} (${film.year})` : film.title;
-const description = `Cartaz de ${title}. ${film.caption}`;
+// Captions keep line breaks on the page; meta descriptions are a single line.
+const description = `Cartaz de ${title}. ${film.caption.replace(/\s+/g, ' ').trim()}`;
 const structuredData = site && {
   '@context': 'https://schema.org',
   '@type': 'VisualArtwork',
@@ -41,9 +42,10 @@ const structuredData = site && {
   about: {
     '@type': 'Movie',
     name: film.title,
-    director: film.directors.map(name => ({ '@type': 'Person', name })),
+    // Unrecorded lists are omitted rather than published as empty.
+    director: film.directors.length ? film.directors.map(name => ({ '@type': 'Person', name })) : undefined,
     dateCreated: film.year == null ? undefined : String(film.year),
-    countryOfOrigin: film.countries.map(code => ({ '@type': 'Country', name: countries.of(code) })),
+    countryOfOrigin: film.countries.length ? film.countries.map(code => ({ '@type': 'Country', name: countries.of(code) })) : undefined,
   },
 };
 ---

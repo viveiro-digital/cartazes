@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { siteWorker } from '../worker.ts';
 
-test('permanent URLs return a noindex 301 and assets and misses inherit noindex', async () => {
+test('permanent URLs and plain HTTP return a noindex 301 and assets and misses inherit the security headers', async () => {
   const worker = siteWorker({ abc1234: '/filmes/filme-2026/' });
   const env = { ASSETS: { fetch: async () => new Response('Não encontrado', { status: 404 }) } };
   const hit = await worker.fetch(new Request('https://site.test/id/abc1234/'), env);
@@ -16,5 +16,11 @@ test('permanent URLs return a noindex 301 and assets and misses inherit noindex'
   assert.match(miss.headers.get('Content-Security-Policy')!, /form-action 'none'/);
   assert.match(miss.headers.get('Strict-Transport-Security')!, /max-age=31536000/);
   const local = await worker.fetch(new Request('http://localhost/'), env);
+  assert.equal(local.status, 404);
   assert.equal(local.headers.get('Strict-Transport-Security'), null);
+  const plain = await worker.fetch(new Request('http://site.test/filmes/filme-2026/?a=1'), env);
+  assert.equal(plain.status, 301);
+  assert.equal(plain.headers.get('Location'), 'https://site.test/filmes/filme-2026/?a=1');
+  assert.equal(plain.headers.get('X-Robots-Tag'), 'noindex');
+  assert.equal(plain.headers.get('Strict-Transport-Security'), null);
 });
