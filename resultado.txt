@@ -1,0 +1,47 @@
+$ cartazes backup [saída 0]
+1 Matrizes baixadas · Acervo exportado.
+Aviso: a última cópia externa tem mais de 30 dias.
+
+$ cartazes backup [saída 0]
+0 Matrizes baixadas · Acervo exportado.
+Aviso: a última cópia externa tem mais de 30 dias.
+
+$ cartazes fixity [saída 1]
+1 Matrizes · 1 verificações no R2 privado · 1 divergências ou falhas. Relatório: <temporário>/original/data/reports/fixity-2026-11-29.md
+c5c3d539ab3fe94b96f8c4934472c9dc1a931be861d2fe214c3097ae63b87068.png: Mac alterada, R2 privado íntegra. Cópia boa: R2 privado.
+
+$ cartazes backup [saída 0]
+1 Matrizes baixadas · Acervo exportado.
+Aviso: a última cópia externa tem mais de 30 dias.
+
+$ cartazes fixity [saída 0]
+1 Matrizes · 1 verificações no R2 privado · 0 divergências ou falhas. Relatório: <temporário>/original/data/reports/fixity-2026-11-29.md
+
+$ cartazes derivatives --all [saída 0]
+5 Derivados restaurados.
+
+D1 privado restaurado: rascunho íntegro. O dump público exclui esse registro.
+
+R2 local restaurado: 10 caminhos antes ausentes voltaram a responder 200, incluindo 5 Derivados substituídos. Bytes idênticos em todos.
+
+Navegador: 301, URL canônica, srcset AVIF/JPEG, imagem carregada, compartilhamento e ampliação por teclado verificados.
+
+p/e69fc895d926d836469ea3d7ced86273dda19dd8d8ef0a289aa1bdb6101e6ef8/320.jpg
+
+p/596eed83bf4ccd2540da2732de20abe7aa9fd70955590327cd0e2aafb946e31b/320.avif
+
+p/9a68544ba5286ace542a2a1743f60f09482c13bbcbc23b5bf33f89bea19c5367/352.jpg
+
+p/145104822d14211287eef7a6dbc92fc381100c1e51f25006a36d397bb765dc0c/352.avif
+
+p/0b437adb2c569b233b33fc91d7e4e6e7864066c3e43674db93283d078ad67d92/share.jpg
+
+p/c1a19d7db2add90aaf1342fc4f1781f0de5601caf1365feafce9419aa93893f6/320.jpg
+
+p/4451acea3073e1da38b7c2099ee3b98adab2eb0fdf1d761e6b091ebecc1e74e7/320.avif
+
+p/ad4c39bc4eafbac2696a90633eca301e5daa5bcaaebce621a526303365974b5a/352.jpg
+
+p/2daa92d5787bd4491f007ffe675bd253f22e1982f07641e0b2d6c20b00401a55/352.avif
+
+p/f3f8944193af4630785e0e925524d3ca69a6e4b5c8418bc0df92d387a8f58531/share.jpg
