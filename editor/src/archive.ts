@@ -8,6 +8,7 @@ import { restricted } from './publication.ts';
 import { existingFilm } from './lookup.ts';
 
 export interface PosterRow {
+  id: string;
   title: string;
   year: number | null;
   has_directors: number;
@@ -21,7 +22,7 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
+    SELECT p.id, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
            p.editorial_status, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
@@ -35,7 +36,7 @@ export async function listPosters(db: D1Database) {
 }
 
 export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
-  input: z.infer<typeof posterSchema>, staged?: ArrayBuffer, lookup?: LookupRecord | null) {
+  input: z.infer<typeof posterSchema>, design: string, staged?: ArrayBuffer, lookup?: LookupRecord | null) {
   const status = await db.prepare('SELECT editorial_status FROM posters WHERE id = ?')
     .bind(id).first<{ editorial_status: string }>();
   if (status) return { draft: status.editorial_status === 'in_review' };
@@ -64,8 +65,8 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
           lookup?.work_type ?? null, lookup?.runtime_min ?? null, lookup ? 'ancine' : 'unknown'),
       ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
         VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
-      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, editorial_status, is_test)
-        VALUES (?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, draft ? 'in_review' : 'published'),
+      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, design, editorial_status, is_test)
+        VALUES (?, ?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, design, draft ? 'in_review' : 'published'),
       db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
         VALUES (?, ?, 'pending', ?, ?)`).bind(reproductionId, id, uploadKey, input.image_url || null),
       db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
@@ -90,4 +91,23 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
     return { draft: saved.editorial_status === 'in_review' };
   }
   return { draft };
+}
+
+export function readPosterDesign(db: D1Database, id: string) {
+  return db.prepare(`SELECT p.id, f.title, p.design FROM posters p JOIN films f ON f.id = p.film_id
+    WHERE p.id = ?`).bind(id).first<{ id: string; title: string; design: string }>();
+}
+
+export async function listDesignedPosters(db: D1Database) {
+  const result = await db.prepare(`SELECT p.id, f.title, p.design FROM posters p JOIN films f ON f.id = p.film_id
+    WHERE p.design <> '{}' ORDER BY f.title_normalized, p.id`).all<{ id: string; title: string; design: string }>();
+  return result.results;
+}
+
+export async function updatePosterDesign(db: D1Database, id: string, previous: string, patch: string) {
+  // json_patch removes null keys but leaves an empty manual_notes object behind.
+  return db.prepare(`UPDATE posters SET design = CASE
+      WHEN json_extract(json_patch(design, ?1), '$.manual_notes') = '{}' THEN json_remove(json_patch(design, ?1), '$.manual_notes')
+      ELSE json_patch(design, ?1) END
+    WHERE id = ?2 AND design = ?3 RETURNING id`).bind(patch, id, previous).first();
 }

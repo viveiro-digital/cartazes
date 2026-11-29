@@ -5,7 +5,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import type { Snapshot } from '@cartazes/publication';
+import { archiveDump } from '../../cli/src/export.ts';
 import { passwordHash, toHex } from '../src/auth.ts';
 import worker from '../src/index.ts';
 import type { Env } from '../src/index.ts';
@@ -176,6 +179,42 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('alt_text', 'O farol ao fundo.');
   assert.equal((await post(linkAction, upload)).status, 303);
 
+  const designNote = 'Mistura de técnicas <teste>';
+  const designPath = (await (await get()).text()).match(/href="(\/design\/[^"]+)">Editar design de O Farol da Serra/)?.[1];
+  assert.ok(designPath);
+  const getDesign = async () => (await worker.fetch(new Request(origin + designPath, { headers: { Cookie: cookie } }), env)).text();
+  const designHtml = await getDesign();
+  const designToken = designHtml.match(/name="token" value="([^"]+)"/)?.[1];
+  assert.ok(designToken);
+  assert.match(designHtml, /<option value="serifada">Serifada<\/option>/);
+  const design = new FormData();
+  design.set('token', designToken);
+  design.set('technique', 'nao-existe');
+  const invalidSlug = await post(designPath, design);
+  assert.equal(invalidSlug.status, 422);
+  assert.match(await invalidSlug.text(), /id="technique-error">Escolha um valor da lista\./);
+  const tampered = new FormData();
+  tampered.set('token', designToken.slice(0, -2) + (designToken.endsWith('aa') ? 'bb' : 'aa'));
+  tampered.set('technique', 'gravura');
+  assert.equal((await post(designPath, tampered)).status, 403);
+  design.set('technique', 'other');
+  const missingNote = await post(designPath, design);
+  assert.equal(missingNote.status, 422);
+  assert.match(await missingNote.text(), /id="technique_note"[\s\S]*?aria-describedby="technique_note-error"[\s\S]*?aria-invalid="true" autofocus/);
+  design.set('technique_note', designNote);
+  design.set('title_type_class', 'serifada');
+  design.set('has_tagline', 'present');
+  assert.equal((await post(designPath, design)).status, 303);
+  const stale = new FormData();
+  stale.set('token', designToken);
+  stale.set('technique', 'other');
+  stale.set('technique_note', 'Nota ainda não salva da outra aba.');
+  const conflict = await post(designPath, stale);
+  assert.equal(conflict.status, 409);
+  assert.match(await conflict.text(), /outra aba[\s\S]*Nota ainda não salva da outra aba\./);
+  const review = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
+  assert.match(await review.text(), /O Farol da Serra[\s\S]*Mistura de técnicas &lt;teste&gt;/);
+
   const html = await (await get()).text();
   assert.match(html, /2 cartazes aguardando publicação/);
   assert.match(html, /Maré de Papel/);
@@ -250,6 +289,83 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const restrictedMetadata = await (await api('snapshot')).json() as typeof snapshot;
   assert.equal(restrictedMetadata.archive.films.length, 0);
 
+  await env.DB.prepare("UPDATE films SET metadata_origin = 'unknown' WHERE title = 'Maré de Papel'").run();
+  const linkReproduction = initial.pending.find(item => item.title === 'O Farol da Serra');
+  assert.ok(linkReproduction);
+  assert.equal((await api(`images/${linkReproduction.id}`, 'POST', JSON.stringify(report))).status, 200);
+  const designSnapshot = async () => await (await api('snapshot')).json() as Snapshot;
+  const published = await designSnapshot();
+  const exported = new DatabaseSync(':memory:');
+  t.after(() => exported.close());
+  exported.exec(archiveDump(published.archive));
+  const metadata = exported.prepare(`SELECT f.slug, p.design FROM films f JOIN posters p ON p.film_id = f.id
+    ORDER BY f.slug`).all();
+  assert.deepEqual(metadata.map(row => [row.slug, JSON.parse(String(row.design))]), [
+    ['mare-de-papel-2024', {}],
+    ['o-farol-da-serra-2024', { title_type_class: 'serifada', has_tagline: 'present' }],
+  ]);
+
+  const freshHtml = await getDesign();
+  const allNotes = new URLSearchParams();
+  allNotes.set('token', freshHtml.match(/name="token" value="([^"]+)"/)![1]);
+  const noteFields = [...freshHtml.matchAll(/name="([a-z_]+)_note"/g)].map(match => match[1]);
+  assert.equal(noteFields.length, 16);
+  const unicodeNote = '漢'.repeat(350);
+  for (const name of noteFields) {
+    allNotes.set(name, 'other');
+    allNotes.set(name + '_note', unicodeNote);
+  }
+  const postEncoded = (body: URLSearchParams) => worker.fetch(new Request(origin + designPath, {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie }, body,
+  }), env);
+  assert.equal((await postEncoded(allNotes)).status, 303);
+  allNotes.set('extra', 'x'.repeat(64 * 1024));
+  assert.equal((await postEncoded(allNotes)).status, 400);
+  const savedHtml = await getDesign();
+  assert.equal(savedHtml.split(unicodeNote).length - 1, 16);
+
+  design.set('token', savedHtml.match(/name="token" value="([^"]+)"/)![1]);
+  design.set('technique', 'gravura');
+  design.delete('title_type_class');
+  design.delete('has_tagline');
+  assert.equal((await post(designPath, design)).status, 303);
+  const revised = await designSnapshot();
+  assert.deepEqual(revised.archive.films, published.archive.films);
+  const posterId = designPath.split('/').at(-1);
+  assert.equal(revised.archive.posters.find(row => row.id === posterId)?.design, '{"technique":"gravura"}');
+  assert.notEqual(revised.ready.find(row => row.id === posterId)?.revision, published.ready.find(row => row.id === posterId)?.revision);
+  const storedDesign = await env.DB.prepare('SELECT design FROM posters WHERE id = ?').bind(posterId).first<{ design: string }>();
+  assert.equal(storedDesign?.design, '{"technique":"gravura"}');
+  const revisedReview = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
+  assert.match(await revisedReview.text(), /Nenhuma nota para revisar/);
+
+  // Triage removed a value and a whole field after this poster was described.
+  await env.DB.prepare(`UPDATE posters SET design = json_set(design, '$.technique', 'xilogravura', '$.title_color', 'vermelho')
+    WHERE id = ?`).bind(posterId).run();
+  const retiredHtml = await getDesign();
+  assert.match(retiredHtml, /<option value="xilogravura" selected>Valor fora do vocabulário: xilogravura<\/option>/);
+  const storedDesign2 = async () => JSON.parse((await env.DB.prepare('SELECT design FROM posters WHERE id = ?')
+    .bind(posterId).first<{ design: string }>())!.design);
+  const untouched = new URLSearchParams();
+  untouched.set('token', retiredHtml.match(/name="token" value="([^"]+)"/)![1]);
+  untouched.set('technique', 'xilogravura');
+  untouched.set('title_case', 'alta');
+  assert.equal((await postEncoded(untouched)).status, 303);
+  assert.deepEqual(await storedDesign2(), { technique: 'xilogravura', title_color: 'vermelho', title_case: 'alta' });
+  const retiredReview = await (await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env)).text();
+  assert.match(retiredReview, /Técnica<\/strong>\s*<p class="review-note" dir="auto">Valor fora do vocabulário: xilogravura/);
+  assert.match(retiredReview, /title_color<\/strong>\s*<p class="review-note" dir="auto">Campo fora do vocabulário: &quot;vermelho&quot;/);
+  assert.equal((await designSnapshot()).archive.posters.find(row => row.id === posterId)?.design, '{"title_case":"alta"}');
+  const replaced = new URLSearchParams(untouched);
+  replaced.set('token', (await getDesign()).match(/name="token" value="([^"]+)"/)![1]);
+  replaced.set('technique', 'gravura');
+  assert.equal((await postEncoded(replaced)).status, 303);
+  assert.deepEqual(await storedDesign2(), { technique: 'gravura', title_color: 'vermelho', title_case: 'alta' });
+  assert.doesNotMatch(await getDesign(), /value="xilogravura"/);
+  const misuse = new URLSearchParams(replaced);
+  misuse.set('token', (await getDesign()).match(/name="token" value="([^"]+)"/)![1]);
+  misuse.set('technique', 'xilogravura');
+  assert.equal((await postEncoded(misuse)).status, 422);
   const lookupEnv = { ...env, LOOKUP_WRITE_ENV: 'test', LOOKUP_UPLOAD_TOKEN: 'synthetic-lookup-token-for-testing',
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-testing' };
   const lookupRecord = {
@@ -439,19 +555,40 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('image_source_name', '');
   assert.match(await (await finalize()).text(), /id="image_source_name-error"/);
   upload.set('image_source_name', 'Arquivo pessoal sintético');
+  const longSourceUrl = 'https://example.test/' + '界'.repeat(2000);
+  const longCaption = '字'.repeat(1000);
+  upload.set('source_url', longSourceUrl);
+  upload.set('caption', longCaption);
+  upload.set('alt_text', '画'.repeat(1000));
+  for (const name of noteFields) {
+    upload.set(name, 'other');
+    upload.set(name + '_note', unicodeNote);
+  }
+  upload.set('extra', 'x'.repeat(64 * 1024));
+  assert.equal((await finalize()).status, 400);
+  upload.delete('extra');
   assert.equal((await finalize()).status, 303);
   await env.MASTERS.put(key, 'Objeto temporário substituído');
   const saved = await env.DB.prepare(`
-    SELECT r.upload_key, s.name, s.url
+    SELECT r.upload_key, s.name, s.url, p.design, p.caption, p.alt_text
     FROM films f JOIN posters p ON p.film_id = f.id
     JOIN reproductions r ON r.poster_id = p.id
     JOIN sources s ON s.reproduction_id = r.id
     WHERE f.title = 'Cartaz enviado diretamente'
-  `).first<{ upload_key: string; name: string; url: string }>();
+  `).first<{ upload_key: string; name: string; url: string; design: string; caption: string; alt_text: string }>();
   assert.ok(saved);
   assert.match(saved.upload_key, /^uploads\//);
   assert.equal(saved.name, 'Arquivo pessoal sintético');
   assert.equal(saved.url, 'https://example.test/origem');
+  assert.equal(saved.caption, longCaption);
+  assert.equal(saved.alt_text, '画'.repeat(1000));
+  assert.deepEqual(JSON.parse(saved.design), {
+    ...Object.fromEntries(noteFields.map(name => [name, 'other'])),
+    manual_notes: Object.fromEntries(noteFields.map(name => [name, unicodeNote])),
+  });
+  const identification = await env.DB.prepare(`SELECT s.url FROM sources s JOIN posters p ON p.id = s.poster_id
+    JOIN films f ON f.id = p.film_id WHERE f.title = 'Cartaz enviado diretamente'`).first<{ url: string }>();
+  assert.equal(identification?.url, longSourceUrl);
   const finalObject = await env.MASTERS.get(saved.upload_key);
   assert.ok(finalObject);
   assert.deepEqual(Buffer.from(await finalObject.arrayBuffer()), image);
