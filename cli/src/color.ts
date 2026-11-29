@@ -15,13 +15,17 @@ function family(l: number, c: number, h: number): ColorFamily {
   return h < 325 ? 'purple' : 'pink';
 }
 
+const round = (value: number) => Math.round(value * 1e6) / 1e6;
+
+/** Returns an empty palette when no swatch covers the sample; the caller rejects it. */
 export async function measureColor(sample: Buffer) {
-  const swatches = await getPalette(sample, { colorCount: 6, quality: 1, ignoreWhite: false });
-  if (!swatches?.length) throw new Error('Empty palette');
+  const swatches = await getPalette(sample, { colorCount: 6, quality: 1, ignoreWhite: false }) ?? [];
   const palette = swatches.map(swatch => {
     const hex = swatch.hex();
     const { l, a, b } = oklab(hex)!;
-    return { hex, proportion: swatch.proportion, oklab: [l, a, b] as [number, number, number] };
+    // Floating-point error puts pure white slightly above L = 1, outside the editor contract.
+    const oklabValue = [Math.min(1, Math.max(0, l)), a, b].map(round) as [number, number, number];
+    return { hex, proportion: swatch.proportion, oklab: oklabValue };
   }).filter(swatch => swatch.proportion > 0).sort((a, b) => b.proportion - a.proportion);
   const effective = palette.filter(swatch => swatch.proportion >= .05);
   const hues = effective.map(swatch => oklch(swatch.hex)!);

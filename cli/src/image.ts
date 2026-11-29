@@ -144,7 +144,7 @@ export async function prepareImage(bytes: Buffer) {
       // Quality and widths remain provisional until issue 08.
       const encoded = format === 'jpeg' ? pipeline.jpeg({ quality: 85 }) : pipeline.avif({ quality: 50 });
       const { data, info: { width, height } } = await encoded.toBuffer({ resolveWithObject: true });
-      if (data.length > maxBytes) throw new Error('Encoded derivative exceeds the upload limit');
+      if (data.length > maxBytes) throw new ImageError('Um Derivado da imagem passou de 10 MiB. Use uma Reprodução menor.');
       const filename = derivativeFilename({ width, format, kind });
       const hash = sha256(data);
       variants.push({ data, derivative: {
@@ -162,6 +162,7 @@ export async function prepareImage(bytes: Buffer) {
 
     const { color, background } = await measureColor(await poster()
       .resize({ width: 160, height: 160, fit: 'inside', withoutEnlargement: true }).png().toBuffer());
+    if (!color.palette.length) throw new ImageError('Não foi possível extrair a Paleta da imagem.');
     const scale = Math.min(1, shareDimensions.width / orientedWidth, shareDimensions.height / orientedHeight);
     const inset = await poster().resize({
       width: Math.max(1, Math.round(orientedWidth * scale)),
@@ -179,6 +180,8 @@ export async function prepareImage(bytes: Buffer) {
       derivatives: variants, color,
     };
   } catch (cause) {
+    // Deterministic defects of the image are terminal; encoder or runtime failures stay in the queue.
+    if (cause instanceof ImageError) throw cause;
     throw new RetryableImageError('Não foi possível processar a Reprodução agora. Continua na fila para a próxima publicação.', { cause });
   }
 }

@@ -58,6 +58,10 @@ test('reproduções pequenas preservam o tamanho e a paleta inclui branco', asyn
   ]);
   assert.deepEqual(color.color_families, ['white']);
   assert.equal(color.chromatic_mode, 'black_and_white');
+  // The editor accepts OKLab lightness only within [0, 1].
+  for (const { oklab: [l, a, b] } of color.palette) {
+    assert.ok(l >= 0 && l <= 1 && Math.abs(a) <= 1 && Math.abs(b) <= 1, `OKLab fora do contrato: ${[l, a, b]}`);
+  }
   assert.equal(color.hue_order, null);
 });
 
