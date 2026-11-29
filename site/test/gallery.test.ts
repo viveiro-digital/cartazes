@@ -196,7 +196,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/pagina\/2\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
-    assert.ok(sitemap.includes("https://cartazes.example/design/estudio-orbita/"));
+    assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/design\/estudio-orbita\/<\/loc>/);
     assert.doesNotMatch(sitemap, /agente-pendente|filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
 
     const legacy = new DatabaseSync(archive);
