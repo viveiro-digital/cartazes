@@ -167,4 +167,3 @@ test('Publicação com R2 local preserva uploads e links até conferir Mac e HD'
   assert.equal(await env.MASTERS.head(uploadKey), null);
   assert.match((await run(['publish'])).stdout, /Nenhuma alteração/);
 });
-

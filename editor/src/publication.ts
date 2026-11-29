@@ -294,6 +294,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const key = path.slice('/objects/'.length);
     if (method === 'GET') return privateInput(await env.MASTERS.get(key));
     if (method === 'DELETE') {
+      // A CLI autenticada atesta a conferência local e envia o ETag que leu.
       const object = await env.MASTERS.head(key);
       if (object && (request.headers.get('X-Verified-Master-SHA256') !== masterKey.exec(key)?.[1] ||
           request.headers.get('If-Match') !== object.httpEtag)) {
