@@ -2,7 +2,7 @@
 
 O roteiro [validar.mjs](validar.mjs) usa o editor Wrangler local com D1 e R2
 isolados. Aplique todas as migrações locais antes de iniciar o Worker. Use um
-estado vazio e as chaves oficiais de teste do Turnstile. O roteiro usa
+estado vazio e as [chaves oficiais de teste do Turnstile](https://developers.cloudflare.com/turnstile/troubleshooting/testing/). O roteiro usa
 `giu@example.test` / `synthetic password` e os tokens sintéticos definidos no
 arquivo. Configure `EDITOR_URL` com a porta local, `PLAYWRIGHT_CORE` com o
 diretório do pacote e `CHROME` com o caminho do executável, quando necessário.
@@ -25,3 +25,5 @@ confere o resultado da Publicação e a detecção de QID ausente no `lookup dif
 O [relatório de cobertura](cobertura.md) foi gerado separadamente com
 ANCINE e Wikidata reais e chamadas de metadados ao TMDB para a lista de dez
 Filmes. Nenhum arquivo de imagem retornado pelo TMDB foi baixado ou publicado.
+
+O [diagnóstico do login local](login-local.md) registra a comparação da main e da PR #34 e a causa do HTTP 401.
