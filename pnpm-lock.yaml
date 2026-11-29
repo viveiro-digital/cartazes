@@ -17,6 +17,9 @@ importers:
 
   cli:
     dependencies:
+      '@cartazes/lookup':
+        specifier: workspace:*
+        version: link:../packages/lookup
       '@cartazes/publication':
         specifier: workspace:*
         version: link:../packages/publication
@@ -42,6 +45,9 @@ importers:
 
   editor:
     dependencies:
+      '@cartazes/lookup':
+        specifier: workspace:*
+        version: link:../packages/lookup
       '@cartazes/normalize':
         specifier: workspace:*
         version: link:../packages/normalize
@@ -67,9 +73,24 @@ importers:
 
   etl:
     dependencies:
+      '@cartazes/lookup':
+        specifier: workspace:*
+        version: link:../packages/lookup
       '@cartazes/normalize':
         specifier: workspace:*
         version: link:../packages/normalize
+      csv-parse:
+        specifier: 6.1.0
+        version: 6.1.0
+
+  packages/lookup:
+    dependencies:
+      '@cartazes/normalize':
+        specifier: workspace:*
+        version: link:../normalize
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/normalize: {}
 
@@ -1138,6 +1159,9 @@ packages:
   csso@5.0.5:
     resolution: {integrity: sha512-0LrrStPOdJj+SPCCrGhzryycLjwcgUSHBtxNA8aIDxf0GLsRh1cKYhB00Gd1lDOS4yGH69+SNn13+TWbVHETFQ==}
     engines: {node: ^10 || ^12.20.0 || ^14.13.0 || >=15.0.0, npm: '>=7.0.0'}
+
+  csv-parse@6.1.0:
+    resolution: {integrity: sha512-CEE+jwpgLn+MmtCpVcPtiCZpVtB6Z2OKPTr34pycYYoL7sxdOkXDdQ4lRiw6ioC0q6BLqhc6cKweCVvral8yhw==}
 
   culori@4.0.2:
     resolution: {integrity: sha512-1+BhOB8ahCn4O0cep0Sh2l9KCOfOdY+BXJnKMHFFzDEouSr/el18QwXEMRlOj9UY5nCeA8UN3a/82rUWRBeyBw==}
@@ -2838,6 +2862,8 @@ snapshots:
   csso@5.0.5:
     dependencies:
       css-tree: 2.2.1
+
+  csv-parse@6.1.0: {}
 
   culori@4.0.2: {}
 

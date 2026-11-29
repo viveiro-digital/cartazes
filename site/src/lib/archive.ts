@@ -28,7 +28,9 @@ interface FilmRow {
 export function readFilms() {
   const db = new DatabaseSync(resolve(process.env.CARTAZES_ARCHIVE_SQLITE || '../data/archive.sqlite'), { readOnly: true });
   try {
-    if (db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version !== schemaVersion) {
+    const version = db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version;
+    // The site reads the same projection from the first export format.
+    if (version !== schemaVersion && version !== 1) {
       throw new Error('Versão do esquema do Acervo incompatível com o site.');
     }
     const rows = db.prepare(`SELECT f.slug, f.public_id, f.title, f.year, f.directors, f.runtime_min, f.work_type, f.countries,

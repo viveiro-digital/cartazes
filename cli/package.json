@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@cartazes/lookup": "workspace:*",
     "@cartazes/publication": "workspace:*",
     "colorthief": "3.5.0",
     "culori": "4.0.2",

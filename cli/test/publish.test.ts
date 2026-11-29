@@ -31,7 +31,7 @@ test('publication reconciles uncertain deploys and rolls back a confirmed deploy
 
   const archive = (caption: string) => ({
     films: [{ id: 'film', title: 'Filme sintético', public_id: 'abc1234' }],
-    posters: [{ id: 'poster', film_id: 'film', caption }], reproductions: [], sources: [],
+    posters: [{ id: 'poster', film_id: 'film', caption }], reproductions: [], sources: [], external_ids: [],
   });
   const aDigest = createHash('sha256').update(archiveDump(archive('A'))).digest('hex');
   const snapshot = join(root, 'snapshot.json');

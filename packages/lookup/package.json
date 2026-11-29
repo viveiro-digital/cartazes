@@ -1,0 +1,11 @@
+{
+  "name": "@cartazes/lookup",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@cartazes/normalize": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
