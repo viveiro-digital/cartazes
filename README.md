@@ -25,7 +25,7 @@
 | Sitemap, `/id/`, HTTP | 14 Filmes no sitemap, sem `/id/`; 14 × 301 de `/id/` com `noindex`; `http://` → 301 `https://` | [site](site.log) |
 | `noindex` e robots | Cabeçalho em páginas, 404, redirects e Derivados; `robots.txt` com `Disallow: /`; meta robots | [site](site.log) |
 | Cabeçalhos de segurança | Site: CSP `default-src 'none'`, HSTS, XFO DENY, nosniff, Referrer e Permissions-Policy em 5 rotas. Editor: CSP com `frame-ancestors 'none'`, nosniff, `no-store`, sem HSTS próprio | [site](site.log) |
-| MDN HTTP Observatory | Site **A+** (125, 0 falhas); editor **A+** (110, 1 falha: HSTS) | [site](observatory-cartazes-lote1-site.bibliotecadezines.workers.dev.json) · [editor](observatory-cartazes-lote1-editor.bibliotecadezines.workers.dev.json) |
+| MDN HTTP Observatory | Site **A+** (125, 0 falhas); editor **A+** (110, 1 falha: SRI no script externo do Turnstile, que não admite SRI) | [site](observatory-cartazes-lote1-site.bibliotecadezines.workers.dev.json) · [editor](observatory-cartazes-lote1-editor.bibliotecadezines.workers.dev.json) |
 | Matriz privada | Site 404, API do editor sem token 401, S3 anônimo recusado, r2.dev desligado e sem domínio nos 3 buckets | [cli](cli.log) |
 | CPB literal | `B0300003200000` igual no CSV da ANCINE, na Base, no SQLite, no dump e no CSV do export | [cli](cli.log) |
 | Matriz intacta | SHA-256 do nome confere; EXIF preservado na Matriz e ausente nos Derivados | [cli](cli.log) |
@@ -39,5 +39,5 @@
 
 1. **Busca na Base de apoio quebrada no editor hospedado (corrigida na [#17](https://github.com/viveiro-digital/cartazes/pull/17)).** Com upload direto configurado, `envio.js` e `busca.js` declaravam `form`/`submit`/`status` no escopo global, e o `busca.js` falhava com `Identifier 'status' has already been declared`. Localmente, sem S3, só um dos scripts carrega. A correção isola cada script em bloco e tem um teste de regressão. Foi implantada no `cartazes-lote1-editor` antes do ensaio acima.
 2. **CPU acima do limite do plano Free.** A conta não tem Workers Paid, e o Free limita a CPU a 10 ms por requisição. O envio da Base (167–327 ms) e o login PBKDF2 (58 ms) passaram com `outcome: ok`, mas ficam fora do limite documentado. É uma decisão de plano para o lançamento (ticket 15), não de código.
-3. **Editor sem HSTS próprio.** O workers.dev já está na lista de pré-carga HSTS, e o Observatory dá A+ mesmo assim. Em domínio próprio, vale enviar o cabeçalho.
+3. **Editor sem HSTS próprio.** O workers.dev já está na lista de pré-carga HSTS e o Observatory não penaliza. A única falha do editor no Observatory é SRI no script do Turnstile. Em domínio próprio, vale enviar o cabeçalho.
 4. **Paleta com cor de 0 %.** `#6e4c53 · 0%` aparece arredondada na página de Macunaíma. Fica para a calibração do 08.
