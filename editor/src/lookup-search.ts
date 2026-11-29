@@ -1,19 +1,22 @@
 
 interface SearchRecord {
   key: string;
+  title: string;
   title_normalized: string;
   year: number | null;
   work_type: string;
 }
 
-export function rankLookup<T extends SearchRecord>(records: T[], query: string) {
-  if (!query) return [];
+export function rankLookup<T extends SearchRecord>(records: T[], query: string, literal = '') {
+  if (!query && !literal) return [];
   const words = query.split(' ');
 
   const matches: { record: T; score: number }[] = [];
   for (const record of records) {
     const title = record.title_normalized;
-    if (title === query) matches.push({ record, score: 0 });
+    if (!query) {
+      if (!title && record.title === literal) matches.push({ record, score: 0 });
+    } else if (title === query) matches.push({ record, score: 0 });
     else if (query.length === 1) continue;
     else if (title.startsWith(query)) matches.push({ record, score: 1 });
     else {

@@ -100,16 +100,16 @@ export async function readLookupRecord(bucket: R2Bucket | undefined, reference: 
   }
 }
 
-export async function existingFilm(db: D1Database, record: LookupIdentity) {
+export async function existingFilm(db: D1Database, record: LookupIdentity & { title?: string }) {
   const film = await db.prepare(`
     SELECT id FROM films WHERE id = (
       SELECT film_id FROM external_ids WHERE source = 'ancine' AND external_id = ?
-    ) OR (title_normalized = ? AND year = ? AND NOT EXISTS (
+    ) OR (title_normalized = ? AND year = ? AND (title_normalized <> '' OR title = ?) AND NOT EXISTS (
       SELECT 1 FROM external_ids WHERE film_id = films.id AND source = 'ancine'
     ))
     ORDER BY (id = (SELECT film_id FROM external_ids WHERE source = 'ancine' AND external_id = ?)) DESC, id
     LIMIT 1
-  `).bind(record.ids.ancine, record.title_normalized, record.year, record.ids.ancine).first<{ id: string }>();
+  `).bind(record.ids.ancine, record.title_normalized, record.year, record.title ?? null, record.ids.ancine).first<{ id: string }>();
   if (film || record.year === null || !record.title_normalized.includes(' e ')) return film?.id;
   const legacy = await db.prepare(`
     SELECT id, title FROM films WHERE year = ? AND instr(title, '&') > 0 AND NOT EXISTS (
@@ -136,7 +136,7 @@ export async function lookupMatches(request: Request, db: D1Database) {
   } catch {
     return new Response(null, { status: 400, headers: privateHeaders });
   }
-  const input = z.array(lookupIdentity).max(8).safeParse(body);
+  const input = z.array(lookupIdentity.extend({ title: z.string().max(300).optional() })).max(8).safeParse(body);
   if (!input.success) return new Response(null, { status: 400, headers: privateHeaders });
   const ids = await Promise.all(input.data.map(record => existingFilm(db, record)));
   return Response.json(ids, { headers: privateHeaders });

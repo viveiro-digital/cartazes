@@ -4,7 +4,7 @@ import { rankLookup } from "../src/lookup-search.ts";
 
 test("ranking põe o título exato primeiro e tolera um erro no início do título", () => {
   const record = (title_normalized: string, year: number, work_type = "fiction") =>
-    ({ key: title_normalized + year, title_normalized, year, work_type });
+    ({ key: title_normalized + year, title: title_normalized, title_normalized, year, work_type });
   const records = [
     record("macunaima", 2020, "documentary"),
     record("o retorno de macunaima", 1980),
@@ -21,4 +21,17 @@ test("ranking põe o título exato primeiro e tolera um erro no início do títu
   assert.deepEqual(rankLookup(short, "rie").map(row => row.title_normalized), ["rei do mar", "rio"]);
   assert.deepEqual(rankLookup(short, "ri"), [short[3]]);
   assert.deepEqual(rankLookup(short, "od").map(row => row.title_normalized), ["rei do mar"]);
+});
+
+test('títulos de pontuação exigem correspondência literal completa', () => {
+  const records = [
+    { key: '1', title: '...', title_normalized: '', year: 2000, work_type: 'fiction' },
+    { key: '2', title: '…', title_normalized: '', year: 2001, work_type: 'fiction' },
+    { key: '3', title: 'Olá!', title_normalized: 'ola', year: 2002, work_type: 'fiction' },
+  ];
+  assert.deepEqual(rankLookup(records, '', '...'), [records[0]]);
+  assert.deepEqual(rankLookup(records, '', '…'), [records[1]]);
+  assert.deepEqual(rankLookup(records, '', '.'), []);
+  assert.deepEqual(rankLookup(records, '', '!'), []);
+  assert.deepEqual(rankLookup(records, ''), []);
 });

@@ -77,8 +77,13 @@ Exemplo sintético:
   Acervo pelo par fonte e ID para detectar uma ficha existente.
 - Use `normalizeTitle` de `@cartazes/normalize` na consulta. A ordem do array
   é para montagem determinística. O editor define o ranking e a tolerância a
-  erros de digitação.
-- A gravação no Acervo acontece ao salvar a ficha. O export SQLite/SQL v2
+  erros de digitação. Títulos compostos só de pontuação entram apenas por
+  correspondência literal do título inteiro.
+- A gravação no Acervo acontece ao salvar a ficha. Se ainda faltar ano ou
+  direção, o editor salva um rascunho, indica os campos faltantes e mantém
+  o cartaz e o vínculo ANCINE fora da publicação. Quando os dados são
+  preenchidos no cadastro, as lacunas da fonte continuam no snapshot.
+  A edição de cartazes já salvos fica para o ticket 19. O export SQLite/SQL v2
   preserva o vínculo e o snapshot em `external_ids`. O CSV inclui a coluna
   `ancine_cpb`.
 

@@ -22,9 +22,17 @@ let dataset;
 let searchId = 0;
 fields.hidden = submit.disabled = !title.value;
 search.hidden = false;
+function updateSubmitLabel() {
+  submit.textContent = reference.value && (!year.value || !directors.value.trim())
+    ? 'Salvar rascunho' : 'Marcar para publicar';
+}
+updateSubmitLabel();
+year.addEventListener('input', updateSubmitLabel);
+directors.addEventListener('input', updateSubmitLabel);
 function openFields() {
   fields.hidden = false;
   submit.disabled = false;
+  updateSubmitLabel();
   title.focus();
 }
 manual.addEventListener('click', () => {
@@ -54,10 +62,11 @@ query.addEventListener('input', () => {
 search.addEventListener('submit', async event => {
   event.preventDefault();
   const id = ++searchId;
-  const key = normalizeTitle(query.value);
+  const literal = query.value.trim();
+  const key = normalizeTitle(literal);
   results.replaceChildren();
   status.textContent = '';
-  if (!key) {
+  if (!literal) {
     status.textContent = 'Digite um título.';
     return;
   }
@@ -67,12 +76,12 @@ search.addEventListener('submit', async event => {
       throw error;
     }));
     if (id !== searchId) return;
-    const matches = rankLookup(records, key);
+    const matches = rankLookup(records, key, literal);
     if (!matches.length) {
       status.textContent = 'Nenhum filme encontrado. Use o cadastro manual.';
       return;
     }
-    const identities = matches.map(({ ids, title_normalized, year }) => ({ ids, title_normalized, year }));
+    const identities = matches.map(({ ids, title, title_normalized, year }) => ({ ids, title, title_normalized, year }));
     const response = await fetch('/base-de-apoio/vinculos', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(identities),
       redirect: 'error',

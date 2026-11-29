@@ -12,17 +12,20 @@ const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')),
 const tmdbSource = `(provenance = 'tmdb_api' OR ${mentionsTmdb('name')} OR ${mentionsTmdb('url')})`;
 export const restricted = `(f.metadata_origin = 'tmdb_api' OR ${mentionsTmdb('r.input_url')} OR EXISTS (
   SELECT 1 FROM sources WHERE reproduction_id = r.id AND ${tmdbSource}))`;
+const hasFilmMetadata = 'f.year IS NOT NULL AND json_array_length(f.directors) > 0';
 
 const publishable = `SELECT p.id FROM posters p
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
   JOIN films f ON p.film_id = f.id
-  WHERE NOT ${restricted} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status = 'ready'`;
+  WHERE NOT ${restricted} AND ${hasFilmMetadata}
+  AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status = 'ready'`;
 const actionableQueue = `FROM publication_queue q WHERE EXISTS (SELECT 1 FROM reproductions r WHERE r.poster_id = q.poster_id AND r.is_displayed = 1 AND r.image_status = 'ready')
   OR NOT EXISTS (SELECT 1 FROM posters p WHERE p.id = q.poster_id
     AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL)`;
 const waiting = `FROM publication_queue q JOIN posters p ON p.id = q.poster_id
+  JOIN films f ON p.film_id = f.id
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
-  WHERE p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status IN ('pending', 'ready')`;
+  WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status IN ('pending', 'ready')`;
 
 export async function editorPublicationStatus(db: D1Database) {
   const [state, queue] = await db.batch<ArchiveRow>([
@@ -39,7 +42,7 @@ async function status(db: D1Database): Promise<PublicationStatus> {
     db.prepare(`SELECT q.poster_id AS id, (SELECT f.title FROM posters p JOIN films f ON p.film_id = f.id
       WHERE p.id = q.poster_id) AS title ${actionableQueue} ORDER BY title, id`),
     db.prepare(`SELECT r.id, f.title, r.input_url, ${restricted} AS restricted FROM reproductions r JOIN posters p ON p.id = r.poster_id
-      JOIN films f ON f.id = p.film_id WHERE p.editorial_status = 'published' AND p.withdrawn_at IS NULL
+      JOIN films f ON f.id = p.film_id WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL
       AND r.is_displayed = 1 AND r.image_status = 'pending' ORDER BY r.id`),
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE r.is_displayed = 1 AND r.image_status = 'error' ORDER BY r.id`),

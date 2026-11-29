@@ -10,6 +10,7 @@ import { existingFilm } from './lookup.ts';
 export interface PosterRow {
   title: string;
   year: number | null;
+  has_directors: number;
   editorial_status: string;
   image_status: string;
   image_error: string | null;
@@ -20,7 +21,8 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT f.title, f.year, p.editorial_status, r.image_status, r.image_error,
+    SELECT f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
+           p.editorial_status, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
            CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
     FROM posters p
@@ -34,8 +36,9 @@ export async function listPosters(db: D1Database) {
 
 export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   input: z.infer<typeof posterSchema>, staged?: ArrayBuffer, lookup?: LookupRecord | null) {
-  const exists = () => db.prepare('SELECT id FROM posters WHERE id = ?').bind(id).first();
-  if (await exists()) return;
+  const status = await db.prepare('SELECT editorial_status FROM posters WHERE id = ?')
+    .bind(id).first<{ editorial_status: string }>();
+  if (status) return { draft: status.editorial_status === 'in_review' };
   const existing = lookup && await existingFilm(db, lookup);
   if (existing) return { existing };
 
@@ -47,6 +50,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
   if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
   const uploadKey = bytes ? `uploads/${reproductionId}` : null;
+  const draft = input.year === null || !input.directors.length;
 
   try {
     if (uploadKey && bytes && mime) {
@@ -61,7 +65,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
       ...(lookup ? [db.prepare(`INSERT INTO external_ids (id, film_id, source, external_id, snapshot)
         VALUES (?, ?, 'ancine', ?, ?)`).bind(ulid(), filmId, lookup.ids.ancine, JSON.stringify(lookup))] : []),
       db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, editorial_status, is_test)
-        VALUES (?, ?, ?, ?, 'published', 1)`).bind(id, filmId, input.caption, input.alt_text),
+        VALUES (?, ?, ?, ?, ?, 1)`).bind(id, filmId, input.caption, input.alt_text, draft ? 'in_review' : 'published'),
       db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
         VALUES (?, ?, 'pending', ?, ?)`).bind(reproductionId, id, uploadKey, input.image_url || null),
       db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
@@ -70,16 +74,20 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         VALUES (?, ?, 'other', ?, ?, '["reproduction"]')`)
         .bind(ulid(), reproductionId, input.image_url ? 'Procedência não identificada' : input.image_source_name,
           input.image_url || input.image_source_url || null),
+      ...(draft ? [db.prepare('DELETE FROM publication_queue WHERE poster_id = ?').bind(id)] : []),
     ]);
   } catch (error) {
     // Either write can succeed before its response fails. Keep any object referenced by the winning row.
-    const saved = await db.prepare('SELECT upload_key FROM reproductions WHERE poster_id = ? AND is_displayed = 1')
-      .bind(id).first<{ upload_key: string | null }>();
+    const saved = await db.prepare(`SELECT r.upload_key, p.editorial_status
+      FROM reproductions r JOIN posters p ON p.id = r.poster_id WHERE r.poster_id = ? AND r.is_displayed = 1`)
+      .bind(id).first<{ upload_key: string | null; editorial_status: string }>();
     if (uploadKey && saved?.upload_key !== uploadKey) await masters.delete(uploadKey);
     if (!saved) {
       const existing = lookup && await existingFilm(db, lookup);
       if (existing) return { existing };
       throw error;
     }
+    return { draft: saved.editorial_status === 'in_review' };
   }
+  return { draft };
 }

@@ -285,11 +285,31 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('lookup_reference', `${version}:2:${Buffer.byteLength(records) - 3}`);
   assert.equal((await post(lookupAction, upload, lookupEnv)).status, 422);
   upload.set('lookup_reference', `${version}:1:${Buffer.byteLength(records) - 2}`);
-  assert.equal((await post(lookupAction, upload, lookupEnv)).status, 303);
+  const draft = await post(lookupAction, upload, lookupEnv);
+  assert.equal(draft.headers.get('Location'), '/?salvo=rascunho');
+  assert.equal((await post(lookupAction, upload, lookupEnv)).headers.get('Location'), '/?salvo=rascunho');
+  const draftPage = await worker.fetch(new Request(origin + '/?salvo=rascunho', { headers: { Cookie: cookie } }), lookupEnv);
+  assert.match(await draftPage.text(), /Rascunho salvo[\s\S]*Rascunho · faltam ano e direção/);
   const linkage = await env.DB.prepare('SELECT film_id, external_id, snapshot FROM external_ids')
     .first<{ film_id: string; external_id: string; snapshot: string }>();
   assert.equal(linkage?.external_id, lookupRecord.ids.ancine);
   assert.deepEqual(JSON.parse(linkage!.snapshot), lookupRecord);
+  const draftPoster = await env.DB.prepare(
+    'SELECT id, editorial_status FROM posters WHERE film_id = ?',
+  ).bind(linkage!.film_id).first<{ id: string; editorial_status: string }>();
+  assert.equal(draftPoster?.editorial_status, 'in_review');
+  const pubStatus = await (await api('status')).json() as {
+    pending: { title: string }[]; readyItems: { title: string }[];
+  };
+  assert.ok(![...pubStatus.pending, ...pubStatus.readyItems].some(item => item.title === lookupRecord.title));
+  await env.DB.prepare("UPDATE reproductions SET image_status = 'ready' WHERE poster_id = ?").bind(draftPoster!.id).run();
+  await env.DB.prepare("UPDATE posters SET editorial_status = 'published' WHERE id = ?").bind(draftPoster!.id).run();
+  const draftSnapshot = await (await api('snapshot')).json() as {
+    archive: { films: { id: string }[]; posters: { id: string }[]; external_ids: { film_id: string }[] };
+  };
+  assert.ok(!draftSnapshot.archive.films.some(film => film.id === linkage!.film_id));
+  assert.ok(!draftSnapshot.archive.posters.some(poster => poster.id === draftPoster!.id));
+  assert.ok(!draftSnapshot.archive.external_ids.some(record => record.film_id === linkage!.film_id));
   const ficha = `/filmes/${linkage!.film_id}`;
   assert.equal((await post(await action(), upload, lookupEnv)).headers.get('Location'), ficha);
   const fichaResponse = await worker.fetch(new Request(origin + ficha, { headers: { Cookie: cookie } }), lookupEnv);

@@ -12,7 +12,7 @@ import { editorPage } from './view.ts';
 const formOverhead = 32 * 1024;
 
 function editorResponse(request: Request, env: Env, session: string, origin: string | null) {
-  const saved = new URL(request.url).searchParams.get('salvo') === '1';
+  const saved = new URL(request.url).searchParams.get('salvo');
   const connect = origin ? `'self' ${origin}` : "'self'";
   const headers = { 'Content-Security-Policy': `${pagePolicy}; connect-src ${connect}` };
   return async (
@@ -29,7 +29,7 @@ function editorResponse(request: Request, env: Env, session: string, origin: str
       token,
       form: data,
       errors,
-      saved,
+      saved: saved === 'rascunho' ? 'draft' : saved === '1' ? 'queued' : null,
       message,
       directUpload: Boolean(origin),
       lookupEnabled: Boolean(env.LOOKUP),
@@ -94,5 +94,5 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   const saved = await savePoster(env.DB, env.MASTERS, id, result.data, staged, lookup);
   if (typeof saved === 'string') return render(data, { image_file: [saved] }, 422);
   if (saved?.existing) return redirect(`/filmes/${saved.existing}`);
-  return redirect('/?salvo=1');
+  return redirect(saved?.draft ? '/?salvo=rascunho' : '/?salvo=1');
 }

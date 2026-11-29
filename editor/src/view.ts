@@ -112,7 +112,7 @@ interface EditorPageModel {
   token: string;
   form: Record<string, unknown>;
   errors: Record<string, string[] | undefined>;
-  saved: boolean;
+  saved: 'draft' | 'queued' | null;
   message: string;
   directUpload: boolean;
   lookupEnabled: boolean;
@@ -142,10 +142,21 @@ export function editorPage({ posters, publication, token, form, errors, saved, m
     }).format(new Date(lastPublishedAt))}</time>`
     : 'nenhuma';
   const count = new Intl.NumberFormat('pt-BR').format(awaiting);
+  const feedback = saved === 'draft' ? 'Rascunho salvo. Confira os dados que faltam na lista de cartazes.'
+    : 'Cartaz salvo na fila da próxima publicação.';
+  function posterStatus(poster: PosterRow) {
+    if (poster.year === null && !poster.has_directors) return 'Rascunho · faltam ano e direção';
+    if (poster.year === null) return 'Rascunho · falta o ano';
+    if (!poster.has_directors) return 'Rascunho · falta a direção';
+    if (poster.editorial_status === 'in_review') return 'Rascunho';
+    if (poster.image_status === 'error') return 'Erro na imagem';
+    if (poster.publication_blocked) return 'Publicação bloqueada pela origem';
+    return poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação';
+  }
   return page(`<div class="editor">
 <div>
 <h1 id="new">Cadastrar cartaz</h1>
-${saved && !firstError && !message ? '<p class="notice" role="status" tabindex="-1" autofocus>Cartaz salvo na fila da próxima publicação.</p>' : ''}
+${saved && !firstError && !message ? `<p class="notice" role="status" tabindex="-1" autofocus>${feedback}</p>` : ''}
 <div class="publication">
 <p class="meta">Pré-lançamento. Última publicação: ${lastPublication}</p>
 <a class="queue-link" href="#fila">${count} ${awaiting === 1 ? 'cartaz aguardando publicação' : 'cartazes aguardando publicação'}</a>
@@ -193,13 +204,11 @@ ${directUpload ? '<script src="/envio.js" defer></script>' : ''}
 ${lookupEnabled ? '<script src="/busca.js" defer></script>' : ''}
 </div>
 <aside class="queue" aria-labelledby="fila">
-<h2 id="fila" tabindex="-1">Fila de publicação</h2>
+<h2 id="fila" tabindex="-1">Cartazes cadastrados</h2>
 ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li>
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
-<span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
-  poster.publication_blocked ? 'Publicação bloqueada pela origem' :
-  poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação'}</span>
+<span class="meta">${posterStatus(poster)}</span>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 </li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>
@@ -207,9 +216,10 @@ ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>
 }
 
 export function filmPage(film: { title: string; year: number | null; directors: string; cpb: string | null; caption: string | null }) {
+  const directors: string[] = JSON.parse(film.directors);
   return page(`<p><a href="/">Voltar ao editor</a></p>
 <h1>${escape(film.title)}</h1>
-<p>${escape([film.year, ...JSON.parse(film.directors)].filter(Boolean).join(' · '))}</p>
+<p>${escape(film.year ?? 'Ano não registrado')} · ${escape(directors.join(', ') || 'Direção não registrada')}</p>
 ${film.cpb ? `<p>CPB (ANCINE) <code>${escape(film.cpb)}</code></p>` : ''}
 ${film.caption ? `<p>${escape(film.caption)}</p>` : ''}`, true);
 }
