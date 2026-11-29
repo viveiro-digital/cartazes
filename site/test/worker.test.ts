@@ -61,7 +61,7 @@ test('URLs preservam cores e Famílias e normalizam grafias legadas até o limit
     assert.equal((await worker.fetch(new Request(`https://site.test${path}`), env)).status, 200);
   }
   const response = await worker.fetch(
-    new Request('https://site.test/?cor=%23E63B2E,e63b2e,invalida,1F1F1F&familia=black,white&q=um%2Cdois'), env,
+    new Request('https://site.test/?cor=%23E63B2E,e63b2e,invalida&cor=1F1F1F&familia=invalida&familia=black,white&q=um%2Cdois'), env,
   );
   assert.equal(response.status, 308);
   assert.equal(response.headers.get('Location'), 'https://site.test/?cor=e63b2e,1f1f1f&familia=preto&q=um%2Cdois');

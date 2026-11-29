@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
-import type { ColorFamily } from '@cartazes/publication';
+import { colorFamilies, type ColorFamily } from '@cartazes/publication';
+import { hexColorFamily } from './gallery-color.ts';
 import type { GalleryCard, GalleryEntry, GalleryFilters } from './gallery-data.ts';
 import { galleryBatchSize, galleryPageSize, galleryQuery, galleryTitle, maxGalleryColors, posterAnchor, readGalleryFilters, writeGalleryColors } from './gallery.ts';
 
@@ -22,6 +23,7 @@ function enhance(gallery: HTMLElement) {
   const query = form.querySelector<HTMLInputElement>('[name="q"]')!;
   const color = form.querySelector<HTMLInputElement>('[name="cor"]')!;
   const addColor = form.querySelector<HTMLButtonElement>('[data-add-color]')!;
+  const colorFeedback = form.querySelector<HTMLElement>('[data-color-feedback]')!;
   const tags = form.querySelector<HTMLUListElement>('[data-selected-colors]')!;
   const tagTemplate = form.querySelector<HTMLTemplateElement>('[data-color-tag]')!;
   const families = Array.from(form.querySelectorAll<HTMLButtonElement>('[data-family]'));
@@ -59,17 +61,25 @@ function enhance(gallery: HTMLElement) {
     tags.dataset.selection = key;
     const focused = [...tags.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     const options = [
-      ...colors.map(value => ({ label: value, remove: () => apply({ ...readFilters(), colors: colors.filter(hex => hex !== value) }) })),
+      ...colors.map(value => ({ label: value, hex: value, remove: () => apply({ ...readFilters(), colors: colors.filter(hex => hex !== value) }) })),
       ...selected.map(value => ({
-        label: families.find(button => button.dataset.family === value)!.textContent!.trim(),
+        label: colorFamilies[value],
+        hex: undefined,
         remove: () => apply({ ...readFilters(), families: selected.filter(family => family !== value) }),
       })),
     ];
-    tags.replaceChildren(...options.map(({ label, remove }) => {
+    tags.replaceChildren(...options.map(({ label, hex, remove }) => {
       const tag = tagTemplate.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
       const button = tag.querySelector('button')!;
-      button.textContent = `${label} ×`;
-      button.setAttribute('aria-label', `Remover ${label}`);
+      button.lastElementChild!.textContent = `${label} ×`;
+      const family = hex && hexColorFamily(hex);
+      const name = family ? `cor ${colorFamilies[family].toLowerCase()}, ${label}` : label;
+      button.setAttribute('aria-label', `Remover ${name}`);
+      if (hex) {
+        const swatch = button.querySelector<HTMLElement>('.color-swatch')!;
+        swatch.style.backgroundColor = hex;
+        swatch.hidden = false;
+      }
       button.addEventListener('click', remove);
       return tag;
     }));
@@ -125,7 +135,7 @@ function enhance(gallery: HTMLElement) {
     const version = ++renderVersion;
     const filters = readFilters();
     const filtered = Boolean(filters.query || filters.colors.length || filters.families.length);
-    query.value = filters.query;
+    colorFeedback.textContent = '';
     syncColorControls(filters);
     if (canonical && staticCanonical) canonical.href = new URL(filtered ? '/' : location.pathname, staticCanonical).href;
 
@@ -177,9 +187,9 @@ function enhance(gallery: HTMLElement) {
     }
   }
 
-  function apply(filters = readFilters()) {
+  function apply(filters: GalleryFilters) {
     const params = new URLSearchParams();
-    if (query.value.trim()) params.set('q', query.value.trim());
+    if (filters.query) params.set('q', filters.query);
     writeGalleryColors(params, filters);
     const next = params.size ? `/?${galleryQuery(params)}` : '/';
     if (next !== location.pathname + location.search + location.hash) history.pushState(null, '', next);
@@ -194,15 +204,27 @@ function enhance(gallery: HTMLElement) {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    apply();
+    apply({ ...readFilters(), query: query.value.trim() });
   });
-  addColor.addEventListener('click', () => {
+  function chooseColor() {
     const filters = readFilters();
-    if (filters.colors.includes(color.value) || addColor.getAttribute('aria-disabled') === 'true') return;
+    if (filters.colors.includes(color.value)) {
+      colorFeedback.textContent = 'Essa cor já está selecionada.';
+      return;
+    }
+    if (addColor.getAttribute('aria-disabled') === 'true') {
+      colorFeedback.textContent = 'Remova uma cor para adicionar outra.';
+      return;
+    }
     apply({ ...filters, colors: [...filters.colors, color.value] });
-  });
+  }
+  color.addEventListener('change', chooseColor);
+  addColor.addEventListener('click', chooseColor);
   for (const button of families) button.addEventListener('click', () => {
-    if (button.getAttribute('aria-disabled') === 'true') return;
+    if (button.getAttribute('aria-disabled') === 'true') {
+      colorFeedback.textContent = 'Remova uma cor para adicionar outra.';
+      return;
+    }
     const filters = readFilters();
     const family = button.dataset.family as ColorFamily;
     const next = filters.families.includes(family)
@@ -236,11 +258,16 @@ function enhance(gallery: HTMLElement) {
     await render(true);
     if (retry.hidden) query.focus();
   });
+  function restoreInputs() {
+    const filters = readFilters();
+    query.value = filters.query;
+    color.value = filters.colors.at(-1) ?? defaultColor;
+  }
   window.addEventListener('popstate', () => {
-    color.value = readFilters().colors.at(-1) ?? defaultColor;
+    restoreInputs();
     void render();
   });
-  color.value = readFilters().colors.at(-1) ?? defaultColor;
+  restoreInputs();
   form.hidden = false;
   if (location.search || history.state?.galleryShown) void render(true, true);
   else syncColorControls(readFilters());

@@ -1,12 +1,13 @@
 import type { GalleryEntry, GalleryFilters, Swatch } from './gallery-data.ts';
-import { differenceEuclidean, modeOklab, modeRgb, useMode } from 'culori/fn';
+import { differenceEuclidean } from 'culori/fn';
+import type { Oklab } from 'culori';
+import { oklab } from './gallery-color.ts';
+import { maxGalleryColors } from './gallery.ts';
 import MiniSearch from 'minisearch';
 import { normalizeTitle } from '@cartazes/normalize';
 import limits from '../../../config/color.json' with { type: 'json' };
 
 type OKLab = [l: number, a: number, b: number];
-useMode(modeRgb);
-const oklab = useMode(modeOklab);
 const distance = differenceEuclidean('oklab');
 export const minimumSwatch = limits.minimumProportion;
 
@@ -16,10 +17,18 @@ export function toOKLab(hex: string): OKLab | undefined {
 }
 
 export function colorScore(palette: Swatch[], [l, a, b]: OKLab, cutoff = limits.galleryDistance) {
-  const target = { mode: 'oklab', l, a, b } as const;
+  return scorePalette(palette, { mode: 'oklab', l, a, b }, cutoff);
+}
+
+function scorePalette(palette: Swatch[], target: Oklab, cutoff: number) {
   let score = 0;
-  for (const [l, a, b, proportion] of palette) {
+  for (let index = 0; index < palette.length; index++) {
+    const swatch = palette[index];
+    const proportion = swatch[3];
     if (proportion < minimumSwatch) continue;
+    const l = swatch[0], a = swatch[1], b = swatch[2];
+    // A swatch outside the cutoff on any axis cannot pass the Euclidean distance test.
+    if (Math.abs(l - target.l) >= cutoff || Math.abs(a - target.a) >= cutoff || Math.abs(b - target.b) >= cutoff) continue;
     const delta = distance(target, { mode: 'oklab', l, a, b });
     if (delta < cutoff) score += proportion * (1 - delta / cutoff);
   }
@@ -27,50 +36,61 @@ export function colorScore(palette: Swatch[], [l, a, b]: OKLab, cutoff = limits.
 }
 
 export function createGallerySearch(entries: GalleryEntry[]) {
-  const search = new MiniSearch({
-    fields: ['title', 'directors', 'credits'],
-    searchOptions: { fuzzy: term => term.length >= 4 ? .2 : false, prefix: (term, index, terms) => term.length >= 3 && index === terms.length - 1, combineWith: 'AND', boost: { title: 2 } },
-  });
-  search.addAll(entries.map(([, title, , directors, , , credits], id) => ({
-    id, title, directors, credits,
-  })));
-
+  let search: MiniSearch | undefined;
+  function searchText(text: string) {
+    if (!search) {
+      search = new MiniSearch({
+        fields: ['title', 'directors', 'credits'],
+        searchOptions: { fuzzy: term => term.length >= 4 ? .2 : false, prefix: (term, index, terms) => term.length >= 3 && index === terms.length - 1, combineWith: 'AND', boost: { title: 2 } },
+      });
+      search.addAll(entries.map(([, title, , directors, , , credits], id) => ({
+        id, title, directors, credits,
+      })));
+    }
+    return search.search(text).map(({ id }) => id as number);
+  }
   const allIds = entries.map((_, id) => id);
-  const scoresByColor = new Map<string, number[]>();
+  const scoresByColor = new Map<string, Float64Array>();
   return ({ query, colors, families }: GalleryFilters) => {
     const text = normalizeTitle(query);
-    const candidates = text ? search.search(text).map(({ id }) => id as number) : allIds;
+    const candidates = text ? searchText(text) : allIds;
     const familyMatches = families.length
       ? candidates.filter(id => families.every(family => entries[id][5].includes(family)))
       : candidates;
 
-    // Keep scores for the active colors so adding a color only scores the new one.
-    for (const hex of scoresByColor.keys()) {
-      if (!colors.includes(hex)) scoresByColor.delete(hex);
-    }
+    // Keep the recent colors across Clear and Back, within a fixed memory budget.
     const targets = colors.flatMap(hex => {
-      const target = toOKLab(hex);
+      const target = oklab(hex);
       if (!target) return [];
-      const scores = scoresByColor.get(hex) ?? [];
+      const scores = scoresByColor.get(hex) ?? new Float64Array(entries.length).fill(-1);
+      scoresByColor.delete(hex);
       scoresByColor.set(hex, scores);
+      if (scoresByColor.size > 2 * maxGalleryColors) {
+        const oldest = scoresByColor.keys().next();
+        if (!oldest.done) scoresByColor.delete(oldest.value);
+      }
       return [{ target, scores }];
     });
     if (!targets.length) return familyMatches.map(id => entries[id]);
 
-    const matches: { entry: GalleryEntry; score: number }[] = [];
-    for (const id of familyMatches) {
-      const entry = entries[id];
-      let score = 0;
-      for (const { target, scores } of targets) {
-        const match = scores[id] ?? (scores[id] = colorScore(entry[4], target));
-        if (!match) {
-          score = 0;
-          break;
+    const totals = new Float64Array(entries.length);
+    let matching = familyMatches;
+    for (const { target, scores } of targets) {
+      const next: number[] = [];
+      for (let i = 0; i < matching.length; i++) {
+        const id = matching[i];
+        let score = scores[id];
+        if (score < 0) {
+          score = scorePalette(entries[id][4], target, limits.galleryDistance);
+          scores[id] = score;
         }
-        score += match;
+        if (score > 0) {
+          totals[id] += score;
+          next.push(id);
+        }
       }
-      if (score > 0) matches.push({ entry, score });
+      matching = next;
     }
-    return matches.sort((a, b) => b.score - a.score).map(({ entry }) => entry);
+    return matching.sort((a, b) => totals[b] - totals[a]).map(id => entries[id]);
   };
 }

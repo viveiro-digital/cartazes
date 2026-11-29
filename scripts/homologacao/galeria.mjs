@@ -175,14 +175,11 @@ try {
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
 
   const color = page.getByLabel('Escolher cor', { exact: true });
-  const addColor = page.getByRole('button', { name: 'Adicionar cor' });
   await color.fill("#000000");
-  await addColor.click();
   await waitForCount(page, 1);
   assert.match(await page.locator(".gallery a").first().innerText(), /Pixote/);
-  await page.getByRole('button', { name: 'Remover #000000' }).click();
+  await page.getByRole('button', { name: 'Remover cor preto, #000000' }).click();
   await color.fill("#c21825");
-  await addColor.click();
   await waitForCount(page, 2);
   assert.deepEqual(await page.locator('.gallery a').allTextContents(), ['Canção Vermelha (2026)', 'Janela Rubra (2026)']);
   const red = page.getByRole('button', { name: 'Vermelho', exact: true });

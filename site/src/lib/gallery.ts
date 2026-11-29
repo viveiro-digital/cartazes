@@ -20,12 +20,12 @@ const familyBySlug = new Map(Object.entries(familySlugs).map(([family, slug]) =>
 export function readGalleryFilters(params: URLSearchParams): GalleryFilters {
   const colors = new Set<string>();
   const families = new Set<ColorFamily>();
-  for (const value of params.get('cor')?.split(',') ?? []) {
+  for (const value of params.getAll('cor').flatMap(value => value.split(','))) {
     const hex = galleryColorHex.exec(value)?.[1];
     if (hex) colors.add(`#${hex.toLowerCase()}`);
     if (colors.size === maxGalleryColors) break;
   }
-  for (const value of params.get('familia')?.split(',') ?? []) {
+  for (const value of params.getAll('familia').flatMap(value => value.split(','))) {
     if (colors.size + families.size === maxGalleryColors) break;
     const family = familyBySlug.get(value) ?? (Object.hasOwn(familySlugs, value) ? value as ColorFamily : undefined);
     if (family) families.add(family);

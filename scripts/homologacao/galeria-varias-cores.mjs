@@ -24,10 +24,9 @@ try {
   const status = text => page.getByRole('status').filter({ hasText: text }).waitFor();
   const titles = () => page.locator('.gallery a').allTextContents();
   const URLAt = path => new URL(path, SITE_URL).href;
-  const add = async hex => {
-    await picker.fill(hex);
-    await button('Adicionar cor').press('Enter');
-  };
+  const add = hex => picker.fill(hex);
+  const redTag = 'Remover cor vermelho, #e63b2e';
+  const blackTag = 'Remover cor cinza, #1f1f1f';
   const solo = ['Canção Vermelha (2026)'];
   const red = ['Janela Rubra (2026)', ...solo];
   const index = await (await context.request.get(URLAt('/gallery-index.json'))).json();
@@ -42,6 +41,11 @@ try {
   await status(/^2 cartazes$/);
   assert.deepEqual(await titles(), red);
   assert.equal(page.url(), URLAt('/?cor=e63b2e'));
+  const swatch = button(redTag).locator('.color-swatch');
+  assert.equal(await swatch.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(230, 59, 46)');
+  assert.equal(await swatch.getAttribute('aria-hidden'), 'true');
+  await button('Adicionar cor').press('Enter');
+  await page.locator('[data-color-feedback]').filter({ hasText: 'Essa cor já está selecionada.' }).waitFor();
   await screenshot('02-recuperacao');
 
   await add('#1f1f1f');
@@ -57,17 +61,22 @@ try {
   assert.equal(await tags.getByRole('listitem').count(), 3);
   assert.equal(await button('Adicionar cor').getAttribute('aria-disabled'), 'true');
   await button('Preto').press('Space');
-  await button('Adicionar cor').press('Enter');
+  await picker.fill('#276ba6');
+  await page.locator('[data-color-feedback]').filter({ hasText: 'Remova uma cor para adicionar outra.' }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('cor'), 'e63b2e,1f1f1f');
   assert.equal(new URL(page.url()).searchParams.get('familia'), 'vermelho');
   const accessibility = await tags.ariaSnapshot();
-  for (const label of ['#e63b2e', '#1f1f1f', 'Vermelho']) assert.ok(accessibility.includes(`Remover ${label}`));
+  for (const label of [redTag, blackTag, 'Remover Vermelho']) assert.ok(accessibility.includes(label));
   await writeFile(join(OUT, 'arvore-acessivel.txt'), accessibility + '\n');
   await screenshot('03-tres-etiquetas');
 
-  await button('Remover #1f1f1f').focus();
+  const query = page.getByRole('searchbox');
+  await query.fill('Rascunho de busca');
+  await button(blackTag).focus();
   await page.keyboard.press('Enter');
   await status(/^2 cartazes$/);
   assert.equal(page.url(), URLAt('/?cor=e63b2e&familia=vermelho'));
+  assert.equal(await query.inputValue(), 'Rascunho de busca');
   assert.deepEqual(await titles(), red);
   assert.ok(await button('Remover Vermelho').evaluate(node => document.activeElement === node));
   await page.goBack();
@@ -120,7 +129,7 @@ try {
         throw new Error('O terceiro filtro não apresentou o lote e a contagem esperados.');
       }
       samples.push(elapsed);
-      document.querySelector('[aria-label="Remover #d1ad95"]').click();
+      document.querySelector('[data-selected-colors] li:last-child button').click();
       await afterPaint();
     }
     return samples;

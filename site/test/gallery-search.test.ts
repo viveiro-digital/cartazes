@@ -30,6 +30,7 @@ test('o seletor soma quantidade × proximidade abaixo do corte e exige pelo meno
   // O corte padrão vem de config/color.json (0,10, aprovado pela Luma).
   assert.ok(colorScore([[red[0] + .09, red[1], red[2], .8]], red) > 0);
   assert.equal(colorScore([[red[0] + .101, red[1], red[2], .8]], red), 0);
+  assert.equal(colorScore([[red[0] + .08, red[1] + .08, red[2], .8]], red), 0);
 });
 
 test('exige cada cor e cada Família e ordena pela soma das pontuações OKLab', () => {
@@ -48,4 +49,7 @@ test('exige cada cor e cada Família e ordena pela soma das pontuações OKLab',
   assert.deepEqual(ids({ ...both, colors: [] }), ['0000001', '0000002', '0000003']);
   assert.deepEqual(ids({ ...both, families: [] }), ['0000004', '0000002', '0000001']);
   assert.deepEqual(ids({ ...both, colors: [...both.colors, '#276ba6'] }), []);
+  // Candidates skipped while filtering by Family still have to be scored when that filter is removed.
+  assert.deepEqual(ids({ ...both, colors: [] }), ['0000001', '0000002', '0000003']);
+  assert.deepEqual(ids({ ...both, families: [] }), ['0000004', '0000002', '0000001']);
 });
