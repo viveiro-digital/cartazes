@@ -68,6 +68,10 @@ export function page(content: string, loggedIn = false) {
   .posters li { border-block-start: 1px solid; padding-block: .55rem; overflow-wrap: anywhere; }
   .posters li > * { display: block; }
   .meta { font-variant-numeric: tabular-nums; }
+  summary { padding-block: .6rem; cursor: pointer; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0 .75rem; margin-block: .25rem .75rem; }
+  .checks label { display: flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; margin: 0; font-weight: 400; }
+  .checks input { inline-size: 1.25rem; block-size: 1.25rem; min-block-size: 0; margin: 0; padding: 0; flex: none; accent-color: #000; }
   @media (min-width: 36rem) {
     .film-fields { grid-template-columns: minmax(0, 1fr) 8rem; }
     .film-fields .field:last-child { grid-column: 1 / -1; }
@@ -188,7 +192,7 @@ ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>
 <details>
 <summary>Corrigir Famílias de cor</summary>
 <form method="post" action="/cores/${escape(poster.reproduction_id)}">
-<fieldset><legend>Famílias de cor do cartaz</legend>
+<fieldset class="checks"><legend>Famílias de cor do cartaz</legend>
 ${Object.entries(colorFamilies).map(([key, label]) =>
   `<label><input type="checkbox" name="color_family" value="${key}"${color.color_families?.includes(key as keyof typeof colorFamilies) ? ' checked' : ''}> ${label}</label>`).join(' ')}
 </fieldset>
