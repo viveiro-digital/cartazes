@@ -41,6 +41,12 @@ export function page(content: string, loggedIn = false) {
   legend { padding: 0; font-size: 1.125rem; font-weight: 700; }
   .fields { display: grid; gap: 1rem; border-block-start: 1px solid; padding-block-start: .75rem; margin-block-start: .4rem; }
   .field { min-inline-size: 0; }
+  .lookup { margin-block-end: 1rem; }
+  .lookup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
+  .lookup-results li { margin-block: .65rem; overflow-wrap: anywhere; }
+  .lookup-results .meta { display: block; }
+  .lookup-results button { background: #fff; color: #000; text-align: start; }
+  [hidden] { display: none !important; }
   .image-choice { display: grid; gap: .65rem; }
   .image-choice .hint { overflow-wrap: anywhere; }
   .choice-divider { font-size: .9rem; font-weight: 600; }
@@ -67,6 +73,7 @@ export function page(content: string, loggedIn = false) {
   input::file-selector-button { font: inherit; min-block-size: 2.5rem; margin-inline-end: .5rem; border: 1px solid; background: #fff; color: #000; cursor: pointer; }
   button { min-block-size: 3rem; border: 1px solid #000; border-radius: 0; cursor: pointer; padding: .55rem .9rem; background: #000; color: #fff; font-weight: 700; }
   button:hover { background: #fff; color: #000; }
+  button:disabled { background: #fff; color: #000; border-style: dashed; cursor: default; }
   .logout button { background: #fff; color: #000; }
   .logout button:hover { background: #000; color: #fff; }
   :focus-visible { outline: 2px solid; outline-color: #000; outline-offset: 3px; }
@@ -192,12 +199,14 @@ interface EditorPageModel {
   token: string;
   form: Record<string, unknown>;
   errors: FormErrors;
-  saved: boolean;
+  saved: 'draft' | 'queued' | null;
   message: string;
+  existingFilm?: string;
   directUpload: boolean;
+  lookupEnabled: boolean;
 }
 
-export function editorPage({ posters, publication, token, form, errors, saved, message, directUpload }: EditorPageModel) {
+export function editorPage({ posters, publication, token, form, errors, saved, message, existingFilm, directUpload, lookupEnabled }: EditorPageModel) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
   const reselectFile = Boolean((firstError || message) && (form.image_file instanceof File || form.upload_receipt));
   const field = formField(form, errors, message);
@@ -209,21 +218,44 @@ export function editorPage({ posters, publication, token, form, errors, saved, m
     }).format(new Date(lastPublishedAt))}</time>`
     : 'nenhuma';
   const count = new Intl.NumberFormat('pt-BR').format(awaiting);
+  const feedback = saved === 'draft' ? 'Rascunho salvo. Confira os dados que faltam na lista de cartazes.'
+    : 'Cartaz salvo na fila da próxima publicação.';
+  function posterStatus(poster: PosterRow) {
+    if (poster.year === null && !poster.has_directors) return 'Rascunho · faltam ano e direção';
+    if (poster.year === null) return 'Rascunho · falta o ano';
+    if (!poster.has_directors) return 'Rascunho · falta a direção';
+    if (poster.editorial_status === 'in_review') return 'Rascunho';
+    if (poster.image_status === 'error') return 'Erro na imagem';
+    if (poster.publication_blocked) return 'Publicação bloqueada pela origem';
+    return poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação';
+  }
   return page(`<div class="editor">
 <div>
 <h1 id="new">Cadastrar cartaz</h1>
-${saved && !firstError && !message ? '<p class="notice" role="status" tabindex="-1" autofocus>Cartaz salvo na fila da próxima publicação.</p>' : ''}
+${saved && !firstError && !message ? `<p class="notice" role="status" tabindex="-1" autofocus>${feedback}</p>` : ''}
 <div class="publication">
 <p class="meta">Pré-lançamento. Última publicação: ${lastPublication}</p>
 <a class="queue-link" href="#fila">${count} ${awaiting === 1 ? 'cartaz aguardando publicação' : 'cartazes aguardando publicação'}</a>
 </div>
-${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : ''}
+${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)}${existingFilm
+  ? ` <a href="/filmes/${escape(existingFilm)}">Abrir a ficha existente</a>.` : ''}</p>` : ''}
+${lookupEnabled ? `<div class="lookup">
+<form id="lookup-search" role="search" hidden>
+<label for="lookup-query">Buscar filme na Base de apoio</label>
+<input id="lookup-query" type="search" maxlength="300" autocomplete="off">
+<div class="lookup-actions"><button type="submit">Buscar</button>
+<button type="button" id="lookup-manual">Não encontrei</button></div>
+</form>
+<p id="lookup-status" role="status">${form.lookup_reference ? 'Filme selecionado da ANCINE.' : ''}</p>
+<ol id="lookup-results" class="lookup-results"></ol>
+</div>` : ''}
 <form id="poster-form" aria-labelledby="new" action="/cartazes/${escape(token)}" method="post" enctype="multipart/form-data" autocomplete="off">
 ${directUpload ? '<input type="hidden" name="upload_receipt">' : ''}
-<fieldset><legend>Filme</legend><div class="fields film-fields">
+${lookupEnabled ? `<input type="hidden" name="lookup_reference" value="${escape(form.lookup_reference)}">` : ''}
+<fieldset id="film-fields"><legend>Filme</legend><div class="fields film-fields">
 ${field('title', 'Título do filme', 'required maxlength="300"')}
-${field('year', 'Ano', 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}
-${field('directors', 'Direção', 'required maxlength="500" rows="2"', 'Um nome por linha.', true)}
+${field('year', 'Ano', `${form.lookup_reference && !form.year ? '' : 'required'} inputmode="numeric" pattern="[0-9]{4}" maxlength="4"`)}
+${field('directors', 'Direção', `${form.lookup_reference && !form.directors ? '' : 'required'} maxlength="500" rows="2"`, 'Um nome por linha.', true)}
 </div></fieldset>
 <fieldset><legend>Imagem</legend><div class="fields">
 <div class="image-choice">
@@ -250,19 +282,27 @@ ${designControls(field)}
 ${directUpload ? '<p id="upload-status" role="status"></p>' : ''}
 </form>
 ${directUpload ? '<script src="/envio.js" defer></script>' : ''}
+${lookupEnabled ? '<script src="/busca.js" defer></script>' : ''}
 </div>
 <aside class="queue" aria-labelledby="fila">
-<h2 id="fila" tabindex="-1">Fila de publicação</h2>
+<h2 id="fila" tabindex="-1">Cartazes cadastrados</h2>
 <a class="queue-link" href="/notas-de-design">Notas de design</a>
 ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => `<li>
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
-<span class="meta">${poster.image_status === 'error' ? 'Erro na imagem' :
-  poster.publication_blocked ? 'Publicação bloqueada pela origem' :
-  poster.image_status === 'ready' && !poster.awaiting ? 'Publicado' : 'Aguardando publicação'}</span>
+<span class="meta">${posterStatus(poster)}</span>
 <a class="meta" href="/design/${escape(poster.id)}">Editar design de ${escape(poster.title)}</a>
 ${poster.image_error ? `<span class="error">${escape(poster.image_error)}</span>` : ''}
 </li>`).join('')}</ul>` : '<p class="empty">Nenhum cartaz cadastrado. Os cartazes salvos aparecem aqui.</p>'}
 </aside>
 </div>`, true);
+}
+
+export function filmPage(film: { title: string; year: number | null; directors: string; cpb: string | null; caption: string | null }) {
+  const directors: string[] = JSON.parse(film.directors);
+  return page(`<p><a href="/">Voltar ao editor</a></p>
+<h1>${escape(film.title)}</h1>
+<p>${escape(film.year ?? 'Ano não registrado')} · ${escape(directors.join(', ') || 'Direção não registrada')}</p>
+${film.cpb ? `<p>CPB (ANCINE) <code>${escape(film.cpb)}</code></p>` : ''}
+${film.caption ? `<p>${escape(film.caption)}</p>` : ''}`, true);
 }

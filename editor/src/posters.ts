@@ -6,17 +6,20 @@ import { designInput } from './design.ts';
 import type { Env } from './env.ts';
 import { pagePolicy, redirect, respond } from './http.ts';
 import { boundedForm, maxImageBytes, maxMetadataBytes, posterSchema, uploadSizeSchema, validationPortuguese } from './input.ts';
+import { readLookupRecord } from './lookup.ts';
 import { editorPublicationStatus } from './publication.ts';
 import { editorPage } from './view.ts';
 
 function editorResponse(request: Request, env: Env, session: string, origin: string | null) {
-  const saved = new URL(request.url).searchParams.get('salvo') === '1';
-  const headers: Record<string, string> = origin ? { 'Content-Security-Policy': `${pagePolicy}; connect-src 'self' ${origin}` } : {};
+  const saved = new URL(request.url).searchParams.get('salvo');
+  const connect = origin ? `'self' ${origin}` : "'self'";
+  const headers = { 'Content-Security-Policy': `${pagePolicy}; connect-src ${connect}` };
   return async (
     data: Record<string, unknown> = {},
     errors: Record<string, string[]> = {},
     status = 200,
     message = '',
+    existingFilm = '',
   ) => {
     const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), sessionSeconds);
     const [posters, publication] = await Promise.all([listPosters(env.DB), editorPublicationStatus(env.DB)]);
@@ -26,9 +29,11 @@ function editorResponse(request: Request, env: Env, session: string, origin: str
       token,
       form: data,
       errors,
-      saved,
+      saved: saved === 'rascunho' ? 'draft' : saved === '1' ? 'queued' : null,
       message,
+      existingFilm,
       directUpload: Boolean(origin),
+      lookupEnabled: Boolean(env.LOOKUP),
     });
     return respond(html, status, headers);
   };
@@ -70,6 +75,17 @@ export async function submitPoster(request: Request, env: Env, session: string, 
   if (!result.success || Object.keys(design.errors).length) {
     return render(data, { ...(!result.success && result.error.flatten().fieldErrors), ...design.errors }, 422);
   }
+  const reference = result.data.lookup_reference;
+  const lookup = reference ? await readLookupRecord(env.LOOKUP, reference) : null;
+  if (reference && !lookup) {
+    return render({ ...data, lookup_reference: '' }, {}, 422, 'Busque e selecione o filme novamente ou cadastre manualmente.');
+  }
+  if (lookup && lookup.year !== null && result.data.year === null) {
+    return render(data, { year: ['Informe um ano com quatro dígitos.'] }, 422);
+  }
+  if (lookup?.directors.length && !result.data.directors.length) {
+    return render(data, { directors: ['Informe a direção do filme.'] }, 422);
+  }
 
   if (origin && result.data.image_file) return render(data, { image_file: ['Envie o arquivo pelo formulário do editor.'] }, 422);
   let staged: ArrayBuffer | undefined;
@@ -79,7 +95,12 @@ export async function submitPoster(request: Request, env: Env, session: string, 
     if (!bytes) return render(data, { image_file: ['Selecione e envie novamente uma imagem de até 10 MiB.'] }, 422);
     staged = bytes;
   }
-  const error = await savePoster(env.DB, env.MASTERS, id, result.data, design.json, staged);
-  if (error) return render(data, { image_file: [error] }, 422);
-  return redirect('/?salvo=1');
+  const saved = await savePoster(env.DB, env.MASTERS, id, result.data, design.json, staged, lookup);
+  if (typeof saved === 'string') return render(data, { image_file: [saved] }, 422);
+  if (saved?.existing) {
+    // Nada é gravado: o formulário volta com o que a Giu digitou e o link para a ficha.
+    return render(data, {}, 409, 'Este filme já está no acervo. Nada foi salvo; os dados que você digitou continuam abaixo.',
+      saved.existing);
+  }
+  return redirect(saved?.draft ? '/?salvo=rascunho' : '/?salvo=1');
 }

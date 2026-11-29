@@ -4,6 +4,7 @@ import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import type { Snapshot } from '@cartazes/publication';
@@ -62,7 +63,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     TURNSTILE_SECRET_KEY: 'synthetic-secret-key',
     PUBLICATION_TOKEN: 'synthetic-publication-token-for-tests',
   };
-  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql', '0004_publication.sql', '0005_publication_provenance.sql']) {
+  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql',
+    '0004_publication.sql', '0005_publication_provenance.sql', '0006_external_ids.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
@@ -364,6 +366,104 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   misuse.set('token', (await getDesign()).match(/name="token" value="([^"]+)"/)![1]);
   misuse.set('technique', 'xilogravura');
   assert.equal((await postEncoded(misuse)).status, 422);
+  const lookupEnv = { ...env, LOOKUP_WRITE_ENV: 'test', LOOKUP_UPLOAD_TOKEN: 'synthetic-lookup-token-for-testing',
+    PUBLICATION_TOKEN: 'synthetic-publication-token-for-testing' };
+  const lookupRecord = {
+    key: 'ancine:B0300003200000', title: 'Sinal de Água', title_normalized: 'sinal de agua',
+    title_source: 'ancine', year: null, directors: [], countries: ['AR', 'BR'],
+    work_type: 'fiction', runtime_min: 12, ids: { ancine: 'B0300003200000' }, poster_suggestions: [],
+  };
+  const records = JSON.stringify([lookupRecord]);
+  const gzip = gzipSync(records);
+  const version = createHash('sha256').update(records).digest('hex');
+  const putLookup = (body: Buffer, bindings = lookupEnv, authorized = true, target = version) => worker.fetch(
+    new Request(`${origin}/api/lookup/${target}`, {
+      method: 'PUT', body: new Uint8Array(body),
+      headers: authorized ? { Authorization: `Bearer ${lookupEnv.LOOKUP_UPLOAD_TOKEN}` } : {},
+    }), bindings);
+  assert.equal((await putLookup(gzip, { ...lookupEnv, LOOKUP_WRITE_ENV: 'production' })).status, 404);
+  assert.equal((await putLookup(gzip, lookupEnv, false)).status, 401);
+  assert.equal((await putLookup(gzip, lookupEnv, true, '0'.repeat(64))).status, 422);
+  assert.equal((await putLookup(Buffer.from([0x1f, 0x8b]))).status, 422);
+  assert.equal((await putLookup(gzipSync(Buffer.alloc(16 * 1024 * 1024 + 1)))).status, 422);
+  assert.equal(await env.LOOKUP!.head('current'), null);
+  assert.equal((await putLookup(gzip)).status, 204);
+  assert.equal((await worker.fetch(new Request(origin + '/base-de-apoio'), lookupEnv)).status, 303);
+  const loadLookup = await worker.fetch(new Request(origin + '/base-de-apoio', { headers: { Cookie: cookie } }), lookupEnv);
+  assert.equal(loadLookup.headers.get('X-Lookup-Version'), version);
+  assert.deepEqual(Buffer.from(await loadLookup.arrayBuffer()), gzip);
+  upload.set('title', lookupRecord.title);
+  upload.set('year', '');
+  upload.set('directors', '');
+  const lookupAction = await action();
+  const noSelection = await post(lookupAction, upload, lookupEnv);
+  assert.equal(noSelection.status, 422);
+  upload.set('lookup_reference', `${version}:2:${Buffer.byteLength(records) - 3}`);
+  assert.equal((await post(lookupAction, upload, lookupEnv)).status, 422);
+  upload.set('lookup_reference', `${version}:1:${Buffer.byteLength(records) - 2}`);
+  const draft = await post(lookupAction, upload, lookupEnv);
+  assert.equal(draft.headers.get('Location'), '/?salvo=rascunho');
+  assert.equal((await post(lookupAction, upload, lookupEnv)).headers.get('Location'), '/?salvo=rascunho');
+  const draftPage = await worker.fetch(new Request(origin + '/?salvo=rascunho', { headers: { Cookie: cookie } }), lookupEnv);
+  assert.match(await draftPage.text(), /Rascunho salvo[\s\S]*Rascunho · faltam ano e direção/);
+  const linkage = await env.DB.prepare('SELECT film_id, external_id, snapshot FROM external_ids')
+    .first<{ film_id: string; external_id: string; snapshot: string }>();
+  assert.equal(linkage?.external_id, lookupRecord.ids.ancine);
+  assert.deepEqual(JSON.parse(linkage!.snapshot), lookupRecord);
+  const draftPoster = await env.DB.prepare(
+    'SELECT id, editorial_status FROM posters WHERE film_id = ?',
+  ).bind(linkage!.film_id).first<{ id: string; editorial_status: string }>();
+  assert.equal(draftPoster?.editorial_status, 'in_review');
+  const pubStatus = await (await api('status')).json() as {
+    pending: { title: string }[]; readyItems: { title: string }[];
+  };
+  assert.ok(![...pubStatus.pending, ...pubStatus.readyItems].some(item => item.title === lookupRecord.title));
+  await env.DB.prepare("UPDATE reproductions SET image_status = 'ready' WHERE poster_id = ?").bind(draftPoster!.id).run();
+  await env.DB.prepare("UPDATE posters SET editorial_status = 'published' WHERE id = ?").bind(draftPoster!.id).run();
+  const draftSnapshot = await (await api('snapshot')).json() as {
+    archive: { films: { id: string }[]; posters: { id: string }[]; external_ids: { film_id: string }[] };
+  };
+  assert.ok(!draftSnapshot.archive.films.some(film => film.id === linkage!.film_id));
+  assert.ok(!draftSnapshot.archive.posters.some(poster => poster.id === draftPoster!.id));
+  assert.ok(!draftSnapshot.archive.external_ids.some(record => record.film_id === linkage!.film_id));
+  const ficha = `/filmes/${linkage!.film_id}`;
+  // O vínculo só aparece no envio: nada é gravado e o formulário volta com os dados e o link para a ficha.
+  const filmsBefore = await env.DB.prepare('SELECT count(*) AS n FROM films').first<{ n: number }>();
+  upload.set('caption', 'Legenda que a Giu digitou.');
+  upload.set('alt_text', 'Descrição que a Giu digitou.');
+  upload.set('image_url', 'https://example.test/cartaz-ja-no-acervo.png');
+  const alreadyLinked = await post(await action(), upload, lookupEnv);
+  assert.equal(alreadyLinked.status, 409);
+  const alreadyLinkedHtml = await alreadyLinked.text();
+  assert.match(alreadyLinkedHtml, /Este filme já está no acervo\. Nada foi salvo[^<]*<a href="\/filmes\/[0-9A-Z]{26}">Abrir a ficha existente<\/a>/);
+  assert.ok(alreadyLinkedHtml.includes(`href="${ficha}"`));
+  assert.match(alreadyLinkedHtml, /<textarea id="caption"[^>]*>\nLegenda que a Giu digitou\.<\/textarea>/);
+  assert.match(alreadyLinkedHtml, /<textarea id="alt_text"[^>]*>\nDescrição que a Giu digitou\.<\/textarea>/);
+  assert.match(alreadyLinkedHtml, /id="image_url"[^>]*value="https:\/\/example\.test\/cartaz-ja-no-acervo\.png"/);
+  assert.match(alreadyLinkedHtml, /name="lookup_reference" value="[0-9a-f]{64}:1:\d+"/);
+  assert.deepEqual(await env.DB.prepare('SELECT count(*) AS n FROM films').first(), filmsBefore);
+  assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM posters WHERE caption = ?')
+    .bind('Legenda que a Giu digitou.').first<{ n: number }>())?.n, 0);
+  const fichaResponse = await worker.fetch(new Request(origin + ficha, { headers: { Cookie: cookie } }), lookupEnv);
+  assert.match(await fichaResponse.text(), /CPB \(ANCINE\) <code>B0300003200000<\/code>/);
+  assert.equal((await putLookup(gzip)).status, 204);
+  const alternateGzip = Buffer.from(gzip);
+  alternateGzip[9] ^= 1; // Identical JSON with a different gzip header.
+  assert.equal((await putLookup(alternateGzip)).status, 409);
+  assert.deepEqual(await env.DB.prepare("SELECT year, year_kind, directors FROM films WHERE id = ?")
+    .bind(linkage!.film_id).first(), { year: null, year_kind: 'unknown', directors: '[]' });
+  assert.deepEqual(await env.DB.prepare('SELECT film_id, external_id, snapshot FROM external_ids').first(), linkage);
+  const legacyId = '01K00000000000000000000000';
+  await env.DB.prepare("INSERT INTO films (id, public_id, title, title_normalized, year) VALUES (?, ?, ?, ?, ?)")
+    .bind(legacyId, 'legacy1', 'Bufo & Spallanzani', 'bufo spallanzani', 2001).run();
+  const matches = await worker.fetch(new Request(origin + '/base-de-apoio/vinculos', {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie },
+    body: JSON.stringify([{ ids: { ancine: 'B0001234567890' }, title_normalized: 'bufo e spallanzani', year: 2001 }]),
+  }), lookupEnv);
+  assert.deepEqual(await matches.json(), [legacyId]);
+  upload.delete('lookup_reference');
+  upload.set('year', '2024');
+  upload.set('directors', 'ANA LUZ');
 
   const before = verification.mock.callCount();
   for (let attempt = 1; attempt <= 20; attempt++) {

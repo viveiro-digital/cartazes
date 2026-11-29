@@ -15,11 +15,12 @@ function optionalUrl(message: string) {
 }
 
 export const posterSchema = z.object({
+  lookup_reference: z.string().max(100).default(''),
   title: z.string().trim().min(1, 'Informe o título do filme.').max(300),
-  year: z.string().regex(/^\d{4}$/, 'Informe um ano com quatro dígitos.')
-    .transform(Number).pipe(z.number().min(1000, 'Informe um ano válido.').max(9999)),
-  directors: z.string().max(500).transform(value => value.split('\n').map(name => name.trim()).filter(Boolean))
-    .pipe(z.array(z.string()).min(1, 'Informe a direção do filme.')),
+  year: z.union([z.literal('').transform(() => null),
+    z.string().regex(/^\d{4}$/, 'Informe um ano com quatro dígitos.')
+      .transform(Number).pipe(z.number().min(1000, 'Informe um ano válido.').max(9999))]),
+  directors: z.string().max(500).transform(value => value.split('\n').map(name => name.trim()).filter(Boolean)),
   image_file: z.file().max(maxImageBytes, 'Escolha um arquivo de até 10 MiB.').optional(),
   upload_receipt: z.string().max(150).default(''),
   image_url: optionalUrl('Informe um endereço HTTPS válido.'),
@@ -30,6 +31,12 @@ export const posterSchema = z.object({
   caption: z.string().trim().min(1, 'Escreva a legenda para marcar para publicação.').max(1000),
   alt_text: z.string().trim().min(1, 'Escreva a descrição visual para marcar para publicação.').max(1000),
 }).superRefine((input, ctx) => {
+  if (!input.lookup_reference && input.year === null) {
+    ctx.addIssue({ code: 'custom', path: ['year'], message: 'Informe um ano com quatro dígitos.' });
+  }
+  if (!input.lookup_reference && !input.directors.length) {
+    ctx.addIssue({ code: 'custom', path: ['directors'], message: 'Informe a direção do filme.' });
+  }
   const file = Boolean(input.image_file || input.upload_receipt);
   if (file === Boolean(input.image_url) || (input.image_file && input.upload_receipt)) {
     ctx.addIssue({ code: 'custom', path: ['image_url'], message: 'Escolha um arquivo ou informe um link, preenchendo apenas uma opção.' });
@@ -53,7 +60,7 @@ export function imageType(bytes: Uint8Array) {
   return null;
 }
 
-export async function boundedBytes(request: Request, limit: number) {
+export async function boundedBytes(request: Request | Response, limit: number) {
   if (Number(request.headers.get('Content-Length')) > limit || !request.body) return null;
 
   const reader = request.body.getReader();

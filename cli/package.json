@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@cartazes/lookup": "workspace:*",
     "@cartazes/publication": "workspace:*",
     "ipaddr.js": "2.5.0",
     "sharp": "0.35.5",

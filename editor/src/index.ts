@@ -1,6 +1,8 @@
 import { editPosterDesign, showDesignNotes } from './design.ts';
 import type { Env } from './env.ts';
 import { redirect, respond } from './http.ts';
+import { lookupMatches, lookupUpload, readLookup, showFilm } from './lookup.ts';
+import { lookupScript } from './lookup-client.ts';
 import { authorizePosterUpload, showEditor, submitPoster } from './posters.ts';
 import { publicationApi } from './publication.ts';
 import { login, logout, readSession, showLogin } from './session.ts';
@@ -14,6 +16,7 @@ async function handle(request: Request, env: Env) {
   if (path.startsWith('/api/publication/')) {
     return publicationApi(request, env, path.slice('/api/publication'.length));
   }
+  if (path.startsWith('/api/lookup/')) return lookupUpload(request, env);
 
   if (method !== 'GET' && request.headers.get('Origin') !== origin) {
     return respond('Origem da requisição recusada.', 403);
@@ -26,6 +29,8 @@ async function handle(request: Request, env: Env) {
         return showLogin(env);
       case '/envio.js':
         return respond(directUploadScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+      case '/busca.js':
+        return respond(lookupScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
     }
   }
   if (method === 'POST' && path === '/entrar') return login(request, env);
@@ -38,6 +43,10 @@ async function handle(request: Request, env: Env) {
   const designId = /^\/design\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
   if (designId && (method === 'GET' || method === 'POST')) return editPosterDesign(request, env, session, designId);
   if (method === 'POST' && path === '/sair') return logout(env, session);
+  if (method === 'GET' && path === '/base-de-apoio') return readLookup(env);
+  if (method === 'POST' && path === '/base-de-apoio/vinculos') return lookupMatches(request, env.DB);
+  const filmId = /^\/filmes\/([0-9A-HJKMNP-TV-Z]{26})$/.exec(path)?.[1];
+  if (method === 'GET' && filmId) return showFilm(env.DB, filmId);
   if (method === 'POST' && path.startsWith('/cartazes/')) {
     const [token, action, extra] = path.slice('/cartazes/'.length).split('/');
     if (action === undefined) return submitPoster(request, env, session, token);
