@@ -1,0 +1,113 @@
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:38:22 [types] Generated 34ms
+17:38:22 [build] output: "static"
+17:38:22 [build] mode: "static"
+17:38:22 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:38:22 [build] Collecting build info...
+17:38:22 [build] ✓ Completed in 52ms.
+17:38:22 [build] Building static entrypoints...
+17:38:23 [vite] ✓ built in 145ms
+17:38:23 [vite] ✓ built in 10ms
+17:38:23 [build] Rearranging server assets...
+
+ generating static routes 
+17:38:23   ├─ /404.html (+7ms) 
+17:38:23   ├─ /filmes/copia-compartilhada-2001/index.html (+6ms) 
+17:38:23   ├─ /filmes/matriz-exclusiva-2001/index.html (+1ms) 
+17:38:23   ├─ /filmes/o-sinal-de-papel-2001/index.html (+1ms) 
+17:38:23   ├─ /sitemap.xml (+2ms) 
+17:38:23   ├─ /sobre/index.html (+1ms) 
+17:38:23   ├─ /index.html (+2ms) 
+17:38:23 ✓ Completed in 33ms.
+
+17:38:23 [build] ✓ Completed in 214ms.
+17:38:23 [build] 6 page(s) built in 269ms
+17:38:23 [build] Complete!
+Publicação concluída · 3 imagens prontas · 0 com erro · 0 para tentar novamente.
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:38:28 [types] Generated 24ms
+17:38:28 [build] output: "static"
+17:38:28 [build] mode: "static"
+17:38:28 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:38:28 [build] Collecting build info...
+17:38:28 [build] ✓ Completed in 41ms.
+17:38:28 [build] Building static entrypoints...
+17:38:28 [vite] ✓ built in 90ms
+17:38:28 [vite] ✓ built in 8ms
+17:38:28 [build] Rearranging server assets...
+
+ generating static routes 
+17:38:28   ├─ /404.html (+7ms) 
+17:38:28   ├─ /filmes/copia-compartilhada-2001/index.html (+7ms) 
+17:38:28   ├─ /filmes/matriz-exclusiva-2001/index.html (+1ms) 
+17:38:28   ├─ /filmes/o-sinal-de-papel-2001/index.html (+1ms) 
+17:38:28   ├─ /sitemap.xml (+2ms) 
+17:38:28   ├─ /sobre/index.html (+1ms) 
+17:38:28   ├─ /index.html (+2ms) 
+17:38:28 ✓ Completed in 33ms.
+
+17:38:28 [build] ✓ Completed in 157ms.
+17:38:28 [build] 6 page(s) built in 201ms
+17:38:28 [build] Complete!
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:38:31 [types] Generated 24ms
+17:38:31 [build] output: "static"
+17:38:31 [build] mode: "static"
+17:38:31 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:38:31 [build] Collecting build info...
+17:38:31 [build] ✓ Completed in 42ms.
+17:38:31 [build] Building static entrypoints...
+17:38:31 [vite] ✓ built in 313ms
+17:38:31 [vite] ✓ built in 118ms
+17:38:31 [build] Rearranging server assets...
+
+ generating static routes 
+17:38:31   ├─ /404.html (+19ms) 
+17:38:31   ├─ /filmes/copia-compartilhada-2001/index.html (+11ms) 
+17:38:31   ├─ /filmes/matriz-exclusiva-2001/index.html (+14ms) 
+17:38:31   ├─ /filmes/o-sinal-de-papel-2001/index.html (+4ms) 
+17:38:31   ├─ /sitemap.xml (+25ms) 
+17:38:31   ├─ /sobre/index.html (+9ms) 
+17:38:31   ├─ /index.html (+4ms) 
+17:38:31 ✓ Completed in 109ms.
+
+17:38:31 [build] ✓ Completed in 601ms.
+17:38:31 [build] 6 page(s) built in 648ms
+17:38:31 [build] Complete!
+Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.
+> @cartazes/site@0.0.0 build /Users/luma/orca/workspaces/cartazes/acervo-14/site
+> astro build
+
+17:38:33 [types] Generated 30ms
+17:38:33 [build] output: "static"
+17:38:33 [build] mode: "static"
+17:38:33 [build] directory: /Users/luma/orca/workspaces/cartazes/acervo-14/site/dist/
+17:38:33 [build] Collecting build info...
+17:38:33 [build] ✓ Completed in 52ms.
+17:38:33 [build] Building static entrypoints...
+17:38:33 [vite] ✓ built in 124ms
+17:38:33 [vite] ✓ built in 15ms
+17:38:33 [build] Rearranging server assets...
+
+ generating static routes 
+17:38:33   ├─ /404.html (+17ms) 
+17:38:33   ├─ /filmes/copia-compartilhada-2001/index.html (+8ms) 
+17:38:33   ├─ /filmes/matriz-exclusiva-2001/index.html (+3ms) 
+17:38:33   ├─ /filmes/o-sinal-de-papel-2001/index.html (+1ms) 
+17:38:33   ├─ /sitemap.xml (+4ms) 
+17:38:33   ├─ /sobre/index.html (+3ms) 
+17:38:33   ├─ /index.html (+2ms) 
+17:38:33 ✓ Completed in 56ms.
+
+17:38:33 [build] ✓ Completed in 241ms.
+17:38:33 [build] 6 page(s) built in 299ms
+17:38:33 [build] Complete!
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
+OK: direitos, teclado, celular, contato, retirada, cache, compartilhamento, export e Matriz no HD, Mac e R2.
