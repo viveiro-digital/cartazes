@@ -1,0 +1,72 @@
+{
+  browser: '158.0.8127.37',
+  profile: 'Playwright Pixel 5, Chromium com CPU 4× mais lenta, rede local',
+  viewport: { width: 393, height: 727 },
+  deviceScaleFactor: 2.75,
+  entries: 500,
+  index: { raw: 155418, gzip: 38253 },
+  cards: { raw: 422922, gzip: 156141 },
+  cold: [
+    {
+      controlsReadyMs: 166.7,
+      firstResultMs: 70.2,
+      longTasksMs: [],
+      requests: [Array],
+      shell: [Array]
+    },
+    {
+      controlsReadyMs: 212.1,
+      firstResultMs: 83.8,
+      longTasksMs: [],
+      requests: [Array],
+      shell: [Array]
+    },
+    {
+      controlsReadyMs: 132.5,
+      firstResultMs: 66.3,
+      longTasksMs: [],
+      requests: [Array],
+      shell: [Array]
+    },
+    {
+      controlsReadyMs: 129.9,
+      firstResultMs: 84.4,
+      longTasksMs: [],
+      requests: [Array],
+      shell: [Array]
+    },
+    {
+      controlsReadyMs: 130.9,
+      firstResultMs: 123.7,
+      longTasksMs: [],
+      requests: [Array],
+      shell: [Array]
+    }
+  ],
+  initialCards: 12,
+  batchSize: 48,
+  color: {
+    samplesMs: [
+      33.1, 30.1, 32.2, 34.6,
+      35.7, 30.4, 30.2,   36,
+      31.4, 32.4, 31.5, 33.4,
+      33.6, 49.2, 30.6, 31.3,
+      36.2, 31.4, 34.3, 33.3
+    ],
+    medianMs: 32.8,
+    p95Ms: 36.2,
+    maxMs: 49.2
+  },
+  search: {
+    samplesMs: [
+      33.6, 35.3, 33.7, 35.2,
+      36.1, 35.3, 34.8, 37.3,
+      36.7, 31.2, 33.4, 30.7,
+      32.3, 31.3, 33.7, 36.2,
+      36.6, 34.4, 35.7, 35.7
+    ],
+    medianMs: 35,
+    p95Ms: 36.7,
+    maxMs: 37.3
+  }
+}
