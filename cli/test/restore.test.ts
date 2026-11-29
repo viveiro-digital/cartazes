@@ -36,13 +36,14 @@ test('recupera o site e os Derivados com as mesmas URLs e bytes a partir do dump
   const { master, derivatives } = original;
   const archive: Archive = {
     films: [{ id: 'film', public_id: 'abc1234', slug: 'mare-de-papel', slug_history: '[]',
-      title: 'Maré de Papel', title_normalized: 'mare de papel', alt_titles: '[]', year_kind: 'unknown', directors: '[]', countries: '[]' }],
+      title: 'Maré de Papel', title_normalized: 'mare de papel', alt_titles: '[]', year: 2026, year_kind: 'release', directors: JSON.stringify(['Giu Teste']), countries: '[]' }],
     posters: [{ id: 'poster', film_id: 'film', is_primary: 1, designation: 'release', caption: 'Cartaz sintético',
       alt_text: 'Retângulo azul', rights_statement: 'copyright_not_evaluated', design: '{}',
       editorial_status: 'published', is_test: 1, created_at: '2026-11-29' }],
     reproductions: [{ id: 'reproduction', poster_id: 'poster', is_displayed: 1, image_status: 'ready',
       master: JSON.stringify(master), derivatives: JSON.stringify(derivatives.map(item => item.derivative)), color: '{}' }],
     sources: [],
+    external_ids: [],
   };
 
   const dump = join(root, 'archive.sql');
