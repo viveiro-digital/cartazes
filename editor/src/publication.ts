@@ -81,11 +81,20 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     sources: `NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
     credits: `poster_id IN (${publishable})`,
-    agents: `id IN (SELECT agent_id FROM credits WHERE poster_id IN (${publishable}))`,
+    agents: `id IN (SELECT agent_id FROM credits WHERE agent_id IS NOT NULL AND poster_id IN (${publishable}))`,
     external_ids: `source = 'ancine' AND film_id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
   };
-  const [, ...results] = await db.batch<ArchiveRow>([
-    db.prepare(`UPDATE agents SET slug = slug_seed || '-' || public_id WHERE slug IS NULL AND ${scopes.agents}`),
+  const [, , ...results] = await db.batch<ArchiveRow>([
+    db.prepare(`UPDATE OR IGNORE agents SET slug = slug_seed WHERE slug IS NULL AND ${scopes.agents}`),
+    // Each fallback ends in its own public ID. Existing friendly slugs may still occupy that candidate.
+    db.prepare(`UPDATE agents SET slug = (
+      WITH RECURSIVE candidates(n, candidate) AS (
+        SELECT 1, slug_seed || '-' || public_id
+        UNION ALL SELECT n + 1, slug_seed || '-' || (n + 1) || '-' || public_id
+        FROM candidates WHERE EXISTS (SELECT 1 FROM agents AS taken WHERE taken.slug = candidate)
+      )
+      SELECT candidate FROM candidates ORDER BY n DESC LIMIT 1
+    ) WHERE slug IS NULL AND ${scopes.agents}`),
     ...tables.map(table => {
       if (table === 'collections') {
         return db.prepare(`SELECT id, public_id, slug, title, description,
@@ -99,7 +108,9 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
       UNION ALL SELECT id, revision ${changedCollections} ORDER BY id`),
     db.prepare(`SELECT f.public_id, 'poster' AS kind, f.slug, coalesce(p.withdrawal_published_at, ?) AS at
       FROM posters p JOIN films f ON f.id = p.film_id
-      WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL ORDER BY f.public_id`).bind(withdrawalDate),
+      WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
+      UNION ALL SELECT public_id, 'agent', slug, '' FROM agents WHERE slug IS NOT NULL AND NOT ${scopes.agents}
+      ORDER BY public_id`).bind(withdrawalDate),
     db.prepare(`SELECT p.id FROM posters p JOIN publication_queue q ON q.poster_id = p.id
       WHERE p.withdrawn_at IS NOT NULL ORDER BY p.id`),
   ]);

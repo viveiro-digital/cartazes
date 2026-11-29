@@ -1,5 +1,5 @@
 ---
-import { colorFamilies, creditRoles, creditCertainties } from '@cartazes/publication';
+import { colorFamilies, creditRoles, creditCertainties, unknownAuthorship } from '@cartazes/publication';
 import PosterImage from './PosterImage.astro';
 import { rightsStatement } from '@cartazes/publication/rights';
 import { designEntries, publicDesign, readDesign } from '@cartazes/publication/design';
@@ -27,12 +27,13 @@ const site = Astro.site;
 const title = film.year ? `${film.title} (${film.year})` : film.title;
 // Captions keep line breaks on the page; meta descriptions are a single line.
 const description = `Cartaz de ${title}. ${film.caption.replace(/\s+/g, ' ').trim()}`;
-const creators = film.credits.flatMap(({ agent, role }) =>
-  agent && role !== 'printer' ? [{
+const creatorAgents = new Map(film.credits.flatMap(({ agent, role }) =>
+  agent && role !== 'printer' ? [[agent.id, agent] as const] : []));
+const creators = [...creatorAgents.values()].map(agent => ({
     '@type': agent.kind === 'studio' ? 'Organization' : 'Person',
     '@id': site && new URL(permanentPath(agent.public_id), site).href,
     name: agent.name,
-  }] : []);
+  }));
 const structuredData = site && {
   '@context': 'https://schema.org',
   '@type': 'VisualArtwork',
@@ -95,7 +96,7 @@ const structuredData = site && {
       </dl>
       <section aria-labelledby="poster-credits">
         <h2 id="poster-credits">Créditos do Cartaz</h2>
-        {film.credits.every(credit => credit.role === 'printer') && <p>autoria não identificada</p>}
+        {unknownAuthorship(film.credits) && <p>autoria não identificada</p>}
         {film.credits.length > 0 && <dl>
           {film.credits.map(credit => <>
             <dt>{creditRoles[credit.role]}</dt>

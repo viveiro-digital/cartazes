@@ -176,8 +176,9 @@ export async function editCollection(request: Request, env: Env, session: string
     const result = await db.prepare(`INSERT INTO collections (id, public_id, slug, title, description, poster_ids, revision)
       SELECT ?, ?, CASE WHEN EXISTS (SELECT 1 FROM collections WHERE slug = ?) THEN ? ELSE ? END, ?, ?, ?, ?
       WHERE ${validPosters} AND NOT EXISTS (SELECT 1 FROM films WHERE public_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM agents WHERE public_id = ?)
       ON CONFLICT DO NOTHING`)
-      .bind(submitted, publicId, base, alternate, base, title, description, posterIds, revision, posterIds, publicId).run();
+      .bind(submitted, publicId, base, alternate, base, title, description, posterIds, revision, posterIds, publicId, publicId).run();
     if (!result.meta.changes) {
       const previous = await readPrevious();
       if (previous) return handleRetry(previous);

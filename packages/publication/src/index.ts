@@ -20,11 +20,13 @@ export const creditCertainties = {
   recorded: 'Registrado na fonte', signature_visible: 'Assinatura visível', attributed: 'Atribuído por fonte secundária',
 } as const;
 
+export const unknownAuthorship = (credits: { role: string }[]) => credits.every(credit => credit.role === 'printer');
+
 export type Table = keyof typeof archiveSchema;
 export type ArchiveRow = Record<string, string | number | null>;
 export interface WithdrawalNotice {
   public_id: string;
-  kind: 'poster' | 'collection';
+  kind: 'poster' | 'collection' | 'agent';
   slug: string;
   at: string;
 }

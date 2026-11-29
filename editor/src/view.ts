@@ -25,6 +25,7 @@ export function page(content: string, loggedIn = false) {
   .bar, main { max-inline-size: 68rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-block: .5rem; }
   .brand { margin: 0; font-weight: 700; }
+  .submitted-value { white-space: pre-wrap; overflow-wrap: anywhere; }
   main { padding-block: clamp(1.5rem, 4vw, 3rem); }
   h1, h2 { line-height: 1.2; margin: 0; text-wrap: balance; }
   h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); }
@@ -174,18 +175,27 @@ function designControls(field: ReturnType<typeof formField>, stored: Record<stri
   </div></fieldset>`).join('')}`;
 }
 
+export function conflictDraft(fields: [string, unknown][]) {
+  return `<section aria-labelledby="submitted-values"><h2 id="submitted-values">Seu envio anterior</h2>
+<p>Copie para o formulário apenas as alterações que quiser aplicar à versão atual.</p>
+<dl>${fields.map(([label, value]) => `<dt>${escape(label)}</dt><dd class="submitted-value">${escape(value || '—')}</dd>`).join('')}</dl>
+</section>`;
+}
+
 export function designEditorPage(poster: { id: string; title: string; design: string }, token: string, data: Record<string, unknown>,
-  errors: FormErrors = {}, saved = false, message = '') {
+  errors: FormErrors = {}, saved = false, message = '', draft = '') {
   return page(`<div class="design-edit">
     <p><a href="/">Voltar ao editor</a> · <a href="/notas-de-design">Notas de design</a></p>
     <h1 id="edit-design">Editar design de ${escape(poster.title)}</h1>
-    ${message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)} Suas alterações continuam abaixo.
+    ${draft ? `<p role="alert" class="notice error" tabindex="-1" autofocus>${escape(message)}</p>` : message ? `<p class="notice error" tabindex="-1" autofocus>${escape(message)} Suas alterações continuam abaixo.
       <a href="/design/${escape(poster.id)}" target="_blank" rel="noopener">Abrir a versão atual em outra aba</a> e copiar a nota para lá.</p>` : ''}
     ${saved ? '<p class="notice" role="status" tabindex="-1" autofocus>Metadados de design salvos.</p>' : ''}
+    ${draft}
+    ${draft ? '<h2>Versão atual</h2>' : ''}
     <form action="/design/${escape(poster.id)}" method="post" aria-labelledby="edit-design">
       <input type="hidden" name="token" value="${escape(token)}">
       ${designControls(formField(data, errors, message), readDesign(poster.design))}
-      ${message ? '' : '<button type="submit">Salvar metadados</button>'}
+      ${message && !draft ? '' : '<button type="submit">Salvar metadados</button>'}
     </form>
   </div>`, true);
 }

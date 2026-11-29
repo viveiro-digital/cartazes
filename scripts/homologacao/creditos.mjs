@@ -14,11 +14,13 @@ const { chromium, devices } = await import(PLAYWRIGHT_CORE ? pathToFileURL(join(
 const { default: sharp } = await import('../../cli/node_modules/sharp/dist/index.mjs');
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: CHROME, channel: CHROME ? undefined : 'chrome' });
-const page = await browser.newPage({ ...devices['Pixel 5'], locale: 'pt-BR' });
+const context = await browser.newContext({ ...devices['Pixel 5'], locale: 'pt-BR' });
+const page = await context.newPage();
 const shot = name => page.screenshot({ path: join(OUT, name + '.png'), fullPage: true });
 const first = 'Horizonte de Papel';
 const second = 'Margem Inventada';
 const studio = 'Estúdio Órbita';
+const revisedStudio = 'Estúdio Órbita Revista';
 let site;
 
 async function register(title, background) {
@@ -78,6 +80,43 @@ try {
   await fields('Órbita', 'printer', 'Rodapé da peça');
   await page.getByLabel('Agente cadastrado').selectOption({ label: studio + ' (estúdio)' });
   await save();
+
+  await page.getByRole('link', { name: 'Editar Crédito de Órbita (Gráfica)' }).click();
+  const creditEdit = page.url();
+  const otherTab = await context.newPage();
+  await otherTab.goto(creditEdit);
+  await otherTab.getByLabel('Onde a atribuição aparece').fill('Rodapé conferido');
+  await otherTab.getByRole('button', { name: 'Salvar Crédito' }).press('Enter');
+  await otherTab.waitForURL(/salvo=1$/);
+  await page.getByLabel('Onde a atribuição aparece').fill('Nota da primeira aba');
+  const creditConflict = page.waitForResponse(response => response.request().method() === 'POST' && response.status() === 409);
+  await page.getByRole('button', { name: 'Salvar Crédito' }).press('Enter');
+  await creditConflict;
+  await page.getByRole('region', { name: 'Seu envio anterior' }).getByText('Nota da primeira aba').waitFor();
+  assert.equal(await page.getByLabel('Onde a atribuição aparece').inputValue(), 'Rodapé conferido');
+  await shot('07-conflito-credito');
+  await page.getByRole('link', { name: 'Editar o Agente vinculado' }).click();
+  await page.getByLabel('Nome de exibição').fill(revisedStudio);
+  await page.getByRole('button', { name: 'Salvar Agente' }).press('Enter');
+  await page.getByRole('status').getByText('Agente atualizado.').waitFor();
+  await shot('08-agente-editado');
+
+  await page.goto(EDITOR_URL);
+  await page.getByRole('link', { name: `Editar design de ${second}`, exact: true }).click();
+  await otherTab.goto(page.url());
+  await otherTab.locator('[name=technique]').selectOption('gravura');
+  await otherTab.getByRole('button', { name: 'Salvar metadados' }).press('Enter');
+  await otherTab.waitForURL(/salvo=1$/);
+  await page.locator('[name=technique]').selectOption('other');
+  await page.locator('[name=technique_note]').fill('Nota de design da primeira aba');
+  const designConflict = page.waitForResponse(response => response.request().method() === 'POST' && response.status() === 409);
+  await page.getByRole('button', { name: 'Salvar metadados' }).press('Enter');
+  await designConflict;
+  await page.getByRole('region', { name: 'Seu envio anterior' }).getByText('Nota de design da primeira aba').waitFor();
+  assert.equal(await page.locator('[name=technique]').inputValue(), 'gravura');
+  await shot('09-conflito-design');
+  await otherTab.close();
+
   console.log('Editor móvel: cadastro, Crédito A, estúdio, erro, foco, recuperação e vínculo existente passaram.');
 
   execFileSync(process.execPath, ['cli/src/index.ts'], { cwd, stdio: 'inherit' });
@@ -110,9 +149,10 @@ try {
   assert.equal(await page.locator('figure img').evaluate(img => img.complete && img.naturalWidth > 0), true);
   await shot('04-filme-creditos');
 
-  await credits.getByRole('link', { name: studio }).press('Enter');
-  await page.getByRole('heading', { name: studio }).waitFor();
+  await credits.getByRole('link', { name: revisedStudio }).press('Enter');
+  await page.getByRole('heading', { name: revisedStudio }).waitFor();
   const profileUrl = page.url();
+  assert.equal(new URL(profileUrl).pathname, '/design/estudio-orbita-revista/');
   const canonical = await page.locator('link[rel=canonical]').getAttribute('href');
   assert.equal(canonical, profileUrl);
   const profile = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());

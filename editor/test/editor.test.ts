@@ -215,7 +215,20 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   stale.set('technique_note', 'Nota ainda não salva da outra aba.');
   const conflict = await post(designPath, stale);
   assert.equal(conflict.status, 409);
-  assert.match(await conflict.text(), /outra aba[\s\S]*Nota ainda não salva da outra aba\./);
+  const designConflict = await conflict.text();
+  const [designDraft, currentDesign] = designConflict.split('<h2>Versão atual</h2>');
+  assert.match(designDraft, /Seu envio anterior[\s\S]*Nota ainda não salva da outra aba\./);
+  assert.doesNotMatch(designDraft, /name="token"/);
+  assert.match(currentDesign, /value="serifada" selected/);
+  assert.doesNotMatch(currentDesign, /Nota ainda não salva/);
+  const repostDesign = new FormData();
+  repostDesign.set('token', currentDesign.match(/name="token" value="([^"]+)"/)![1]);
+  repostDesign.set('technique', 'other');
+  repostDesign.set('technique_note', designNote);
+  repostDesign.set('title_type_class', 'serifada');
+  repostDesign.set('has_tagline', 'present');
+  assert.equal((await post(designPath, repostDesign)).status, 303);
+  assert.equal((await post(designPath, stale)).status, 409);
   const review = await worker.fetch(new Request(origin + '/notas-de-design', { headers: { Cookie: cookie } }), env);
   assert.match(await review.text(), /O Farol da Serra[\s\S]*Mistura de técnicas &lt;teste&gt;/);
 
@@ -398,7 +411,13 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   const withCredits = await designSnapshot();
   const agent = withCredits.archive.agents[0];
   assert.equal(agent.kind, 'studio');
-  assert.equal(agent.slug, `estudio-orbita-${agent.public_id}`);
+  assert.equal(agent.slug, 'estudio-orbita');
+  await assert.rejects(env.DB.prepare(`INSERT INTO films (id, public_id, title, title_normalized)
+    VALUES ('colisao-agente', ?, 'Colisão', 'colisao')`).bind(agent.public_id).run(), /public_id already in use/);
+  await assert.rejects(env.DB.prepare(`INSERT INTO collections (id, public_id, slug, title, description, poster_ids, revision)
+    VALUES ('colisao-agente', ?, 'colisao', 'Colisão', '', '[]', 'revisao')`).bind(agent.public_id).run(), /public_id already in use/);
+  await assert.rejects(env.DB.prepare(`UPDATE agents SET public_id = (
+    SELECT public_id FROM films ORDER BY id LIMIT 1) WHERE id = ?`).bind(agent.id).run(), /public_id already in use/);
   assert.deepEqual(JSON.parse(String(agent.name_variants)), ['Órbita Gráfica', 'Estúdio Orbital']);
   assert.deepEqual([...withCredits.archive.credits].sort((a, b) => String(a.role).localeCompare(String(b.role)))
     .map(row => [row.name_as_recorded, row.role, row.agent_id, row.certainty]), [
@@ -410,21 +429,76 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     name_as_recorded: 'Órbita', role: 'printer', attribution_source: 'Rodapé da peça',
     certainty: 'signature_visible', agent_id: String(agent.id),
   });
+  const oldCredit = await creditForm(editPath, {
+    name_as_recorded: 'Nome desatualizado', role: 'printer', attribution_source: 'Outra fonte',
+  });
+  const oldRemoval = await creditForm(editPath, { action: 'delete' });
   assert.equal((await post(editPath, creditCorrection)).status, 303);
-  assert.equal((await post(editPath, creditCorrection)).status, 409);
+  for (const [form, draftText] of [[oldCredit, 'Nome desatualizado'], [oldRemoval, 'Remover Crédito']] as const) {
+    const conflict = await post(editPath, form);
+    assert.equal(conflict.status, 409);
+    const [draft, current] = (await conflict.text()).split('<h2 id="credit-form">Versão atual</h2>');
+    assert.ok(draft.includes(draftText));
+    assert.doesNotMatch(draft, /name="token" value=/);
+    assert.match(current, /value="Rodapé da peça"/);
+    assert.doesNotMatch(current, /Nome desatualizado|Outra fonte/);
+    assert.equal((await post(editPath, form)).status, 409);
+  }
+  const renderedCredit = await post(editPath, oldCredit);
+  const currentCredit = (await renderedCredit.text()).split('<h2 id="credit-form">Versão atual</h2>')[1];
+  const repostCredit = await creditForm(editPath, {
+    name_as_recorded: 'Órbita', role: 'printer', attribution_source: 'Rodapé da peça',
+    certainty: 'signature_visible', agent_id: String(agent.id),
+  });
+  repostCredit.set('token', currentCredit.match(/name="token" value="([^"]+)"/)![1]);
+  assert.equal((await post(editPath, repostCredit)).status, 303);
   const corrected = await designSnapshot();
   assert.equal(corrected.archive.credits.find(row => row.id === credit.id)?.attribution_source, 'Rodapé da peça');
   assert.notEqual(corrected.ready.find(row => row.id === credit.poster_id)?.revision,
     withCredits.ready.find(row => row.id === credit.poster_id)?.revision);
+  const agentPath = `/agentes/${agent.id}`;
+  const agentForm = new FormData();
+  const agentResponse = await worker.fetch(new Request(origin + agentPath, { headers: { Cookie: cookie } }), env);
+  const agentHtml = await agentResponse.text();
+  assert.match(agentHtml, /Estúdio Órbita/);
+  agentForm.set('token', agentHtml.match(/name="token" value="([^"]+)"/)![1]);
+  agentForm.set('name', 'Órbita Revista');
+  agentForm.set('kind', 'person');
+  agentForm.set('variants', 'Nova Grafia\nÓrbita Revista');
+  assert.equal((await post(agentPath, agentForm)).status, 303);
+  const editedAgent = await designSnapshot();
+  assert.deepEqual(editedAgent.archive.agents[0], {
+    ...agent, name: 'Órbita Revista', kind: 'person', name_variants: '["Nova Grafia"]',
+  });
+  assert.notEqual(editedAgent.ready.find(row => row.id === credit.poster_id)?.revision,
+    corrected.ready.find(row => row.id === credit.poster_id)?.revision);
+  assert.equal((await post(agentPath, agentForm)).status, 409);
+
+  // Same friendly name, different Agents and public IDs.
+  const sameName = await creditForm(creditPath, { agent_name: 'Estúdio Órbita', name_as_recorded: 'Outra Órbita' });
+  assert.equal((await post(creditPath, sameName)).status, 303);
+  const withCollision = await designSnapshot();
+  const otherAgent = withCollision.archive.agents.find(row => row.id !== agent.id)!;
+  assert.equal(otherAgent.slug, `estudio-orbita-${otherAgent.public_id}`);
+  const otherCredit = withCollision.archive.credits.find(row => row.agent_id === otherAgent.id)!;
+  const otherEditPath = `${creditPath}?editar=${otherCredit.id}`;
+  assert.equal((await post(otherEditPath, await creditForm(otherEditPath, { action: 'delete' }))).status, 303);
+
   await env.DB.prepare("UPDATE sources SET provenance = 'tmdb_api' WHERE reproduction_id = ?").bind(reproduction.id).run();
   const excluded = await designSnapshot();
   assert.deepEqual(excluded.archive.credits, []);
   assert.deepEqual(excluded.archive.agents, []);
+  const agentNotice = { public_id: agent.public_id, slug: agent.slug, at: '', kind: 'agent' };
+  assert.deepEqual(excluded.archive.withdrawal_notices?.find(row => row.public_id === agent.public_id), agentNotice);
   await env.DB.prepare("UPDATE sources SET provenance = 'unknown' WHERE reproduction_id = ?").bind(reproduction.id).run();
+  const restoredAgent = await designSnapshot();
+  assert.equal(restoredAgent.archive.agents.find(row => row.id === agent.id)?.slug, agent.slug);
+  assert.equal(restoredAgent.archive.withdrawal_notices?.some(row => row.public_id === agent.public_id), false);
   const removal = await creditForm(editPath, { action: 'delete' });
   assert.equal((await post(editPath, removal)).status, 303);
 
   const published = await designSnapshot();
+  assert.deepEqual(published.archive.withdrawal_notices?.find(row => row.public_id === agent.public_id), agentNotice);
   const exported = new DatabaseSync(':memory:');
   t.after(() => exported.close());
   exported.exec(archiveDump(published.archive));

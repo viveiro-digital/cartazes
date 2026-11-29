@@ -1,18 +1,22 @@
 ---
+import WithdrawalNotice from '../../components/WithdrawalNotice.astro';
 import PosterImage from '../../components/PosterImage.astro';
 import Page from '../../layouts/Page.astro';
-import { agentPath, filmPath, permanentPath, readDesigners } from '../../lib/archive.ts';
+import { agentPath, filmPath, permanentPath, readDesigners, readWithdrawalNotices } from '../../lib/archive.ts';
 
 export function getStaticPaths() {
-  return readDesigners().map(designer => ({ params: { slug: designer.slug }, props: { designer } }));
+  return [
+    ...readDesigners().map(designer => ({ params: { slug: designer.slug }, props: { designer, notice: null } })),
+    ...readWithdrawalNotices('agent').map(notice => ({ params: { slug: notice.slug }, props: { designer: null, notice } })),
+  ];
 }
 
-const { designer } = Astro.props;
-const { films, name, name_variants: variants } = designer;
-const permanent = permanentPath(designer.public_id);
+const { designer, notice } = Astro.props;
+const { films = [], name = '', name_variants: variants = [] } = designer ?? {};
+const permanent = designer ? permanentPath(designer.public_id) : '';
 const description = `Cartazes com Créditos de ${name} no Acervo de cartazes do cinema brasileiro.`;
 const site = Astro.site;
-const structuredData = site && {
+const structuredData = site && designer && {
   '@context': 'https://schema.org',
   '@type': 'ProfilePage',
   name,
@@ -26,7 +30,7 @@ const structuredData = site && {
   },
 };
 ---
-<Page title={name} {description} share={films[0].share} {structuredData}>
+{notice ? <WithdrawalNotice {notice} /> : <Page title={name} {description} share={films[0].share} {structuredData}>
   <h1>{name}</h1>
   {variants.length > 0 && <p>Variantes de grafia · {variants.join(', ')}</p>}
   <p><a href={permanent}>Link permanente</a></p>
@@ -39,7 +43,7 @@ const structuredData = site && {
       </figure>
     </li>)}
   </ul>
-</Page>
+</Page>}
 
 <style>
   .posters { display: grid; gap: var(--gallery-gap); padding-inline-start: 1.5rem; }

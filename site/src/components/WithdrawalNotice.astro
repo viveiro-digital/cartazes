@@ -5,14 +5,15 @@ import Page from '../layouts/Page.astro';
 interface Props { notice: WithdrawalNotice }
 const { notice } = Astro.props;
 const copy = {
+  agent: { title: 'Página indisponível', message: 'Esta página está indisponível no acervo.' },
   poster: { title: 'Cartaz retirado', message: 'Este cartaz foi retirado do acervo em' },
   collection: { title: 'Coleção retirada', message: 'Esta coleção foi retirada do acervo em' },
 }[notice.kind];
 const day = notice.at.slice(0, 10);
-const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(day));
+const date = day && new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(day));
 ---
 <Page title={copy.title} indexable={false}>
   <h1>{copy.title}</h1>
-  <p>{copy.message} <time datetime={day}>{date}</time>.</p>
+  <p>{copy.message}{notice.kind !== 'agent' && <> <time datetime={day}>{date}</time>.</>}</p>
   <a href="/">Voltar à galeria</a>
 </Page>

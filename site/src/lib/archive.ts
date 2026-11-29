@@ -94,7 +94,7 @@ export function readFilms(includeAdditional = false) {
       FROM films f JOIN posters p ON p.film_id = f.id
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
       WHERE (${includeAdditional ? '1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
-      ORDER BY f.title_normalized, f.id`).all() as unknown as FilmRow[];
+      ORDER BY f.title_normalized, f.id, p.id`).all() as unknown as FilmRow[];
     const credits = readCredits(db, version);
     return rows.map(row => {
       validateAddress(row.slug, row.public_id);
@@ -120,6 +120,7 @@ export function readFilms(includeAdditional = false) {
 
 export type PublishedFilm = ReturnType<typeof readFilms>[number];
 
+// Until Cartazes adicionais have their own routes, their images link to the parent Filme.
 export function readDesigners(films = readFilms(true)) {
   const designers = new Map<string, Agent & { films: PublishedFilm[] }>();
   for (const film of films) {
@@ -173,7 +174,7 @@ export function readWithdrawalNotices(kind?: WithdrawalNotice['kind']) {
 export function permanentLinks() {
   return Object.fromEntries([
     ...readFilms().map(film => [film.public_id, filmPath(film.slug)]),
-    ...readWithdrawalNotices().map(notice => [notice.public_id, (notice.kind === 'collection' ? collectionPath : filmPath)(notice.slug)]),
+    ...readWithdrawalNotices().map(notice => [notice.public_id, ({ collection: collectionPath, poster: filmPath, agent: agentPath })[notice.kind](notice.slug)]),
     ...readDesigners().map(agent => [agent.public_id, agentPath(agent.slug)]),
     ...readCollections().map(collection => [collection.public_id, collectionPath(collection.slug)]),
   ]);

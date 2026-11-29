@@ -32,7 +32,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     db.exec(`CREATE TABLE archive_metadata (schema_version INTEGER); INSERT INTO archive_metadata VALUES (${schemaVersion});`);
     for (const [table, schema] of Object.entries(archiveSchema)) db.exec(`CREATE TABLE ${table} (${schema});`);
     db.exec(`CREATE TABLE withdrawal_notices (public_id TEXT PRIMARY KEY, kind TEXT, slug TEXT, at TEXT);
-      INSERT INTO withdrawal_notices VALUES ('0000023', 'poster', 'retirado', '2026-11-29'), ('0000024', 'collection', 'retirada', '2026-11-29');`);
+      INSERT INTO withdrawal_notices VALUES ('0000023', 'poster', 'retirado', '2026-11-29'), ('0000024', 'collection', 'retirada', '2026-11-29'), ('0000027', 'agent', 'perfil-retirado', '');`);
     const derivatives = JSON.stringify([
       { path: 'p/abcdef123456/320.jpg', width: 320, height: 480, format: 'jpeg' },
       { path: `p/${'a'.repeat(64)}/share.jpg`, width: 1200, height: 630, format: 'jpeg', kind: 'share' },
@@ -72,7 +72,13 @@ test('the static site paginates ready posters and gives each film a way back to 
       ('1', '0000013', NULL, 'A', 'design', 'Fonte sintética', 'recorded'),
       ('2', '0000013', 'studio', 'Órbita', 'printer', 'Rodapé', 'signature_visible'),
       ('3', '0000001', 'studio', 'Estúdio Órbita', 'studio', 'Ficha', 'attributed'),
-      ('4', '0000015', 'pending', 'Agente Pendente', 'design', 'Fonte sintética', 'recorded');`);
+      ('4', '0000015', 'pending', 'Agente Pendente', 'design', 'Fonte sintética', 'recorded'),
+      ('5', '0000001', 'studio', 'Estúdio Órbita', 'illustration', 'Ficha', 'recorded');`);
+    db.exec(`INSERT INTO posters (id, film_id, is_primary, caption, alt_text, rights_statement, editorial_status)
+      VALUES ('adicional', '0000013', 0, 'Cartaz adicional', 'Reprodução adicional', 'CNE', 'published');
+      INSERT INTO credits VALUES ('6', 'adicional', 'studio', 'Estúdio Órbita', 'studio', 'Ficha', 'recorded');`);
+    db.prepare(`INSERT INTO reproductions (id, poster_id, is_displayed, image_status, derivatives, color)
+      VALUES ('adicional', 'adicional', 1, 'ready', ?, '{}')`).run(derivatives);
     db.close();
     process.env.CARTAZES_ARCHIVE_SQLITE = archive;
     const worker = siteWorker(permanentLinks());
@@ -157,13 +163,27 @@ test('the static site paginates ready posters and gives each film a way back to 
     const designer = output('design/estudio-orbita/index.html');
     assert.match(designer, /rel="canonical" href="https:\/\/cartazes\.example\/design\/estudio-orbita\/"/);
     assert.match(designer, /href="\/filmes\/filme-1\/"/);
-    assert.match(designer, /href="\/filmes\/filme-13\/"/);
+    assert.equal([...designer.matchAll(/href="\/filmes\/filme-13\/"/g)].length, 2);
+    assert.match(designer, /alt="Reprodução adicional"/);
+    assert.doesNotMatch(film, /Reprodução adicional/);
     const profile = JSON.parse(designer.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
     assert.equal(profile['@type'], 'ProfilePage');
     assert.equal(profile.mainEntity['@type'], 'Organization');
     assert.deepEqual(profile.mainEntity.alternateName, ['Órbita Gráfica']);
     assert.equal(permanentLinks()['0000025'], '/design/estudio-orbita/');
     assert.equal(permanentLinks()['0000026'], undefined);
+    const dormantLink = await worker.fetch(new Request('https://cartazes.example/id/0000027/'), env);
+    assert.equal(dormantLink.status, 301);
+    assert.equal(dormantLink.headers.get('location'), '/design/perfil-retirado/');
+    const dormant = output('design/perfil-retirado/index.html');
+    assert.match(dormant, /Esta página está indisponível no acervo\./);
+    assert.match(dormant, /name="robots" content="noindex"/);
+    assert.doesNotMatch(dormant, /<img|rel="canonical"|application\/ld\+json/);
+    const creditedFilm = output('filmes/filme-1/index.html');
+    const creditedArt = JSON.parse(creditedFilm.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    assert.deepEqual(creditedArt.creator, [{
+      '@type': 'Organization', '@id': 'https://cartazes.example/id/0000025/', name: 'Estúdio Órbita',
+    }]);
     assert.throws(() => output('design/agente-pendente/index.html'), { code: 'ENOENT' });
     const unrecorded = output('filmes/filme-14/index.html');
     assert.match(unrecorded, /name="description" content="Cartaz de Filme 14 \(2001\)\. Legenda de teste Segunda linha"/);
@@ -197,7 +217,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/filmes\/filme-14\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/design\/estudio-orbita\/<\/loc>/);
-    assert.doesNotMatch(sitemap, /agente-pendente|filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
+    assert.doesNotMatch(sitemap, /perfil-retirado|agente-pendente|filme-1[56]|sem-cartazes|cartazes-indisponiveis|\/id\//);
 
     const legacy = new DatabaseSync(archive);
     legacy.exec('DROP TABLE credits; DROP TABLE agents; UPDATE archive_metadata SET schema_version = 4');
