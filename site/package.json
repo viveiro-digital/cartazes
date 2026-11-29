@@ -4,11 +4,15 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@cartazes/normalize": "workspace:*",
     "@cartazes/publication": "workspace:*",
-    "astro": "7.4.13"
+    "astro": "7.4.13",
+    "culori": "4.0.2",
+    "minisearch": "7.2.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261119.1",
+    "@types/culori": "4.0.1",
     "wrangler": "4.166.0"
   },
   "scripts": {

@@ -1,0 +1,7 @@
+{
+  "minimumProportion": 0.05,
+  "galleryDistance": 0.08,
+  "blackLightness": 0.2,
+  "neutralChroma": 0.035,
+  "whiteLightness": 0.92
+}

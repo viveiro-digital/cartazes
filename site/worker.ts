@@ -1,5 +1,6 @@
 import { derivativePath } from '@cartazes/publication';
 import type { R2Bucket } from '@cloudflare/workers-types';
+import { galleryPathPattern } from './src/lib/gallery.ts';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -54,6 +55,10 @@ export function siteWorker(permanentLinks: Record<string, string>) {
         result.headers.set('Cache-Control', result.headers.has('ETag') ? 'public, no-cache' : 'no-store');
       }
       for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
+      if (galleryPathPattern.test(path)) {
+        result.headers.set('Content-Security-Policy', `${headers['Content-Security-Policy']}; script-src 'self'; connect-src 'self'`);
+      }
+      if (path === '/gallery-index.json') result.headers.set('Cache-Control', 'public, no-cache');
       if (url.protocol === 'https:') result.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return result;
     },

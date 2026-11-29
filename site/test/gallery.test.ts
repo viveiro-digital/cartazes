@@ -95,7 +95,13 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(home, /href="\/pagina\/2\/"/);
     assert.match(home, /rel="canonical" href="https:\/\/cartazes\.example\/"/);
     assert.doesNotMatch(home, /href="\/filmes\/filme-13\/"/);
-    assert.doesNotMatch(home, /<script\b/i);
+    assert.match(home, /<script type="module" src="\/_astro\//);
+    assert.doesNotMatch(home, /<script[^>]* src="https?:\/\//i);
+    assert.match(home, /<form hidden/);
+    const index = JSON.parse(output('gallery-index.json'));
+    assert.equal(index.length, 14);
+    assert.ok(index.every(([id]: [string]) => id !== '0000015' && id !== '0000016'));
+    assert.deepEqual(index[12][9].map((swatch: number[]) => swatch[3]), [.9998]);
     const second = output('pagina/2/index.html');
     assert.match(second, /<title>Galeria de cartazes — Página 2 \| Acervo de cartazes<\/title>/);
     assert.match(second, /name="description" content="Explore a página 2 de 2/);
@@ -104,7 +110,7 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(second, /href="\/filmes\/filme-13\/"/);
     assert.match(second, /rel="canonical" href="https:\/\/cartazes\.example\/pagina\/2\/"/);
     assert.doesNotMatch(second, /filme-1[56]/);
-    assert.doesNotMatch(second, /<script\b/i);
+    assert.match(second, /<script type="module" src="\/_astro\//);
     // Each card is one link named by the title, with the caption once as plain text.
     assert.doesNotMatch(second, /<figure|<figcaption/);
     assert.match(second, /<p class="caption"[^>]*>Legenda de teste\r?\nSegunda linha<\/p>/);
