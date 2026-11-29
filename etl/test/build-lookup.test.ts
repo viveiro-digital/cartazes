@@ -35,7 +35,7 @@ test('a CLI monta a Base de apoio com coproduções, CPB literal e resultados re
   const directory = fixture(t,
     'SÉRIE;SERIE;FICÇÃO;SERIADA;2026;30\r\nCLIP;CLIP;VÍDEOMUSICAL;NÃO SERIADA;2026;3\r\n'
     + 'ESTRANGEIRO;FORA;FICÇÃO;NÃO SERIADA;2026;90\r\nSEM ORIGEM;SEM;FICÇÃO;NÃO SERIADA;2026;90\r\n'
-    + 'DOC;B0001234567892;DOCUMENTÁRIO;NÃO SERIADA;;\r\nANIMAÇÃO;B0001234567891;ANIMAÇÃO;NÃO SERIADA;205;1\r\n'
+    + 'DOC;B0001234567892;DOCUMENTÁRIO;NÃO SERIADA;;\r\nANIMAÇÃO;B0001234567891;ANIMAÇÃO;NÃO SERIADA;205;0,3\r\n'
     + '"CIDADE; ""CAMPO""";B000123456789;FICÇÃO;NÃO SERIADA;2024;3,5\r\n'
     + 'MACUNAÍMA;B0300003200000;FICÇÃO;NÃO SERIADA;1969;108\r\n'
     + 'DOCTV III  - EU VI A II GUERRA;B0700000000001;DOCUMENTÁRIO;NÃO SERIADA;2007;52\r\n');
@@ -56,7 +56,7 @@ test('a CLI monta a Base de apoio com coproduções, CPB literal e resultados re
     directors: ['ANA DA SILVA', 'BIA LUZ'],
     countries: ['AR', 'BR'],
     work_type: 'fiction',
-    runtime_min: 3.5,
+    runtime_min: 4,
     ids: { ancine: 'B000123456789' },
     poster_suggestions: [],
   });
@@ -64,6 +64,7 @@ test('a CLI monta a Base de apoio com coproduções, CPB literal e resultados re
   assert.equal(records[1].year, null);
   assert.equal(records[2].year, null);
   assert.equal(records[2].runtime_min, null);
+  assert.equal(records[1].runtime_min, 1);
   // O CPB segue literal, com letra e zeros, e o título sai da caixa alta.
   assert.deepEqual([records[3].ids.ancine, records[3].key, records[3].title, records[3].year, records[3].runtime_min],
     ['B0300003200000', 'ancine:B0300003200000', 'Macunaíma', 1969, 108]);

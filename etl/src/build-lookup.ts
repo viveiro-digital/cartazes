@@ -66,7 +66,8 @@ function runtimeMinutes(value: string, cpb: string) {
   if (!/^\d+(?:[,.]\d+)?$/.test(text) || !Number.isFinite(number)) {
     throw new Error(`${cpb}: duração inválida (${text})`);
   }
-  return number;
+  // Minutos inteiros: arredonda ao mais próximo, e uma duração positiva nunca vira zero.
+  return number > 0 ? Math.max(1, Math.round(number)) : 0;
 }
 
 function buildLookup(directory: string) {

@@ -18,7 +18,7 @@ export const lookupRecord = z.strictObject({
     .refine(names => names.join('\n').length <= 500),
   countries: z.array(z.string().regex(/^[A-Z]{2}$/)).refine(countries => countries.includes('BR')),
   work_type: z.enum(['fiction', 'documentary', 'animation']),
-  runtime_min: z.number().nonnegative().nullable(),
+  runtime_min: z.number().int().nonnegative().nullable(),
   poster_suggestions: z.tuple([]),
 }).refine(record => record.key === 'ancine:' + record.ids.ancine, { path: ['key'] })
   .refine(record => record.title_normalized === normalizeTitle(record.title), { path: ['title_normalized'] });
