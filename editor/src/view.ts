@@ -104,8 +104,7 @@ export function editorPage(posters: PosterRow[], token: string, data: Record<str
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
   const reselectFile = Boolean((firstError || message) && (data.image_file instanceof File || data.upload_receipt));
   function field(name: string, label: string, attributes: string, hint = '', textarea = false) {
-    const validationMessage = errors[name]?.[0];
-    const error = validationMessage === 'Invalid URL' ? 'Informe um endereço HTTPS válido.' : validationMessage;
+    const error = errors[name]?.[0];
     const description = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ');
     const common = `id="${name}" name="${name}" ${attributes}
       ${description ? `aria-describedby="${description}"` : ''}

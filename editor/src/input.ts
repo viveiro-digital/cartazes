@@ -2,13 +2,14 @@ import { z } from 'zod';
 
 export const maxImageBytes = 10 * 1024 * 1024;
 
-const https = z.url({ protocol: /^https$/ }).refine(value => {
-  const url = new URL(value);
-  return !url.username && !url.password;
-}, 'Use um link HTTPS sem credenciais.');
+export const validationPortuguese = { error: z.locales.pt().localeError };
 
 function optionalUrl(message: string) {
-  return z.string().trim().max(2048, message).pipe(z.union([z.literal(''), https], { error: message }));
+  return z.string().trim().max(2048, message).refine(value => {
+    if (!value) return true;
+    const url = URL.parse(value);
+    return url?.protocol === 'https:' && !url.username && !url.password;
+  }, message);
 }
 
 export const posterSchema = z.object({
@@ -19,7 +20,7 @@ export const posterSchema = z.object({
     .pipe(z.array(z.string()).min(1, 'Informe a direção do filme.')),
   image_file: z.file().max(maxImageBytes, 'Escolha um arquivo de até 10 MiB.').optional(),
   upload_receipt: z.string().max(150).default(''),
-  image_url: optionalUrl('Informe um link HTTPS válido para a imagem.'),
+  image_url: optionalUrl('Informe um endereço HTTPS válido.'),
   image_source_name: z.string().trim().max(300).default(''),
   image_source_url: optionalUrl('Informe um link HTTPS válido para a procedência do arquivo.').default(''),
   source_name: z.string().trim().min(1, 'Informe a fonte do cartaz.').max(300),

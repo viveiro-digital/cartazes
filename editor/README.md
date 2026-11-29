@@ -22,6 +22,8 @@ Abra `http://localhost:8787` e entre como `giu@example.test` com a senha sintét
 
 D1 e R2 persistem em `editor/.wrangler/state`. O Turnstile usa os endpoints públicos de widget e Siteverify com chaves de teste. Com as variáveis S3 ausentes, o formulário local envia a imagem pelo Worker, que confere o tamanho e os bytes iniciais antes de gravar o arquivo intacto via binding privado. Para arquivo, informe também a procedência da imagem. O editor registra links sem acessá-los.
 
+A migração `0003_sessions_and_login_reservations.sql` adiciona sessões revogáveis e preserva as contagens de login existentes. Aplique as migrações antes de reiniciar o editor. Cookies emitidos pela versão anterior exigem novo login.
+
 ```sh
 pnpm typecheck
 node --test editor/test/editor.test.ts
@@ -43,7 +45,9 @@ Mantenha o acesso público do bucket desligado. Configure o CORS para a origem H
 
 Ao enviar um arquivo, o navegador solicita uma nova autorização e envia os bytes por `PUT` direto ao endpoint R2. A URL e o comprovante duram 15 minutos. Uma falha no envio mantém o arquivo selecionado e os campos preenchidos para a próxima tentativa. O caminho por link usa o formulário normal, com validade vinculada à sessão, sem solicitar autorização de upload.
 
-O Worker confere o tamanho real (1 byte a 10 MiB) via binding e lê a versão do objeto correspondente ao ETag conferido. Se os bytes iniciais forem de JPEG, PNG, TIFF ou WebP, grava uma cópia intacta separada em `uploads/` antes do batch D1. A URL assinada só aponta para o objeto temporário. O limite é aplicado antes de aceitar o Cartaz e pode haver um objeto temporário maior no bucket até a limpeza por ciclo de vida. Uma interrupção brusca entre a cópia e o batch D1 pode deixar um objeto final sem referência. As checagens de imagem desta etapa usam assinatura binária, conforme a spec. A CLI faz a leitura da imagem completa ao gerar os derivados.
+O Worker confere o tamanho real (1 byte a 10 MiB) via binding e lê a versão do objeto correspondente ao ETag conferido. Se os bytes iniciais forem de JPEG, PNG, TIFF ou WebP, grava uma cópia intacta separada em `uploads/` antes do batch D1. A URL assinada só aponta para o objeto temporário. O limite é aplicado antes de aceitar o Cartaz e pode haver um objeto temporário maior no bucket até a limpeza por ciclo de vida. As checagens de imagem desta etapa usam assinatura binária, conforme a spec. A CLI faz a leitura da imagem completa ao gerar os derivados.
+
+Após um erro recuperável de R2 ou D1, o Worker consulta a Reprodução antes de remover a cópia final. Uma interrupção brusca ou falha nessa consulta pode deixar objetos sem referência em `uploads/`. Para reconciliar, pause as escritas do editor e da Publicação, liste apenas os objetos sob `uploads/` e compare com todas as chaves `reproductions.upload_key` do D1 primário. Revise as diferenças antes de excluir objetos. A expiração automática se aplica apenas a `staging/`.
 
 Para homologar após configurar os bindings, credenciais e CORS, use uma imagem sintética no navegador, confirme o `PUT` no endpoint S3 e depois o POST de metadados ao Worker nas ferramentas de rede. Confirme no D1 que a fila usa `upload_key` com prefixo `uploads/` e que os bytes do objeto são os mesmos da imagem enviada. Repita por link e confira que esse caminho não emite `PUT`.
 

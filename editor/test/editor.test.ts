@@ -58,15 +58,21 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     TURNSTILE_SITE_KEY: 'synthetic-site-key',
     TURNSTILE_SECRET_KEY: 'synthetic-secret-key',
   };
-  for (const file of ['0001_archive.sql', '0002_login_attempts.sql']) {
+  for (const file of ['0001_archive.sql', '0002_login_attempts.sql', '0003_sessions_and_login_reservations.sql']) {
     const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await env.DB.batch(unstable_splitSqlQuery(sql).map(statement => env.DB.prepare(statement)));
   }
 
   const originalFetch = globalThis.fetch;
+  const delayed = Promise.withResolvers<Response>();
+  const reserved = Promise.withResolvers<void>();
   const verification = t.mock.method(globalThis, 'fetch', (url: string | URL | Request, options?: RequestInit) => {
     if (url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
       const token = (options?.body as URLSearchParams).get('response');
+      if (token === 'test-delayed') {
+        reserved.resolve();
+        return delayed.promise;
+      }
       return Promise.resolve(Response.json({ success: token === 'test-accepted' }));
     }
     return originalFetch(url, options);
@@ -106,9 +112,9 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.set('source_url', '');
   upload.set('caption', 'Cartaz de teste.');
   upload.set('alt_text', 'Um quadrado claro.');
-  const post = (path: string, body: FormData) => worker.fetch(new Request(origin + path, {
+  const post = (path: string, body: FormData, bindings = env) => worker.fetch(new Request(origin + path, {
     method: 'POST', headers: { Origin: origin, Cookie: cookie }, body,
-  }), env);
+  }), bindings);
 
   const uploadAction = await action();
   upload.set('image_file', new File(['<!doctype html><title>Amostra</title>'], 'sample.jpg', { type: 'image/jpeg' }));
@@ -121,7 +127,27 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   upload.delete('image_source_name');
   assert.match(await (await post(uploadAction, upload)).text(), /id="image_source_name-error"/);
   upload.set('image_source_name', 'Digitalização de teste');
-  assert.equal((await post(uploadAction, upload)).status, 303);
+  const rejectedBatch = {
+    ...env,
+    DB: {
+      prepare: env.DB.prepare.bind(env.DB),
+      batch: async () => { throw new Error('synthetic D1 failure'); },
+    } as unknown as Env['DB'],
+  };
+  assert.equal((await post(uploadAction, upload, rejectedBatch)).status, 500);
+  assert.equal((await env.MASTERS.list()).objects.length, 0);
+  const lostBatchResponse = {
+    ...env,
+    DB: {
+      prepare: env.DB.prepare.bind(env.DB),
+      batch: async (statements: Parameters<Env['DB']['batch']>[0]) => {
+        await env.DB.batch(statements);
+        throw new Error('synthetic lost D1 response after commit');
+      },
+    } as unknown as Env['DB'],
+  };
+  assert.equal((await post(uploadAction, upload, lostBatchResponse)).status, 303);
+  assert.equal((await env.MASTERS.list()).objects.length, 1);
   assert.equal((await post(uploadAction, upload)).status, 303);
 
   upload.set('image_file', '');
@@ -142,7 +168,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.equal(invalid.status, 422);
   const invalidHtml = await invalid.text();
   assert.match(invalidHtml, /id="caption-error"/);
-  assert.match(invalidHtml, /id="alt_text-error"/);
+  assert.match(invalidHtml, /id="alt_text-error">Entrada inválida/);
   upload.set('caption', 'Cartaz de teste.');
   upload.set('alt_text', 'O farol ao fundo.');
   assert.equal((await post(linkAction, upload)).status, 303);
@@ -176,6 +202,28 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal((await login('test-accepted', 'wrong password', '192.0.2.2')).status, attempt <= 5 ? 401 : 429);
   }
   assert.equal(verification.mock.callCount() - before, 5);
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    assert.equal((await login('test-rejected', password, '192.0.2.3')).status, 401);
+  }
+  assert.equal((await login('test-accepted', password, '192.0.2.3')).status, 303);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal((await login('test-rejected', password, '192.0.2.3')).status, 401);
+  }
+  assert.equal((await login('test-accepted', password, '192.0.2.3')).status, 429);
+
+  const pendingLogin = login('test-delayed', password, '192.0.2.4');
+  await reserved.promise;
+  try {
+    assert.equal((await login('test-rejected', password, '192.0.2.4')).status, 401);
+  } finally {
+    delayed.resolve(Response.json({ success: true }));
+  }
+  assert.equal((await pendingLogin).status, 303);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    assert.equal((await login('test-rejected', password, '192.0.2.4')).status, 401);
+  }
+  assert.equal((await login('test-rejected', password, '192.0.2.4')).status, 429);
 
   const directEnv = {
     ...env,
@@ -270,4 +318,13 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   } finally {
     clock.mock.restore();
   }
+
+  const logout = await worker.fetch(new Request(origin + '/sair', {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie },
+  }), env);
+  assert.equal(logout.status, 303);
+  assert.match(logout.headers.get('Set-Cookie') ?? '', /Max-Age=0/);
+  const afterLogout = await get();
+  assert.equal(afterLogout.headers.get('Location'), '/entrar');
+  assert.equal((await authorize(image.length)).headers.get('Location'), '/entrar');
 });

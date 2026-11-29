@@ -33,18 +33,15 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
   const reproductionId = ulid();
   const publicId = Array.from(crypto.getRandomValues(new Uint8Array(7)),
     value => '0123456789abcdefghjkmnpqrstvwxyz'[value & 31]).join('');
-  let uploadKey: string | null = null;
-
-  if (input.image_file || staged) {
-    const bytes = staged ?? await input.image_file!.arrayBuffer();
-    const mime = imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
-    if (!mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
-
-    uploadKey = `uploads/${reproductionId}`;
-    await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime } });
-  }
+  const bytes = staged ?? await input.image_file?.arrayBuffer();
+  const mime = bytes && imageType(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12)));
+  if (bytes && !mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
+  const uploadKey = bytes ? `uploads/${reproductionId}` : null;
 
   try {
+    if (uploadKey && bytes && mime) {
+      await masters.put(uploadKey, bytes, { httpMetadata: { contentType: mime } });
+    }
     await db.batch([
       db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors)
         VALUES (?, ?, ?, ?, ?, ?)`)
@@ -61,7 +58,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
           input.image_url || input.image_source_url || null),
     ]);
   } catch (error) {
-    // A failed response may follow a successful commit. Keep an object referenced by the winning row.
+    // Either write can succeed before its response fails. Keep any object referenced by the winning row.
     const saved = await db.prepare('SELECT upload_key FROM reproductions WHERE poster_id = ? AND is_displayed = 1')
       .bind(id).first<{ upload_key: string | null }>();
     if (uploadKey && saved?.upload_key !== uploadKey) await masters.delete(uploadKey);
