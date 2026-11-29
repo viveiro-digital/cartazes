@@ -2,13 +2,13 @@ Publicação concluída · 2 imagens prontas · 0 com erro · 0 para tentar nova
 Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
 Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
 Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
-PASS: editor, teclado, celular, erro e recuperação, Publicação, SQLite, SEO, 301, vínculo e duas retiradas.
-ℹ tests 36
+PASS: editor, teclado, celular, erro e recuperação, Publicação, SQLite, SEO, 301, vínculo, duas retiradas e Coleção vazia fora do sitemap, reenvio 409 e assinatura institucional.
+ℹ tests 37
 ℹ suites 0
-ℹ pass 36
+ℹ pass 37
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 4863.611834
-PASS: archive.sql reconstrói a Coleção vazia após retiradas.
+ℹ duration_ms 4573.310208
+PASS: archive.sql reconstrói a Coleção vazia e o export sintético não contém o nome da curadora.

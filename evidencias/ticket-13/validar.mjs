@@ -145,9 +145,33 @@ try {
   assert.match(await rows.first().innerText(), /Papel Lunar/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   await screenshot(page, '02-editor-ordem-celular');
+  const submitted = await page.locator('main form').evaluate(form => [...new FormData(form)]);
   await mark.click();
   await expectText(page.getByRole('status'), /marcada para a próxima Publicação/);
   await screenshot(page, '03-editor-publicacao-marcada');
+
+  const current = new URL(page.url()).pathname;
+  const conflict = page.waitForResponse(response => response.url() === editor + '/colecoes/nova'
+    && response.request().method() === 'POST');
+  await page.evaluate(entries => {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/colecoes/nova';
+    for (const [name, value] of entries) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = name === 'title' ? 'Título que precisa ser copiado' : value;
+      form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+  }, submitted);
+  assert.equal((await conflict).status(), 409);
+  await expectText(page.locator('.notice.error'), /copie suas alterações/);
+  assert.equal(await title.inputValue(), 'Título que precisa ser copiado');
+  assert.equal(await page.getByRole('link', { name: 'Abrir formulário em outra aba' }).getAttribute('href'), current);
+  await screenshot(page, '08-reenvio-com-alteracoes');
 
   const slug = 'letras-a-mostra';
   const route = `/colecoes/${slug}/`;
@@ -160,12 +184,22 @@ try {
   const check = async titles => {
     const response = await publicPage.goto(target);
     assert.equal(response.status(), 200);
+    assert.doesNotMatch(await response.text(), /\bGiu\b/i);
+    await expectText(publicPage.locator('main'), /Seleção da curadoria do Acervo/);
+    const jsonLd = JSON.parse(await publicPage.locator('script[type="application/ld+json"]').textContent());
+    assert.equal(jsonLd.author, undefined);
+    assert.equal(jsonLd.creator, undefined);
     await expectText(publicPage.getByRole('heading', { level: 1 }), /Letras à mostra/);
-    assert.equal(await publicPage.locator('link[rel=canonical]').getAttribute('href'), target);
+    const canonical = publicPage.locator('link[rel=canonical]');
+    if (titles.length) assert.equal(await canonical.getAttribute('href'), target);
+    else {
+      assert.equal(await canonical.count(), 0);
+      assert.equal(await publicPage.locator('meta[name=robots]').getAttribute('content'), 'noindex');
+    }
     assert.equal(await publicPage.locator('meta[name=description]').getAttribute('content'), 'Dois Cartazes em uma seleção sintética.');
     assert.equal(await publicPage.getByRole('link', { name: 'Link permanente' }).getAttribute('href'), permanent);
     assert.deepEqual(await publicPage.locator('ol figure figcaption a').allTextContents(), titles);
-    assert.ok((await (await fetch(site + '/sitemap.xml')).text()).includes(target));
+    assert.equal((await (await fetch(site + '/sitemap.xml')).text()).includes(target), titles.length > 0);
     const redirect = await fetch(site + permanent, { redirect: 'manual' });
     assert.equal(redirect.status, 301);
     assert.equal(redirect.headers.get('location'), route);
@@ -194,7 +228,7 @@ try {
     await screenshot(publicPage, index === 0 ? '06-apos-retirada' : '07-colecao-vazia');
   }
   assert.match(command('node', ['cli/src/index.ts', 'publish']), /Nenhuma alteração aguardando publicação/);
-  console.log('PASS: editor, teclado, celular, erro e recuperação, Publicação, SQLite, SEO, 301, vínculo e duas retiradas.');
+  console.log('PASS: editor, teclado, celular, erro e recuperação, Publicação, SQLite, SEO, 301, vínculo, duas retiradas e Coleção vazia fora do sitemap, reenvio 409 e assinatura institucional.');
 } finally {
   if (process.env.PAUSE_ON_FAILURE) await new Promise(wait => setTimeout(wait, 30000));
   await browser.close();
