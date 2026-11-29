@@ -9,8 +9,9 @@ Roteiro único para ensaiar a `main` num ambiente Cloudflare de homologação, c
 | `fixtures.mjs` | Gera os Cartazes sintéticos (um JPEG com EXIF e GPS falsos, um PNG para o link e os de preenchimento) |
 | `editor.mjs` | Playwright no editor, com asserções e capturas |
 | `site.mjs` | Playwright e HTTP no site e no editor |
-| `curadoria.mjs` | Playwright no editor: `colecao` registra Créditos, direitos e uma Coleção reordenada; `retirada` retira um Cartaz, recusa a exclusão da Matriz sem confirmação, confirma e cancela o pedido |
+| `curadoria.mjs` | Playwright no editor: `colecao` registra Créditos, direitos e uma Coleção reordenada; `retirada` retira um Cartaz, recusa a exclusão da Matriz sem confirmação, confirma e cancela o pedido; `despublicar` e `republicar` alternam a publicação da Coleção |
 | `publicado.mjs` | Site depois de cada etapa da curadoria: `colecao` confere Coleção (ordem, assinatura, `/id/`, nenhum nome de pessoa), direitos, Créditos, página do Agente, galeria (prefixo, erro de digitação, Crédito, `?cor=` e `?familia=`, corte 0,10, JSON só no primeiro uso), Paleta e receita A; `retirada` confere aviso 200 com `noindex`, Derivados 404 e a ausência na galeria, na busca, na Coleção, no sitemap e no export |
+| `despublicacao.sh` | Despublica a Coleção da curadoria, cria uma Coleção de teste despublicada antes de qualquer Publicação, publica, confere, republica e confere de novo. Roda dentro do `roteiro.sh` ou sozinho no mesmo ambiente |
 | `curadoria-dados.mjs` | Nomes e textos sintéticos compartilhados pelos dois roteiros |
 | `cli.sh` | CPB literal, Matriz, `derivatives --all`, Matrizes preservadas no R2 sem o HD, `backup`, `fixity`, `cleanup-masters` com o HD sintético, `lookup diff`, buckets e MDN HTTP Observatory |
 | `lookup-16mib.mjs` | Monta uma Base sintética com exatamente 16 MiB descomprimidos para medir o PUT no limite |
@@ -39,7 +40,7 @@ CLOUDFLARE_ACCOUNT_ID=<conta> HOMOLOG_DIR=<pasta privada> \
 scripts/homologacao/ambiente.sh --destroy cartazes-lote2
 ```
 
-O comando esvazia e remove os três buckets, apaga os Workers e o D1 do prefixo, revoga o token S3 e remove o remoto Git e os arquivos locais da montagem, incluindo as cópias de Matrizes. As evidências do roteiro ficam preservadas. Para repetir o roteiro, use um lote novo ou desmonte o atual e monte com outro diretório vazio e um checkout limpo. O roteiro cadastra Macunaíma e Pixote e espera um D1 sem esses Filmes.
+O comando esvazia e remove os três buckets, apaga os Workers e o D1 do prefixo, revoga o token S3 (sem `secrets/s3.json`, revoga o token com o nome `<prefixo>-masters-s3` e o bucket exato do prefixo) e remove o remoto Git e os arquivos locais da montagem, incluindo as cópias de Matrizes. As evidências do roteiro ficam preservadas. Para repetir o roteiro, use um lote novo ou desmonte o atual e monte com outro diretório vazio e um checkout limpo. O roteiro cadastra Macunaíma e Pixote e espera um D1 sem esses Filmes.
 
 A imagem do cadastro por link precisa de uma URL HTTPS pública. Publique `fixtures/link.png` gerado por `fixtures.mjs` na branch de evidências do lote e use o endereço `raw.githubusercontent.com` dela.
 
@@ -57,7 +58,7 @@ PLAYWRIGHT_CORE=<pasta do pacote playwright-core> CHROME="/Applications/Google C
 OBSERVATORY=1 bash scripts/homologacao/roteiro.sh
 ```
 
-Depois da primeira Publicação, o roteiro executa `curadoria.mjs colecao`, publica, executa `publicado.mjs colecao`, guarda uma cópia do export em `$HOMOLOG_DIR/archive-antes-retirada.sqlite`, executa `curadoria.mjs retirada`, publica de novo e executa `publicado.mjs retirada`. O Cartaz retirado é `Filme Sintético 02`; para outro, defina `RETIRAR_TITULO`. O `cli.sh` só passa se a Publicação e um `cleanup-masters` sem HD preservarem todas as entradas no R2 e se, com a imagem APFS montada, o UUID configurado e o `backup` conferido, o `cleanup-masters` esvaziar `uploads/` e `masters/` no bucket. A imagem é desmontada e apagada ao sair.
+Depois da primeira Publicação, o roteiro executa `curadoria.mjs colecao`, publica, executa `publicado.mjs colecao`, guarda uma cópia do export em `$HOMOLOG_DIR/archive-antes-retirada.sqlite`, executa `curadoria.mjs retirada`, publica de novo e executa `publicado.mjs retirada`. Em seguida, `despublicacao.sh` despublica e republica a Coleção. Para rodar só esse trecho num ambiente que já passou pela curadoria, use as mesmas variáveis do roteiro e `OUT=<pasta> bash scripts/homologacao/despublicacao.sh`. O Cartaz retirado é `Filme Sintético 02`; para outro, defina `RETIRAR_TITULO`. O `cli.sh` só passa se a Publicação e um `cleanup-masters` sem HD preservarem todas as entradas no R2 e se, com a imagem APFS montada, o UUID configurado e o `backup` conferido, o `cleanup-masters` esvaziar `uploads/` e `masters/` no bucket. A imagem é desmontada e apagada ao sair.
 
 `OBSERVATORY=1` envia os hostnames do site e do editor ao MDN HTTP Observatory. As capturas, os logs e os JSON de resultado ficam em `$HOMOLOG_DIR/out`. Antes de publicar as evidências, confira que nenhum log contém token ou IP. O `tail-editor.jsonl` bruto tem IPs e não deve ser publicado: publique só `cpu-editor.log`.
 

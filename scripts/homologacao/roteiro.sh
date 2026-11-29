@@ -93,6 +93,9 @@ else
   status=1
 fi
 
+echo '# Despublicação e republicação de Coleção'
+OUT=$out bash "$here/despublicacao.sh" || status=1
+
 echo '# CLI de manutenção'
 CHECKOUT=$checkout SITE_URL=$SITE_URL EDITOR_URL=$EDITOR_URL MASTERS=$HOMOLOG_DIR/masters \
   LOOKUP_GZ=$HOMOLOG_DIR/lookup.json.gz OUT=$out CPB=B0300003200000 FILM_TITLE='Macunaíma' \

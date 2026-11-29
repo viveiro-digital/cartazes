@@ -1,5 +1,5 @@
 // Site publicado depois da curadoria (curadoria.mjs) e de uma nova Publicação.
-// Uso: node scripts/homologacao/publicado.mjs colecao|retirada
+// Uso: node scripts/homologacao/publicado.mjs colecao|retirada|despublicada|republicada
 //   colecao  · Coleção (ordem, assinatura, /id/, nenhum nome de pessoa), direitos visíveis, Créditos e
 //              página do Agente, galeria (busca, cor, corte 0,10, JSON só no primeiro uso), Paleta e receita A.
 //   retirada · aviso HTTP 200 com noindex, Derivados 404 e o Cartaz fora da galeria, da busca,
@@ -7,6 +7,11 @@
 // Variáveis: SITE_URL, OUT, ARCHIVE_SQLITE (export atual), EXPORT_DIR (pasta data/ do checkout),
 // PLAYWRIGHT_CORE e CHROME. Em retirada: ARCHIVE_ANTES (cópia do export anterior à Retirada)
 // e RETIRAR_TITULO (padrão “Filme Sintético 02”).
+//   despublicada · a Coleção sai da listagem, do sitemap, das fichas e do export; página e /id/ dão o aviso
+//              HTTP 200 com noindex e a data da Publicação; a Coleção nunca publicada não deixa rastro.
+//   republicada · a Coleção volta inteira e o aviso some.
+// Em despublicada e republicada: ARCHIVE_ANTES (export com a Coleção ainda publicada), DIAS_PUBLICACAO
+// (datas UTC aceitas para o aviso, separadas por vírgula) e, opcional, NUNCA_PUBLICADA_ID (public_id no D1).
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -25,7 +30,8 @@ const env = name => {
   return value;
 };
 const mode = process.argv[2];
-if (!['colecao', 'retirada'].includes(mode)) throw new Error('Uso: publicado.mjs colecao|retirada');
+const modes = ['colecao', 'retirada', 'despublicada', 'republicada'];
+if (!modes.includes(mode)) throw new Error(`Uso: publicado.mjs ${modes.join('|')}`);
 const site = new URL(env('SITE_URL')).origin;
 const out = env('OUT');
 const exportDir = env('EXPORT_DIR');
@@ -35,14 +41,16 @@ const db = new DatabaseSync(env('ARCHIVE_SQLITE'), { readOnly: true });
 const withdrawTitle = process.env.RETIRAR_TITULO ?? 'Filme Sintético 02';
 
 const results = [];
+// A primeira linha das asserções do Node não traz os valores comparados.
+const summary = error => error.message.split('\n').filter(line => line.trim()).slice(0, 4).join(' ').replace(/\s+/g, ' ');
 async function step(name, run) {
   try {
     const detail = await run();
     results.push({ step: name, ok: true, detail });
     console.log(`ok   ${name}${detail ? ` · ${detail}` : ''}`);
   } catch (error) {
-    results.push({ step: name, ok: false, error: error.message.split('\n')[0] });
-    console.log(`FAIL ${name} · ${error.message.split('\n')[0]}`);
+    results.push({ step: name, ok: false, error: summary(error) });
+    console.log(`FAIL ${name} · ${summary(error)}`);
   }
 }
 const get = (path, init = {}) => fetch(new URL(path, site), { redirect: 'manual', ...init });
@@ -271,7 +279,7 @@ try {
       assert.ok(probe, 'cor de teste entre 0,08 e 0,10');
       const titles = new Map(db.prepare('SELECT public_id, title, year FROM films').all()
         .map(row => [row.public_id, row.year ? `${row.title} (${row.year})` : row.title]));
-      const expected = createGallerySearch(index)({ query: '', color: probe, family: '' }).map(item => titles.get(item[0]));
+      const expected = createGallerySearch(index)({ query: '', colors: [probe], families: [] }).map(item => titles.get(item[0]));
       assert.ok(expected.includes('Macunaíma (1969)'));
       const mobile = await browser.newContext({ ...devices['Pixel 5'], locale: 'pt-BR' });
       const phone = await mobile.newPage();
@@ -301,6 +309,82 @@ try {
       assert.equal(new URL(legacy.headers.get('location'), site).href, deep);
       await mobile.close();
       return `${probe} a ${expected.length} Cartaz(es); ?cor=${probe.slice(1)}&familia=${slug}; 308 do formato antigo`;
+    });
+  } else if (mode === 'despublicada' || mode === 'republicada') {
+    const before = new DatabaseSync(env('ARCHIVE_ANTES'), { readOnly: true });
+    const collection = before.prepare('SELECT * FROM collections WHERE title = ?').get(curadoria.collection.title);
+    assert.ok(collection, 'Coleção publicada no export anterior');
+    const collectionPath = `/colecoes/${collection.slug}/`;
+    const posterTitles = ['Macunaíma', 'Pixote, a Lei do Mais Fraco'];
+    const exported = () => db.prepare('SELECT count(*) AS total FROM collections WHERE public_id = ?').get(collection.public_id).total;
+    const notice = () => db.prepare('SELECT * FROM withdrawal_notices WHERE public_id = ?').get(collection.public_id);
+    async function listed() {
+      const listing = await (await get('/colecoes/')).text();
+      const sitemap = await (await get('/sitemap.xml')).text();
+      const films = [];
+      for (const title of posterTitles) {
+        await page.goto(`${site}/filmes/${film(title).slug}/`);
+        films.push(await page.locator(`a[href="${collectionPath}"]`).count());
+      }
+      return { listing: listing.includes(`href="${collectionPath}"`), sitemap: sitemap.includes(`<loc>${site}${collectionPath}</loc>`), films };
+    }
+
+    if (mode === 'despublicada') {
+      const days = env('DIAS_PUBLICACAO').split(',');
+      await step('Coleção despublicada fora da listagem, do sitemap, das fichas e do export', async () => {
+        assert.deepEqual(await listed(), { listing: false, sitemap: false, films: posterTitles.map(() => 0) });
+        assert.equal(exported(), 0, 'tabela collections do export');
+        return 'listagem, sitemap, 2 fichas e export';
+      });
+
+      await step('aviso da Coleção com HTTP 200, noindex e data da Publicação', async () => {
+        const stored = notice();
+        assert.equal(stored?.kind, 'collection');
+        assert.equal(stored.slug, collection.slug);
+        assert.ok(days.includes(stored.at.slice(0, 10)), `data ${stored.at} fora de ${days}`);
+        const response = await page.goto(site + collectionPath);
+        assert.equal(response.status(), 200);
+        assert.equal(response.headers()['x-robots-tag'], 'noindex');
+        assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex');
+        assert.equal(await page.locator('h1').innerText(), 'Coleção despublicada');
+        await page.getByText(/^Esta Coleção foi despublicada em /).waitFor();
+        assert.equal(await page.locator('time').getAttribute('datetime'), stored.at.slice(0, 10));
+        assert.equal(await page.locator('img').count(), 0);
+        await permanent(collection.public_id, collectionPath);
+        await shot('52-colecao-aviso.png');
+        return `${stored.at.slice(0, 10)}; /id/${collection.public_id}/ 301`;
+      });
+    } else {
+      await step('Coleção republicada', async () => {
+        assert.deepEqual(await listed(), { listing: true, sitemap: true, films: posterTitles.map(() => 1) });
+        assert.equal(exported(), 1, 'tabela collections do export');
+        assert.equal(notice(), undefined, 'aviso removido do export');
+        const response = await page.goto(site + collectionPath);
+        assert.equal(response.status(), 200);
+        assert.equal(await page.locator('h1').innerText(), curadoria.collection.title);
+        assert.deepEqual(await page.locator('.collection figcaption > a').allInnerTexts(),
+          curadoria.order.map(label => label.replace(/ \(\d{4}\)$/, '')).filter(title => title !== withdrawTitle));
+        await page.getByText(siteConfig.collectionSignature, { exact: true }).waitFor();
+        await permanent(collection.public_id, collectionPath);
+        await shot('54-colecao-republicada.png');
+        return 'listagem, sitemap, fichas, export, página e /id/';
+      });
+    }
+
+    await step('Coleção nunca publicada sem rastro', async () => {
+      const { title } = curadoria.neverPublished;
+      const slug = title.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g).join('-');
+      assert.equal(db.prepare('SELECT count(*) AS total FROM collections WHERE title = ? OR slug = ?').get(title, slug).total, 0);
+      assert.equal(db.prepare('SELECT count(*) AS total FROM withdrawal_notices WHERE slug = ?').get(slug).total, 0);
+      for (const file of ['archive.csv', 'archive.sql']) {
+        assert.ok(!(await readFile(join(exportDir, file), 'utf8')).includes(title), file);
+      }
+      assert.equal((await get(`/colecoes/${slug}/`)).status, 404, 'página');
+      assert.ok(!(await (await get('/colecoes/')).text()).includes(title), 'listagem');
+      assert.ok(!(await (await get('/sitemap.xml')).text()).includes(slug), 'sitemap');
+      const id = process.env.NUNCA_PUBLICADA_ID;
+      if (id) assert.equal((await get(`/id/${id}/`)).status, 404, `/id/${id}/`);
+      return `export, /colecoes/${slug}/ 404, listagem, sitemap${id ? ', /id/ 404' : ''}`;
     });
   } else {
     const before = new DatabaseSync(env('ARCHIVE_ANTES'), { readOnly: true });

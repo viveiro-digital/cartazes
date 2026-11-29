@@ -1,9 +1,12 @@
 // Curadoria no editor hospedado, depois da primeira Publicação do roteiro.
-// Uso: node scripts/homologacao/curadoria.mjs colecao|retirada
+// Uso: node scripts/homologacao/curadoria.mjs colecao|retirada|despublicar|republicar
 //   colecao  · Créditos com Agente (Macunaíma), gráfica sem Agente (Pixote), direitos de Macunaíma
 //              e uma Coleção com quatro Cartazes, criada, reordenada e marcada para publicar.
 //   retirada · Retirada de RETIRAR_TITULO: exclusão da Matriz recusada sem confirmação,
 //              solicitada com confirmação e cancelada; o Cartaz continua retirado.
+//   despublicar · marca a Coleção publicada para despublicar e cria outra Coleção que é
+//              despublicada antes de qualquer Publicação.
+//   republicar · marca a Coleção despublicada para republicar.
 // Variáveis: EDITOR_URL, HOMOLOG_EMAIL, HOMOLOG_PASSWORD_FILE, OUT, PLAYWRIGHT_CORE e CHROME.
 // Opcionais: RETIRAR_TITULO (padrão “Filme Sintético 02”). Nomes e textos são sintéticos.
 import assert from 'node:assert/strict';
@@ -18,7 +21,9 @@ const env = name => {
   return value;
 };
 const mode = process.argv[2];
-if (!['colecao', 'retirada'].includes(mode)) throw new Error('Uso: curadoria.mjs colecao|retirada');
+if (!['colecao', 'retirada', 'despublicar', 'republicar'].includes(mode)) {
+  throw new Error('Uso: curadoria.mjs colecao|retirada|despublicar|republicar');
+}
 const editor = new URL(env('EDITOR_URL')).origin;
 const out = env('OUT');
 const playwright = process.env.PLAYWRIGHT_CORE ? pathToFileURL(join(process.env.PLAYWRIGHT_CORE, 'index.mjs')).href : 'playwright-core';
@@ -28,14 +33,16 @@ const withdrawTitle = process.env.RETIRAR_TITULO ?? 'Filme Sintético 02';
 
 const results = [];
 let page;
+// A primeira linha das asserções do Node não traz os valores comparados.
+const summary = error => error.message.split('\n').filter(line => line.trim()).slice(0, 4).join(' ').replace(/\s+/g, ' ');
 async function step(name, run) {
   try {
     const detail = await run();
     results.push({ step: name, ok: true, detail });
     console.log(`ok   ${name}${detail ? ` · ${detail}` : ''}`);
   } catch (error) {
-    results.push({ step: name, ok: false, error: error.message.split('\n')[0] });
-    console.log(`FAIL ${name} · ${error.message.split('\n')[0]}`);
+    results.push({ step: name, ok: false, error: summary(error) });
+    console.log(`FAIL ${name} · ${summary(error)}`);
     await page?.screenshot({ path: join(out, `falha-curadoria-${name.replace(/\W+/g, '-')}.png`), fullPage: true }).catch(() => {});
   }
 }
@@ -133,6 +140,57 @@ try {
       await shot('23-colecoes.png');
       return curadoria.order.join(' → ');
     });
+  } else if (mode === 'despublicar' || mode === 'republicar') {
+    const context = await browser.newContext({ ...devices['Pixel 5'], locale: 'pt-BR' });
+    await login(context);
+    const open = async title => {
+      await page.goto(editor + '/colecoes');
+      await page.getByRole('link', { name: title, exact: true }).click();
+      await page.waitForURL(/\/colecoes\/[0-9A-HJKMNP-TV-Z]{26}$/);
+    };
+    const toggle = async (label, feedback) => {
+      await page.getByRole('button', { name: label }).press('Enter');
+      await page.waitForURL(/\?(despublicada|republicada)=1$/);
+      await page.getByRole('status').getByText(feedback).waitFor();
+      await page.getByText('Aguardando Publicação.').waitFor();
+    };
+    if (mode === 'despublicar') {
+      await step('despublicar Coleção publicada', async () => {
+        await open(curadoria.collection.title);
+        await page.getByText('Coleção publicada.').waitFor();
+        await toggle('Despublicar Coleção', 'Despublicação marcada para a próxima Publicação.');
+        await page.getByRole('button', { name: 'Republicar Coleção' }).waitFor();
+        await shot('50-colecao-despublicar.png');
+        return curadoria.collection.title;
+      });
+
+      await step('Coleção despublicada antes da primeira Publicação', async () => {
+        await page.goto(editor + '/colecoes/nova');
+        await page.getByLabel('Título da Coleção (obrigatório)').fill(curadoria.neverPublished.title);
+        await page.getByLabel('Texto curto (obrigatório)').fill(curadoria.neverPublished.description);
+        await page.getByLabel('Coleção de teste').check();
+        await page.getByLabel('Escolher Cartaz publicado').selectOption({ label: curadoria.order[1] });
+        await page.getByRole('button', { name: 'Adicionar' }).click();
+        await page.locator('.collection-posters strong', { hasText: curadoria.order[1] }).waitFor();
+        await page.getByRole('button', { name: 'Marcar Coleção para publicar' }).last().click();
+        await page.waitForURL(/\?salvo=1$/);
+        await toggle('Despublicar Coleção', 'Despublicação marcada para a próxima Publicação.');
+        await page.goto(editor + '/colecoes');
+        const item = page.locator('li', { has: page.getByRole('link', { name: curadoria.neverPublished.title, exact: true }) });
+        await item.last().getByText('De teste').waitFor();
+        await shot('51-colecoes-despublicadas.png');
+        return curadoria.neverPublished.title;
+      });
+    } else {
+      await step('republicar Coleção', async () => {
+        await open(curadoria.collection.title);
+        await page.getByText('Coleção despublicada.').waitFor();
+        await toggle('Republicar Coleção', 'Republicação marcada para a próxima Publicação.');
+        await page.getByRole('button', { name: 'Despublicar Coleção' }).waitFor();
+        await shot('53-colecao-republicar.png');
+        return curadoria.collection.title;
+      });
+    }
   } else {
     const context = await browser.newContext({ ...devices['Pixel 5'], locale: 'pt-BR' });
     await login(context);

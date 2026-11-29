@@ -120,7 +120,7 @@ try {
     assert.equal(await page.locator('[name=title]').inputValue(), 'Macunaíma');
     assert.equal(await page.locator('[name=year]').inputValue(), '1969');
     assert.equal(await page.locator('[name=directors]').inputValue(), 'Joaquim Pedro de Andrade');
-    await fillPublic('Cartaz sintético de Macunaíma para a homologação do Lote 1.', 'Círculo laranja sobre fundo azul e faixa clara.');
+    await fillPublic('Cartaz sintético de Macunaíma para a homologação hospedada.', 'Círculo laranja sobre fundo azul e faixa clara.');
     await page.locator('details.design summary').click();
     await page.locator('select[name=title_lettering]').selectOption('mao');
     await page.locator('select[name=title_type_class]').selectOption('other');

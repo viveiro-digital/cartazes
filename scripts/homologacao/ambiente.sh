@@ -95,6 +95,20 @@ if $destroy; then
       api DELETE "tokens/$token_id" >/dev/null
       echo "Revogado token R2 $r2_token_name"
     fi
+  else
+    # Montagens antigas ou sem s3.json: revoga só o token com o nome e o bucket exatos deste prefixo.
+    page=1
+    while :; do
+      tokens=$(api GET "tokens?per_page=50&page=$page")
+      while IFS= read -r token_id; do
+        [[ $token_id =~ ^[a-f0-9]{32}$ ]] || continue
+        api DELETE "tokens/$token_id" >/dev/null
+        echo "Revogado token R2 $r2_token_name"
+      done < <(jq -r --arg name "$r2_token_name" --arg resource "$r2_resource" '
+        .[] | select(.name == $name and ([.policies[].resources] == [{($resource):"*"}])) | .id' <<< "$tokens")
+      [[ $(jq 'length' <<< "$tokens") == 50 ]] || break
+      page=$((page + 1))
+    done
   fi
   for bucket in "${buckets[@]}"; do
     path=r2/buckets/$bucket
