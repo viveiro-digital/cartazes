@@ -81,3 +81,11 @@ export async function verify(secret: string, scope: string, token: string) {
   );
   return valid ? id : null;
 }
+
+export async function bearerAuthorized(token: string | undefined, authorization: string | null) {
+  if (!token || token.length < 32 || !authorization) return false;
+  const digest = (text: string) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const [expected, received] = await Promise.all([digest(`Bearer ${token}`), digest(authorization)]);
+  const actual = new Uint8Array(received);
+  return new Uint8Array(expected).reduce((difference, byte, index) => difference | (byte ^ actual[index]), 0) === 0;
+}

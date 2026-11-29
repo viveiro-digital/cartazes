@@ -1,0 +1,169 @@
+{
+  "states": {
+    "unevaluated": { "slug": "", "label": "Não avaliado" },
+    "other": { "slug": "other", "label": "Outro" }
+  },
+  "presence": [
+    { "slug": "present", "label": "Presente" },
+    { "slug": "absent", "label": "Ausente" }
+  ],
+  "groups": [
+    {
+      "label": "Tipografia do título",
+      "fields": [
+        {
+          "key": "title_lettering",
+          "label": "Letreiramento",
+          "values": [
+            { "slug": "mao", "label": "Letreiramento desenhado à mão" },
+            { "slug": "logotipo", "label": "Logotipo desenhado" },
+            { "slug": "catalogo", "label": "Tipo de catálogo" }
+          ]
+        },
+        {
+          "key": "title_type_class",
+          "label": "Classe tipográfica",
+          "values": [
+            { "slug": "serifada", "label": "Serifada" },
+            { "slug": "sem-serifa", "label": "Sem serifa" },
+            { "slug": "slab", "label": "Egípcia / slab" },
+            { "slug": "script", "label": "Cursiva / script" },
+            { "slug": "display", "label": "Display / decorativa" },
+            { "slug": "stencil", "label": "Stencil" },
+            { "slug": "gotica", "label": "Gótica" },
+            { "slug": "geometrica", "label": "Geométrica" }
+          ]
+        },
+        {
+          "key": "title_treatment",
+          "label": "Tratamento do título",
+          "values": [
+            { "slug": "chapado", "label": "Chapado" },
+            { "slug": "contorno", "label": "Contorno" },
+            { "slug": "sombra-3d", "label": "Sombra / 3D" },
+            { "slug": "distorcido", "label": "Distorcido" },
+            { "slug": "colagem", "label": "Recortado / colagem" },
+            { "slug": "integrado", "label": "Integrado à imagem" }
+          ]
+        },
+        {
+          "key": "title_case",
+          "label": "Caixa do título",
+          "values": [
+            { "slug": "alta", "label": "Caixa alta" },
+            { "slug": "baixa", "label": "Caixa baixa" },
+            { "slug": "mista", "label": "Mista" }
+          ]
+        },
+        {
+          "key": "title_position",
+          "label": "Posição do título",
+          "values": [
+            { "slug": "topo", "label": "Topo" },
+            { "slug": "centro", "label": "Centro" },
+            { "slug": "base", "label": "Base" },
+            { "slug": "lateral", "label": "Vertical / lateral" },
+            { "slug": "diagonal", "label": "Diagonal" }
+          ]
+        },
+        {
+          "key": "title_scale",
+          "label": "Escala do título",
+          "values": [
+            { "slug": "protagonista", "label": "Título protagonista" },
+            { "slug": "equilibrado", "label": "Equilibrado" },
+            { "slug": "discreto", "label": "Discreto" }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Imagem e composição",
+      "fields": [
+        {
+          "key": "technique",
+          "label": "Técnica",
+          "values": [
+            { "slug": "still", "label": "Fotografia (still do filme)" },
+            { "slug": "ensaio", "label": "Fotografia (ensaio produzido)" },
+            { "slug": "ilustracao", "label": "Ilustração" },
+            { "slug": "pintura", "label": "Pintura" },
+            { "slug": "colagem", "label": "Colagem / fotomontagem" },
+            { "slug": "gravura", "label": "Gravura" },
+            { "slug": "abstrato", "label": "Geométrico / abstrato" },
+            { "slug": "tipografia", "label": "Só tipografia" },
+            { "slug": "misto", "label": "Misto" }
+          ]
+        },
+        {
+          "key": "photo_treatment",
+          "label": "Tratamento fotográfico",
+          "values": [
+            { "slug": "pb", "label": "P&B" },
+            { "slug": "duotone", "label": "Viragem / duotone" },
+            { "slug": "natural", "label": "Cor natural" },
+            { "slug": "reticula", "label": "Alto contraste / retícula aparente" }
+          ]
+        },
+        {
+          "key": "focal_element",
+          "label": "Elemento focal",
+          "values": [
+            { "slug": "rosto", "label": "Rosto em close" },
+            { "slug": "figura", "label": "Figura inteira" },
+            { "slug": "elenco", "label": "Elenco (várias cabeças)" },
+            { "slug": "cena", "label": "Cena" },
+            { "slug": "paisagem", "label": "Paisagem" },
+            { "slug": "objeto", "label": "Objeto" },
+            { "slug": "abstrato", "label": "Abstrato" },
+            { "slug": "texto", "label": "Só texto" }
+          ]
+        },
+        {
+          "key": "layout",
+          "label": "Composição",
+          "values": [
+            { "slug": "centralizado", "label": "Centralizado" },
+            { "slug": "assimetrico", "label": "Assimétrico" },
+            { "slug": "grade", "label": "Em grade / painéis" },
+            { "slug": "moldura", "label": "Com moldura" }
+          ]
+        },
+        {
+          "key": "gaze",
+          "label": "Olhar",
+          "values": [
+            { "slug": "para-quem-ve", "label": "Olhar para quem vê" },
+            { "slug": "para-fora", "label": "Olhar para fora" },
+            { "slug": "sem-rosto", "label": "Sem rosto" }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Elementos da peça",
+      "fields": [
+        {
+          "key": "has_tagline",
+          "label": "Frase de chamada"
+        },
+        {
+          "key": "has_billing_block",
+          "label": "Bloco de créditos"
+        },
+        {
+          "key": "has_festival_laurels",
+          "label": "Louros e selos de festival"
+        },
+        {
+          "key": "has_distributor_logo",
+          "label": "Logotipo da distribuidora"
+        },
+        {
+          "key": "has_rating_stamp",
+          "label": "Censura ou classificação etária"
+        }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@
   ],
   "r2_buckets": [
     { "binding": "MASTERS", "bucket_name": "cartazes-masters-local" },
-    { "binding": "DERIVATIVES", "bucket_name": "cartazes-derivatives-local" }
+    { "binding": "DERIVATIVES", "bucket_name": "cartazes-derivatives-local" },
+    { "binding": "LOOKUP", "bucket_name": "cartazes-lookup-local" }
   ]
 }

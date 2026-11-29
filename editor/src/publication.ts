@@ -1,8 +1,10 @@
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
 import { colorFamilies, columns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
+import { publicDesign } from '@cartazes/publication/design';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot } from '@cartazes/publication';
 import { z } from 'zod';
+import { bearerAuthorized } from './auth.ts';
 import type { Env } from './env.ts';
 import { boundedBytes, imageType, maxImageBytes } from './input.ts';
 
@@ -11,17 +13,20 @@ const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')),
 const tmdbSource = `(provenance = 'tmdb_api' OR ${mentionsTmdb('name')} OR ${mentionsTmdb('url')})`;
 export const restricted = `(f.metadata_origin = 'tmdb_api' OR ${mentionsTmdb('r.input_url')} OR EXISTS (
   SELECT 1 FROM sources WHERE reproduction_id = r.id AND ${tmdbSource}))`;
+const hasFilmMetadata = 'f.year IS NOT NULL AND json_array_length(f.directors) > 0';
 
 const publishable = `SELECT p.id FROM posters p
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
   JOIN films f ON p.film_id = f.id
-  WHERE NOT ${restricted} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status = 'ready'`;
+  WHERE NOT ${restricted} AND ${hasFilmMetadata}
+  AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status = 'ready'`;
 const actionableQueue = `FROM publication_queue q WHERE EXISTS (SELECT 1 FROM reproductions r WHERE r.poster_id = q.poster_id AND r.is_displayed = 1 AND r.image_status = 'ready')
   OR NOT EXISTS (SELECT 1 FROM posters p WHERE p.id = q.poster_id
     AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL)`;
 const waiting = `FROM publication_queue q JOIN posters p ON p.id = q.poster_id
+  JOIN films f ON p.film_id = f.id
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
-  WHERE p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status IN ('pending', 'ready')`;
+  WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status IN ('pending', 'ready')`;
 
 export async function editorPublicationStatus(db: D1Database) {
   const [state, queue] = await db.batch<ArchiveRow>([
@@ -38,7 +43,7 @@ async function status(db: D1Database): Promise<PublicationStatus> {
     db.prepare(`SELECT q.poster_id AS id, (SELECT f.title FROM posters p JOIN films f ON p.film_id = f.id
       WHERE p.id = q.poster_id) AS title ${actionableQueue} ORDER BY title, id`),
     db.prepare(`SELECT r.id, f.title, r.input_url, ${restricted} AS restricted FROM reproductions r JOIN posters p ON p.id = r.poster_id
-      JOIN films f ON f.id = p.film_id WHERE p.editorial_status = 'published' AND p.withdrawn_at IS NULL
+      JOIN films f ON f.id = p.film_id WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL
       AND r.is_displayed = 1 AND r.image_status = 'pending' ORDER BY r.id`),
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE r.is_displayed = 1 AND r.image_status = 'error' ORDER BY r.id`),
@@ -61,12 +66,14 @@ async function snapshot(db: D1Database): Promise<Snapshot> {
     reproductions: `poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'`,
     sources: `NOT ${tmdbSource} AND (poster_id IN (${publishable}) OR reproduction_id IN
       (SELECT id FROM reproductions WHERE poster_id IN (${publishable}) AND is_displayed = 1 AND image_status = 'ready'))`,
+    external_ids: `source = 'ancine' AND film_id IN (SELECT film_id FROM posters WHERE id IN (${publishable}))`,
   };
   const results = await db.batch<ArchiveRow>([
     ...tables.map(table => db.prepare(`SELECT ${columns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`)),
     db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue} ORDER BY q.poster_id`),
   ]);
   const archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Archive;
+  for (const poster of archive.posters) poster.design = publicDesign(poster.design as string | null);
   for (const source of archive.sources) {
     if (typeof source.url !== 'string') continue;
     try {
@@ -114,6 +121,10 @@ const imageResult = z.discriminatedUnion('image_status', [
       path: z.string().regex(derivativePath), width: dimensions, height: dimensions, format: z.enum(['jpeg', 'avif']),
       bytes: dimensions.max(maxImageBytes), sha256,
       kind: z.enum(['zoom', 'share']).optional(),
+      recipe: z.object({
+        quality: z.number().int().min(1).max(100),
+        sharp: z.string().regex(/^\d+\.\d+\.\d+$/), libvips: z.string().regex(/^\d+\.\d+\.\d+$/),
+      }).optional(),
     })).min(1).max(20),
   }),
 ]);
@@ -133,7 +144,8 @@ function validDerivatives({ master, derivatives, color }: Extract<z.infer<typeof
     });
   }
 
-  if (!color) return false;
+  // Modern manifests record the encoder recipe so a restore can reproduce the same URLs (ADR-0005).
+  if (!color || derivatives.some(item => !item.recipe)) return false;
   const filenames = new Map(derivatives.map(item => [derivativeFilename(item), item]));
   if (filenames.size !== derivatives.length || derivatives.some(item => item.path !== `p/${item.sha256}/${derivativeFilename(item)}`)) return false;
   const share = filenames.get('share.jpg');
@@ -184,15 +196,9 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const respond = (body: unknown, status = 200) => Response.json(body, {
     status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' },
   });
-  const token = env.PUBLICATION_TOKEN;
-  const authorization = request.headers.get('Authorization');
-  const digest = (text: string) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  const authorized = token && token.length >= 32 && authorization && await (async () => {
-    const [expected, received] = await Promise.all([digest(`Bearer ${token}`), digest(authorization)]);
-    const actual = new Uint8Array(received);
-    return new Uint8Array(expected).reduce((difference, byte, index) => difference | (byte ^ actual[index]), 0) === 0;
-  })();
-  if (!authorized) return respond({ error: 'Acesso à publicação recusado.' }, 401);
+  if (!await bearerAuthorized(env.PUBLICATION_TOKEN, request.headers.get('Authorization'))) {
+    return respond({ error: 'Acesso à publicação recusado.' }, 401);
+  }
 
   const db = env.DB;
   const { method } = request;
