@@ -23,9 +23,13 @@
     "unevaluated": { "slug": "", "label": "Não avaliado" },
     "other": { "slug": "other", "label": "Outro" }
   },
+  "decades": [
+    { "key": "year", "param": "decada", "label": "Década do Filme" },
+    { "key": "poster_year", "param": "decada-peca", "label": "Década da peça" }
+  ],
   "presence": [
-    { "slug": "present", "label": "Presente" },
-    { "slug": "absent", "label": "Ausente" }
+    { "slug": "present", "url_slug": "sim", "label": "Presente" },
+    { "slug": "absent", "url_slug": "nao", "label": "Ausente" }
   ],
   "groups": [
     {
@@ -33,6 +37,7 @@
       "fields": [
         {
           "key": "title_lettering",
+          "param": "letreiro",
           "label": "Letreiramento",
           "values": [
             { "slug": "mao", "label": "Letreiramento desenhado à mão" },
@@ -42,6 +47,7 @@
         },
         {
           "key": "title_type_class",
+          "param": "classe-tipografica",
           "label": "Classe tipográfica",
           "values": [
             { "slug": "serifada", "label": "Serifada" },
@@ -56,6 +62,7 @@
         },
         {
           "key": "title_treatment",
+          "param": "tratamento-titulo",
           "label": "Tratamento do título",
           "values": [
             { "slug": "chapado", "label": "Chapado" },
@@ -68,6 +75,7 @@
         },
         {
           "key": "title_case",
+          "param": "caixa-titulo",
           "label": "Caixa do título",
           "values": [
             { "slug": "alta", "label": "Caixa alta" },
@@ -77,6 +85,7 @@
         },
         {
           "key": "title_position",
+          "param": "posicao-titulo",
           "label": "Posição do título",
           "values": [
             { "slug": "topo", "label": "Topo" },
@@ -88,6 +97,7 @@
         },
         {
           "key": "title_scale",
+          "param": "escala-titulo",
           "label": "Escala do título",
           "values": [
             { "slug": "protagonista", "label": "Título protagonista" },
@@ -102,6 +112,7 @@
       "fields": [
         {
           "key": "technique",
+          "param": "tecnica",
           "label": "Técnica",
           "values": [
             { "slug": "still", "label": "Fotografia (still do filme)" },
@@ -117,6 +128,7 @@
         },
         {
           "key": "photo_treatment",
+          "param": "tratamento-foto",
           "label": "Tratamento fotográfico",
           "values": [
             { "slug": "pb", "label": "P&B" },
@@ -127,6 +139,7 @@
         },
         {
           "key": "focal_element",
+          "param": "elemento-focal",
           "label": "Elemento focal",
           "values": [
             { "slug": "rosto", "label": "Rosto em close" },
@@ -141,6 +154,7 @@
         },
         {
           "key": "layout",
+          "param": "composicao",
           "label": "Composição",
           "values": [
             { "slug": "centralizado", "label": "Centralizado" },
@@ -151,6 +165,7 @@
         },
         {
           "key": "gaze",
+          "param": "olhar",
           "label": "Olhar",
           "values": [
             { "slug": "para-quem-ve", "label": "Olhar para quem vê" },
@@ -165,22 +180,27 @@
       "fields": [
         {
           "key": "has_tagline",
+          "param": "slogan",
           "label": "Frase de chamada"
         },
         {
           "key": "has_billing_block",
+          "param": "bloco-creditos",
           "label": "Bloco de créditos"
         },
         {
           "key": "has_festival_laurels",
+          "param": "louros",
           "label": "Louros e selos de festival"
         },
         {
           "key": "has_distributor_logo",
+          "param": "logo-distribuidora",
           "label": "Logotipo da distribuidora"
         },
         {
           "key": "has_rating_stamp",
+          "param": "censura",
           "label": "Censura ou classificação etária"
         }
       ]

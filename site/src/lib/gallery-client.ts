@@ -2,7 +2,7 @@
 
 import { colorFamilies, type ColorFamily } from '@cartazes/publication';
 import { hexColorFamily } from './gallery-color.ts';
-import type { GalleryCard, GalleryEntry, GalleryFilters } from './gallery-data.ts';
+import type { GalleryCard, GalleryEntry, GalleryFacetIndex, GalleryFilters } from './gallery-data.ts';
 import { galleryBatchSize, galleryPageSize, galleryQuery, galleryTitle, maxGalleryColors, posterAnchor, readGalleryFilters, writeGalleryColors } from './gallery.ts';
 
 const defaultColor = '#ffffff';
@@ -27,6 +27,15 @@ function enhance(gallery: HTMLElement) {
   const tags = form.querySelector<HTMLUListElement>('[data-selected-colors]')!;
   const tagTemplate = form.querySelector<HTMLTemplateElement>('[data-color-tag]')!;
   const families = Array.from(form.querySelectorAll<HTMLButtonElement>('[data-family]'));
+  const facets = form.querySelector<HTMLDetailsElement>('[data-facets]');
+  const facetControls = Array.from(facets?.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name]') ?? []);
+  const facetOptions = new Map<string, Set<string>>();
+  for (const control of facetControls) {
+    if (!facetOptions.has(control.name)) facetOptions.set(control.name, new Set());
+    const values = control instanceof HTMLSelectElement
+      ? Array.from(control.options, option => option.value) : [control.value];
+    for (const value of values) if (value) facetOptions.get(control.name)!.add(value);
+  }
   const list = gallery.querySelector<HTMLUListElement>('.gallery')!;
   const status = gallery.querySelector<HTMLElement>('[role="status"]')!;
   const more = gallery.querySelector<HTMLButtonElement>('[data-more]')!;
@@ -39,13 +48,30 @@ function enhance(gallery: HTMLElement) {
   const staticCanonical = canonical?.href;
   const staticCards = new Map(Array.from(list.children, card => [card.querySelector('a')!.id, card]));
   let cardRequest: Promise<{ cards: GalleryCard[]; byId: Map<string, GalleryCard> }> | undefined;
+  let facetRequest: Promise<GalleryFacetIndex> | undefined;
   let searchRequest: ReturnType<typeof loadSearch> | undefined;
   let renderVersion = 0;
   let active = false;
   let results: GalleryCard[] = [];
   let shown = 0;
 
-  const readFilters = () => readGalleryFilters(new URLSearchParams(location.search));
+  const readFilters = () => readGalleryFilters(new URLSearchParams(location.search), facetOptions);
+
+  function loadFacets() {
+    facetRequest ??= fetchJson<GalleryFacetIndex>('/gallery-facets.json').catch(error => {
+      facetRequest = undefined;
+      throw error;
+    });
+    return facetRequest;
+  }
+
+  function syncFacetControls(values: GalleryFilters['facets']) {
+    for (const control of facetControls) {
+      const value = values?.[control.name] ?? '';
+      if (control instanceof HTMLSelectElement) control.value = value;
+      else control.checked = control.value === value;
+    }
+  }
 
   function syncColorControls({ colors, families: selected }: GalleryFilters) {
     const full = colors.length + selected.length >= maxGalleryColors;
@@ -134,7 +160,9 @@ function enhance(gallery: HTMLElement) {
   async function render(preserveStaticCards = false, restorePosition = false) {
     const version = ++renderVersion;
     const filters = readFilters();
-    const filtered = Boolean(filters.query || filters.colors.length || filters.families.length);
+    const hasFacets = Object.keys(filters.facets ?? {}).length > 0;
+    const filtered = Boolean(filters.query || filters.colors.length || filters.families.length || hasFacets);
+    syncFacetControls(filters.facets);
     colorFeedback.textContent = '';
     syncColorControls(filters);
     if (canonical && staticCanonical) canonical.href = new URL(filtered ? '/' : location.pathname, staticCanonical).href;
@@ -149,14 +177,16 @@ function enhance(gallery: HTMLElement) {
         cards, byId: new Map(cards.map(card => [card[0], card])),
       })).catch(error => { cardRequest = undefined; throw error; });
       if (filtered) searchRequest ??= loadSearch().catch(error => { searchRequest = undefined; throw error; });
-      const [{ cards, byId }, search] = await Promise.all([cardRequest, filtered ? searchRequest : undefined]);
+      const [{ cards, byId }, search, facetIndex] = await Promise.all([
+        cardRequest, filtered ? searchRequest : undefined, hasFacets ? loadFacets() : undefined,
+      ]);
       if (version !== renderVersion) return;
 
       const start = filtered ? 0 : (page - 1) * galleryPageSize;
       let matches = cards;
       if (search) {
         matches = [];
-        for (const [id] of search(filters)) {
+        for (const [id] of search(filters, facetIndex)) {
           const card = byId.get(id);
           if (card) matches.push(card);
         }
@@ -191,6 +221,7 @@ function enhance(gallery: HTMLElement) {
     const params = new URLSearchParams();
     if (filters.query) params.set('q', filters.query);
     writeGalleryColors(params, filters);
+    for (const [param, slug] of Object.entries(filters.facets ?? {})) params.set(param, slug);
     const next = params.size ? `/?${galleryQuery(params)}` : '/';
     if (next !== location.pathname + location.search + location.hash) history.pushState(null, '', next);
     void render();
@@ -231,6 +262,19 @@ function enhance(gallery: HTMLElement) {
       ? filters.families.filter(value => value !== family) : [...filters.families, family];
     apply({ ...filters, families: next });
   });
+  facets?.addEventListener('toggle', () => {
+    if (facets.open) void loadFacets().catch(() => {
+      // Selecting a Recorte retries the request and shows the recovery control if it fails.
+    });
+  });
+  facets?.addEventListener('change', () => {
+    const data = new FormData(form);
+    const values = Object.fromEntries([...facetOptions.keys()].flatMap(param => {
+      const slug = data.get(param);
+      return typeof slug === 'string' && slug ? [[param, slug]] : [];
+    }));
+    apply({ ...readFilters(), facets: values });
+  });
   form.querySelector('[data-clear]')!.addEventListener('click', () => {
     query.value = '';
     color.value = defaultColor;
@@ -268,6 +312,7 @@ function enhance(gallery: HTMLElement) {
     void render();
   });
   restoreInputs();
+  if (facets && Object.keys(readFilters().facets ?? {}).length) facets.open = true;
   form.hidden = false;
   if (location.search || history.state?.galleryShown) void render(true, true);
   else syncColorControls(readFilters());

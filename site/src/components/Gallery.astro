@@ -2,6 +2,7 @@
 import { creditedImages } from '../lib/image-metadata.ts';
 import Page from '../layouts/Page.astro';
 import PosterImage from './PosterImage.astro';
+import type { galleryFacets } from '../lib/gallery-facets.ts';
 import { filmPath } from '../lib/archive.ts';
 import type { PublishedFilm } from '../lib/archive.ts';
 import { colorFamilies } from '@cartazes/publication';
@@ -9,10 +10,11 @@ import { galleryImageSizes as sizes, galleryPath, galleryTitle, maxGalleryColors
 
 interface Props {
   films: PublishedFilm[];
+  facets: ReturnType<typeof galleryFacets>;
   page: number;
   total: number;
 }
-const { films, page, total } = Astro.props;
+const { films, facets, page, total } = Astro.props;
 const title = galleryTitle(page);
 const description = page === 1
   ? 'Explore o acervo de cartazes do cinema brasileiro.'
@@ -51,6 +53,33 @@ const structuredData = images.length ? {
       <template data-color-tag>
         <li><button type="button"><span class="color-swatch" aria-hidden="true" hidden></span><span></span></button></li>
       </template>
+      {facets.length > 0 && (
+        <details data-facets>
+          <summary>Recortes</summary>
+          <div class="facet-controls">
+            {facets.map(({ param, label, options, radios }) => radios ? (
+              <fieldset>
+                <legend>{label}</legend>
+                <div class="controls">
+                  {[{ slug: '', label: 'Todos' }, ...options].map(({ slug, label }) => (
+                    <label class="facet-radio">
+                      <input type="radio" name={param} value={slug} checked={!slug} />{label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : (
+              <div class="facet-select">
+                <label for={`facet-${param}`}>{label}</label>
+                <select id={`facet-${param}`} name={param}>
+                  <option value="">Todos</option>
+                  {options.map(({ slug, label }) => <option value={slug}>{label}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       <button type="button" data-clear>Limpar filtros</button>
     </form>
     <p role="status"></p>
@@ -106,8 +135,14 @@ const structuredData = images.length ? {
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--caption-gap); }
   form > * { margin-block-end: var(--caption-gap); }
   fieldset { min-inline-size: 0; border: var(--rule); }
-  button, input { font: inherit; min-block-size: var(--target-size); }
-  button, input[type="search"] { background: var(--paper); color: var(--ink); border: var(--rule); }
+  summary, .facet-radio { cursor: pointer; min-block-size: var(--target-size); }
+  .facet-controls { display: grid; gap: var(--caption-gap); margin-block-end: var(--caption-gap); }
+  .facet-select { display: grid; gap: var(--caption-gap); justify-items: start; }
+  .facet-radio { display: inline-flex; align-items: center; gap: var(--caption-gap); }
+  select { max-inline-size: 100%; }
+  button, input, select { font: inherit; min-block-size: var(--target-size); }
+  button, input[type="search"], select { background: var(--paper); color: var(--ink); border: var(--rule); }
+  .facet-radio input { min-block-size: auto; accent-color: var(--ink); }
   button { padding-inline: var(--caption-gap); }
   [data-color-feedback]:empty { margin: 0; }
   .color-swatch:not([hidden]) {
@@ -122,7 +157,7 @@ const structuredData = images.length ? {
   .selected-colors[hidden] { display: none; }
   button[aria-disabled="true"] { opacity: .55; }
   button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-  button:focus-visible, input:focus-visible { outline: var(--focus-width) solid var(--ink); outline-offset: var(--link-offset); }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: var(--focus-width) solid var(--ink); outline-offset: var(--link-offset); }
   input[type="search"] { box-sizing: border-box; inline-size: min(100%, 24rem); }
   .gallery {
     display: grid;

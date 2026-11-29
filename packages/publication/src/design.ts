@@ -2,11 +2,13 @@ import config from '../../../config/vocabularies.json' with { type: 'json' };
 
 interface DesignOption {
   slug: string;
+  url_slug?: string;
   label: string;
 }
 
 interface DesignField {
   key: string;
+  param: string;
   label: string;
   values?: DesignOption[];
 }
@@ -17,7 +19,7 @@ export const other = config.states.other;
 export const designNoteLimit = 350;
 
 // A stored slug the triage removed stays selectable until someone replaces it on purpose.
-export function designOptions(field: DesignField, stored?: unknown) {
+export function designOptions(field: DesignField, stored?: unknown): DesignOption[] {
   const options = [config.states.unevaluated, ...(field.values ?? config.presence), other];
   return typeof stored === 'string' && stored && !options.some(option => option.slug === stored)
     ? [...options, { slug: stored, label: `Valor fora do vocabulário: ${stored}` }]

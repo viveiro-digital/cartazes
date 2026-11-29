@@ -1,8 +1,9 @@
 ---
 import Gallery from '../components/Gallery.astro';
 import { readFilms } from '../lib/archive.ts';
+import { galleryFacets } from '../lib/gallery-facets.ts';
 import { galleryPageSize } from '../lib/gallery.ts';
 
 const films = readFilms();
 ---
-<Gallery films={films.slice(0, galleryPageSize)} page={1} total={Math.ceil(films.length / galleryPageSize)} />
+<Gallery films={films.slice(0, galleryPageSize)} facets={galleryFacets(films)} page={1} total={Math.ceil(films.length / galleryPageSize)} />

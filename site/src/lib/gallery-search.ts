@@ -1,4 +1,4 @@
-import type { GalleryEntry, GalleryFilters, Swatch } from './gallery-data.ts';
+import type { GalleryEntry, GalleryFacetIndex, GalleryFilters, Swatch } from './gallery-data.ts';
 import { differenceEuclidean } from 'culori/fn';
 import type { Oklab } from 'culori';
 import { oklab } from './gallery-color.ts';
@@ -69,12 +69,23 @@ export function createGallerySearch(entries: GalleryEntry[]) {
   }
   const allIds = entries.map((_, id) => id);
   const scoresByColor = new Map<string, Float64Array>();
-  return ({ query, colors, families }: GalleryFilters) => {
+  return ({ query, colors, families, facets }: GalleryFilters, facetIndex?: GalleryFacetIndex) => {
     const text = normalizeTitle(query);
     const candidates = text ? searchText(text) : allIds;
-    const familyMatches = families.length
-      ? candidates.filter(id => families.every(family => entries[id][5].includes(family)))
+    const dictionary = facetIndex?.facets ?? [];
+    const facetPairs = Object.entries(facets ?? {}).map(([param, slug]) => {
+      const column = dictionary.findIndex(([key]) => key === param);
+      return [column, (dictionary[column]?.[1].indexOf(slug) ?? -1) + 1];
+    });
+    const facetMatches = facetPairs.length
+      ? candidates.filter(id => {
+        const codes = facetIndex?.posters[entries[id][0]];
+        return codes && facetPairs.every(([column, code]) => code > 0 && codes[column] === code);
+      })
       : candidates;
+    const familyMatches = families.length
+      ? facetMatches.filter(id => families.every(family => entries[id][5].includes(family)))
+      : facetMatches;
 
     // Keep the recent colors across Clear and Back, within a fixed memory budget.
     const targets = colors.flatMap(hex => {

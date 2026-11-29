@@ -70,7 +70,7 @@ export function siteWorker(permanentLinks: Record<string, string>) {
       if (galleryPathPattern.test(path)) {
         result.headers.set('Content-Security-Policy', `${headers['Content-Security-Policy']}; script-src 'self'; connect-src 'self'`);
       }
-      if (path === '/gallery-index.json' || path === '/gallery-cards.json') result.headers.set('Cache-Control', 'public, no-cache');
+      if (path === '/gallery-index.json' || path === '/gallery-cards.json' || path === '/gallery-facets.json') result.headers.set('Cache-Control', 'public, no-cache');
       if (url.protocol === 'https:') result.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return result;
     },

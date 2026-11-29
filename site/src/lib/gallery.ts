@@ -17,7 +17,7 @@ const galleryColorHex = /^#?([0-9a-f]{6})$/i;
 export const maxGalleryColors = 3;
 const familyBySlug = new Map(Object.entries(familySlugs).map(([family, slug]) => [slug, family as ColorFamily]));
 
-export function readGalleryFilters(params: URLSearchParams): GalleryFilters {
+export function readGalleryFilters(params: URLSearchParams, facetOptions?: ReadonlyMap<string, ReadonlySet<string>>): GalleryFilters {
   const colors = new Set<string>();
   const families = new Set<ColorFamily>();
   for (const value of params.getAll('cor').flatMap(value => value.split(','))) {
@@ -30,7 +30,14 @@ export function readGalleryFilters(params: URLSearchParams): GalleryFilters {
     const family = familyBySlug.get(value) ?? (Object.hasOwn(familySlugs, value) ? value as ColorFamily : undefined);
     if (family) families.add(family);
   }
-  return { query: (params.get('q') ?? '').trim().slice(0, 200), colors: [...colors], families: [...families] };
+  const facets = Object.fromEntries([...(facetOptions ?? [])].flatMap(([param, options]) => {
+    const slug = params.get(param);
+    return slug && options.has(slug) ? [[param, slug]] : [];
+  }));
+  return {
+    query: (params.get('q') ?? '').trim().slice(0, 200), colors: [...colors], families: [...families],
+    ...(Object.keys(facets).length ? { facets } : {}),
+  };
 }
 
 export function writeGalleryColors(params: URLSearchParams, { colors, families }: GalleryFilters) {

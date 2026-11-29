@@ -51,7 +51,7 @@ test('the static site paginates ready posters and gives each film a way back to 
         VALUES (?, ?, 1, ?, ?, '{}', ?)`).run(id, id, number === 15 ? 'pending' : 'ready', derivatives, number === 14 ? null : 'Arquivo sintético');
       if (number === 13) {
         db.prepare('UPDATE posters SET design = ? WHERE id = ?')
-          .run(JSON.stringify({ title_lettering: 'mao' }), id);
+          .run(JSON.stringify({ title_lettering: 'mao', technique: 'colagem', has_tagline: 'absent', layout: 'retirado', photo_treatment: 'other', manual_notes: { layout: 'Nota reservada' } }), id);
         db.prepare('UPDATE reproductions SET color = ? WHERE id = ?').run(JSON.stringify({
           palette: [
             { hex: '#e1e1e1', proportion: .9998 },
@@ -61,6 +61,7 @@ test('the static site paginates ready posters and gives each film a way back to 
         }), id);
       }
     }
+    db.exec(`UPDATE posters SET design = '{"technique":"pintura"}' WHERE id IN ('0000015', '0000016');`);
     db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
       'colecao', '0000020', 'ordem-curada', 'Ordem curada', 'Um texto curto.', JSON.stringify(['0000014', '0000013', '0000015']));
     db.prepare('INSERT INTO collections VALUES (?, ?, ?, ?, ?, ?)').run(
@@ -164,10 +165,19 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.doesNotMatch(home, /<script[^>]* src="https?:\/\//i);
     assert.match(home, /<form hidden/);
     const index = JSON.parse(output('gallery-index.json'));
+    const { facets, posters } = JSON.parse(output('gallery-facets.json'));
     assert.equal(index.length, 14);
     assert.ok(index.every(([id]: [string]) => id !== '0000015' && id !== '0000016'));
     assert.deepEqual(index[12][4].map((swatch: number[]) => swatch[3]), [.9998]);
     assert.equal(index[12][1], 'filme 13');
+    assert.deepEqual(facets, [
+      ['decada', ['2000']], ['decada-peca', ['2000']], ['letreiro', ['mao']], ['tecnica', ['colagem']], ['slogan', ['nao']],
+    ]);
+    assert.deepEqual(posters['0000013'], [1, 1, 1, 1, 1]);
+    assert.deepEqual(posters['0000001'], [1, 1, 0, 0, 0]);
+    assert.doesNotMatch(output('gallery-facets.json'), /Nota reservada|retirado|other/);
+    assert.equal(posters['0000015'], undefined);
+    assert.equal(posters['0000016'], undefined);
     const find = createGallerySearch(index);
     assert.deepEqual(find({ query: 'orbita grafica', colors: [], families: [] }).map(entry => entry[0]).sort(), ['0000001', '0000013']);
     assert.equal(find({ query: 'agente pendente', colors: [], families: [] }).length, 0);
@@ -175,6 +185,11 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.deepEqual(cards.map(([id]: [string]) => id), index.map(([id]: [string]) => id));
     assert.deepEqual(cards[12][7], [['abcdef123456', 320, 0]]);
     const second = output('pagina/2/index.html');
+    for (const page of [home, second]) {
+      assert.match(page, /<select[^>]*name="tecnica"[\s\S]*<option value="colagem"[^>]*>Colagem/);
+      assert.match(page, /type="radio" name="slogan" value="nao"/);
+      assert.doesNotMatch(page, /name="(?:composicao|tratamento-foto|layout|photo_treatment)"|value="(?:retirado|other|pintura|gravura|sim|present)"/);
+    }
     assert.match(second, /<title>Galeria de cartazes — Página 2 \| Acervo de cartazes<\/title>/);
     assert.match(second, /name="description" content="Explore a página 2 de 2/);
     assert.match(second, /href="\/" rel="prev"/);
