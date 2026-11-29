@@ -216,10 +216,19 @@ async function exercise() {
   await profile('Retirada', () => api('complete', {
     ready: withdrawn, digest: sha256(version + '/retirada'), deployed: true, withdrawalIds, withdrawalDate,
   }));
+  // As rotas de exclusão são as últimas da rodada e precisam de uma conexão ativa.
+  await stopTail();
+  await startTail();
   assert.ok((await api('master-erasures')).some(item => item.id === poster));
   assert.ok((await api('master-erasures/' + poster)).masters.length);
   await api('master-erasures/' + poster, {});
   await save('/sair', form({}));
+}
+
+async function stopTail() {
+  await sleep(2000);
+  tail?.kill('SIGINT');
+  tail = undefined;
 }
 
 function summary() {
@@ -262,9 +271,7 @@ try {
       failure = true;
       console.error(`Rodada ${round}: ${error instanceof assert.AssertionError ? error.message.split('\n')[0] : 'falha no fluxo sintético'}`);
     } finally {
-      await sleep(1500);
-      tail?.kill('SIGINT');
-      tail = undefined;
+      await stopTail();
     }
     if (round >= 5 && complete()) break;
   }
