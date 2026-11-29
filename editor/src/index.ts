@@ -1,0 +1,115 @@
+import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import { ulid } from 'ulid';
+import { authenticate, loginSchema, sessionSeconds, sign, uploadSeconds, verify } from './auth.ts';
+import type { AuthConfig } from './auth.ts';
+import { listPosters, savePoster } from './archive.ts';
+import { boundedForm, maxImageBytes, posterSchema } from './input.ts';
+import { editorPage, loginPage } from './view.ts';
+
+export interface Env extends AuthConfig {
+  DB: D1Database;
+  MASTERS: R2Bucket;
+}
+
+const cookieName = '__Host-cartazes_session';
+
+function respond(body: string | null, status = 200, headers: Record<string, string> = {}) {
+  return new Response(body, { status, headers: {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    ...headers,
+  } });
+}
+
+function redirect(location: string, token?: string) {
+  return respond(null, 303, {
+    Location: location,
+    ...(token === undefined ? {} : {
+      'Set-Cookie': `${cookieName}=${token}; Path=/; Max-Age=${token ? sessionSeconds : 0}; Secure; HttpOnly; SameSite=Strict`,
+    }),
+  });
+}
+
+async function login(request: Request, env: Env) {
+  const form = await boundedForm(request, 16 * 1024);
+  const input = loginSchema.safeParse(form && Object.fromEntries(form));
+  const now = Math.floor(Date.now() / 1000);
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  await env.DB.prepare('DELETE FROM login_attempts WHERE expires_at <= ?').bind(now).run();
+  const rate = await env.DB.prepare(`
+    INSERT INTO login_attempts (key, attempts, expires_at) VALUES (?, 1, ?)
+    ON CONFLICT (key) DO UPDATE SET attempts = attempts + 1
+    WHERE attempts < 5 RETURNING attempts
+  `).bind(ip, now + 15 * 60).first();
+  if (!rate) {
+    return respond(loginPage(env.TURNSTILE_SITE_KEY, 'Muitas tentativas. Tente novamente em até 15 minutos.'), 429);
+  }
+  if (!input.success || !await authenticate(env, input.data)) {
+    return respond(loginPage(env.TURNSTILE_SITE_KEY, 'Confira o e-mail, a senha e a verificação de segurança.'), 401);
+  }
+  return redirect('/', await sign(env.SESSION_SECRET, 'session', crypto.randomUUID(), sessionSeconds));
+}
+
+async function handle(request: Request, env: Env) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const { method } = request;
+  if (method !== 'GET' && request.headers.get('Origin') !== url.origin) {
+    return respond('Origem da requisição recusada.', 403);
+  }
+  if (method === 'GET' && path === '/robots.txt') {
+    return respond('User-agent: *\nDisallow: /\n', 200, { 'Content-Type': 'text/plain; charset=utf-8' });
+  }
+  if (method === 'GET' && path === '/entrar') return respond(loginPage(env.TURNSTILE_SITE_KEY));
+  if (method === 'POST' && path === '/entrar') {
+    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return respond('Editor indisponível.', 503);
+    return login(request, env);
+  }
+
+  const cookie = (request.headers.get('Cookie') ?? '').match(/(?:^|;\s*)__Host-cartazes_session=([^;]+)/)?.[1];
+  const session = cookie && env.SESSION_SECRET && await verify(env.SESSION_SECRET, 'session', cookie);
+  if (!session) return redirect('/entrar');
+
+  const editor = async (data: Record<string, unknown> = {}, errors = {}, status = 200, message = '') => {
+    const token = await sign(env.SESSION_SECRET, `poster:${session}`, ulid(), uploadSeconds);
+    return respond(editorPage(await listPosters(env.DB), token, data, errors, url.searchParams.get('salvo') === '1', message), status);
+  };
+
+  if (method === 'GET' && path === '/') return editor();
+  if (method === 'POST' && path === '/sair') return redirect('/entrar', '');
+  if (method === 'POST' && path.startsWith('/cartazes/')) {
+    const id = await verify(env.SESSION_SECRET, `poster:${session}`, path.slice('/cartazes/'.length));
+    // Bound the multipart envelope as well as the file itself.
+    const form = await boundedForm(request, maxImageBytes + 32 * 1024);
+    const data = form ? Object.fromEntries(form) : {};
+    // A blank file control can arrive as text or an empty File.
+    if (data.image_file === '' ||
+      (data.image_file instanceof File && data.image_file.size === 0)) delete data.image_file;
+    if (!id) return editor(data, {}, 403, 'O formulário expirou. Confira os dados e envie novamente.');
+    if (!form) return editor({}, {}, 400, 'Use uma imagem de até 10 MiB e confira os campos do formulário.');
+
+    const result = posterSchema.safeParse(data);
+    if (!result.success) return editor(data, result.error.flatten().fieldErrors, 422);
+
+    const error = await savePoster(env.DB, env.MASTERS, id, result.data);
+    if (error) return editor(data, { image_file: [error] }, 422);
+    return redirect('/?salvo=1');
+  }
+
+  return respond('Página não encontrada.', 404);
+}
+
+export default {
+  async fetch(request: Request, env: Env) {
+    try {
+      return await handle(request, env);
+    } catch (error) {
+      console.error('Editor request failed', error instanceof Error ? error.name : 'Unknown error');
+      return respond('O editor não conseguiu concluir a operação. Tente novamente.', 500);
+    }
+  },
+};

@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+export const maxImageBytes = 10 * 1024 * 1024;
+
+const https = z.url({ protocol: /^https$/ }).refine(value => {
+  const url = new URL(value);
+  return !url.username && !url.password;
+}, 'Use um link HTTPS sem credenciais.');
+
+function optionalUrl(message: string) {
+  return z.string().trim().max(2048, message).pipe(z.union([z.literal(''), https], { error: message }));
+}
+
+export const posterSchema = z.object({
+  title: z.string().trim().min(1, 'Informe o título do filme.').max(300),
+  year: z.string().regex(/^\d{4}$/, 'Informe um ano com quatro dígitos.')
+    .transform(Number).pipe(z.number().min(1000, 'Informe um ano válido.').max(9999)),
+  directors: z.string().max(500).transform(value => value.split('\n').map(name => name.trim()).filter(Boolean))
+    .pipe(z.array(z.string()).min(1, 'Informe a direção do filme.')),
+  image_file: z.file().max(maxImageBytes, 'Escolha um arquivo de até 10 MiB.').optional(),
+  image_url: optionalUrl('Informe um link HTTPS válido para a imagem.'),
+  source_name: z.string().trim().min(1, 'Informe a fonte do cartaz.').max(300),
+  source_url: optionalUrl('Informe um link HTTPS válido para a fonte.'),
+  caption: z.string().trim().min(1, 'Escreva a legenda para marcar para publicação.').max(1000),
+  alt_text: z.string().trim().min(1, 'Escreva a descrição visual para marcar para publicação.').max(1000),
+}).superRefine((input, ctx) => {
+  if (Boolean(input.image_file) === Boolean(input.image_url)) {
+    ctx.addIssue({ code: 'custom', path: ['image_url'], message: 'Escolha um arquivo ou informe um link, preenchendo apenas uma opção.' });
+  }
+});
+
+export function imageType(bytes: Uint8Array) {
+  const starts = (signature: number[], offset = 0) =>
+    signature.every((byte, index) => bytes[offset + index] === byte);
+
+  if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (starts([0x49, 0x49, 0x2a, 0]) || starts([0x4d, 0x4d, 0, 0x2a])) return 'image/tiff';
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
+  return null;
+}
+
+export async function boundedForm(request: Request, limit: number) {
+  if (Number(request.headers.get('Content-Length')) > limit || !request.body) return null;
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(new Uint8Array(value));
+    }
+    return await new Response(new Blob(chunks), {
+      headers: { 'Content-Type': request.headers.get('Content-Type') ?? '' },
+    }).formData();
+  } catch {
+    return null;
+  }
+}

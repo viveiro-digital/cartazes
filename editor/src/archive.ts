@@ -1,0 +1,67 @@
+import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
+import { normalizeTitle } from '@cartazes/normalize';
+import { ulid } from 'ulid';
+import type { z } from 'zod';
+import { imageType, posterSchema } from './input.ts';
+
+export interface PosterRow {
+  title: string;
+  year: number | null;
+  editorial_status: string;
+  image_status: string;
+  image_kind: string;
+}
+
+export async function listPosters(db: D1Database) {
+  const result = await db.prepare(`
+    SELECT f.title, f.year, p.editorial_status, r.image_status,
+           CASE WHEN r.upload_key IS NOT NULL THEN 'file' ELSE 'link' END AS image_kind
+    FROM posters p
+    JOIN films f ON f.id = p.film_id
+    JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
+    ORDER BY p.created_at DESC, p.id DESC
+  `).all<PosterRow>();
+  return result.results;
+}
+
+export async function savePoster(db: D1Database, masters: R2Bucket, id: string, input: z.infer<typeof posterSchema>) {
+  const exists = () => db.prepare('SELECT id FROM posters WHERE id = ?').bind(id).first();
+  if (await exists()) return;
+
+  const filmId = ulid();
+  const reproductionId = ulid();
+  const publicId = Array.from(crypto.getRandomValues(new Uint8Array(7)),
+    value => '0123456789abcdefghjkmnpqrstvwxyz'[value & 31]).join('');
+  let uploadKey: string | null = null;
+
+  if (input.image_file) {
+    const mime = imageType(new Uint8Array(await input.image_file.slice(0, 12).arrayBuffer()));
+    if (!mime) return 'Escolha uma imagem JPEG, PNG, TIFF ou WebP válida.';
+
+    uploadKey = `uploads/${reproductionId}`;
+    await masters.put(uploadKey, await input.image_file.arrayBuffer(), { httpMetadata: { contentType: mime } });
+  }
+
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO films (id, public_id, title, title_normalized, year, directors)
+        VALUES (?, ?, ?, ?, ?, ?)`)
+        .bind(filmId, publicId, input.title, normalizeTitle(input.title), input.year, JSON.stringify(input.directors)),
+      db.prepare(`INSERT INTO posters (id, film_id, caption, alt_text, editorial_status, is_test)
+        VALUES (?, ?, ?, ?, 'published', 1)`).bind(id, filmId, input.caption, input.alt_text),
+      db.prepare(`INSERT INTO reproductions (id, poster_id, image_status, upload_key, input_url)
+        VALUES (?, ?, 'pending', ?, ?)`).bind(reproductionId, id, uploadKey, input.image_url || null),
+      db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
+        VALUES (?, ?, 'other', ?, ?, '["identification"]')`).bind(ulid(), id, input.source_name, input.source_url || null),
+      db.prepare(`INSERT INTO sources (id, reproduction_id, kind, name, url, uses)
+        VALUES (?, ?, 'other', ?, ?, '["reproduction"]')`)
+        .bind(ulid(), reproductionId, input.image_url ? 'Link informado no editor' : 'Arquivo enviado no editor', input.image_url || null),
+    ]);
+  } catch (error) {
+    // A failed response may follow a successful commit. Keep an object referenced by the winning row.
+    const saved = await db.prepare('SELECT upload_key FROM reproductions WHERE poster_id = ? AND is_displayed = 1')
+      .bind(id).first<{ upload_key: string | null }>();
+    if (uploadKey && saved?.upload_key !== uploadKey) await masters.delete(uploadKey);
+    if (!saved) throw error;
+  }
+}
