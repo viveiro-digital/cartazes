@@ -1,0 +1,9 @@
+{
+  "name": "@cartazes/editor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cartazes/normalize": "workspace:*"
+  }
+}

@@ -1,0 +1,16 @@
+packages:
+  - site
+  - editor
+  - cli
+  - etl
+  - packages/*
+
+engineStrict: true
+packageManagerStrictVersion: true
+strictDepBuilds: true
+minimumReleaseAge: 10080
+minimumReleaseAgeIgnoreMissingTime: false
+allowBuilds:
+  sharp: true
+  esbuild: true
+  workerd: true
