@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Archive, WithdrawalCleanup } from '@cartazes/publication';
@@ -30,18 +30,68 @@ export async function readOptional(path: string, limit?: number) {
   }
 }
 
-async function download(get: Get, filename: string) {
-  const response = await get(`objects/masters/${filename}`);
+async function download(get: Get, path: string) {
+  const response = await get(path);
   if (response.status === 404) {
     await response.body?.cancel();
     return null;
   }
   if (!response.body) throw new Error('Resposta vazia do armazenamento privado.');
-  return collect(response.body, response.headers.get('Content-Length'));
+  const bytes = await collect(response.body, response.headers.get('Content-Length'));
+  return { bytes, sha256: response.headers.get('X-Master-SHA256'), etag: response.headers.get('ETag') };
 }
 
 function matches(filename: string, bytes: Buffer) {
   return sha256(bytes) === filename.slice(0, 64);
+}
+
+type MasterInput = { id: string; master: string | null };
+type Delete = (path: string) => Promise<void>;
+
+function inputPath(id: string) {
+  if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new Error('Identificador de reprodução inválido.');
+  return `images/${id}/input`;
+}
+
+export async function legacyMasters(get: Get) {
+  const names: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: { names: string[]; cursor: string | null } =
+      await (await get(cursor ? `legacy-masters?cursor=${encodeURIComponent(cursor)}` : 'legacy-masters')).json();
+    for (const name of page.names) {
+      if (!/^[a-f0-9]{64}\.(jpg|png|tif|webp)$/.test(name)) throw new Error('Inventário inválido no R2 privado.');
+      names.push(name);
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  return names;
+}
+
+export async function cleanupMasterInputs(config: Config, get: Get, remove: Delete, legacy: boolean, dryRun = false) {
+  const uploads = await (await get('master-inputs')).json() as MasterInput[];
+  const candidates = uploads.flatMap(({ id, master }) => master ? [{ name: masterFilename(master), path: inputPath(id) }] : []);
+  if (legacy) {
+    for (const name of await legacyMasters(get)) candidates.push({ name, path: `objects/masters/${name}` });
+  }
+
+  for (const { name, path } of candidates) {
+    const local = await readOptional(join(config.masters, name), maxBytes);
+    if (!local || !matches(name, local)) {
+      console.warn(`Entrada preservada no R2: ${name} · cópia no Mac ausente ou alterada.`);
+      continue;
+    }
+    if (dryRun || path.startsWith('objects/')) {
+      const remote = await download(get, path);
+      if (!remote) continue;
+      if (!matches(name, remote.bytes)) {
+        console.warn(`Entrada preservada no R2: ${name} · SHA-256 remoto divergente.`);
+        continue;
+      }
+    }
+    if (!dryRun) await remove(path);
+    console.log(`${dryRun ? 'Removeria' : 'Entrada processada'}: ${path} · ${name}`);
+  }
 }
 
 async function warnExternalCopy(marker: string | undefined) {
@@ -84,7 +134,7 @@ export async function removeMasterCopies(config: Pick<Config, 'masters' | 'exter
     if (error.code === 'ENOENT') return null;
     throw error;
   }))?.isDirectory();
-  if (!mounted && (masters.length || uploads.length || localStaged.length)) {
+  if (!mounted) {
     throw new Error('Monte o HD externo e configure external_masters para concluir a exclusão da Matriz.');
   }
   if (!external || !mounted) return;
@@ -99,6 +149,7 @@ export async function removeMasterCopies(config: Pick<Config, 'masters' | 'exter
 export async function backup(config: Config, archive: Archive, inventory: string[], get: Get) {
   await warnExternalCopy(config.externalBackupMarker);
   const files = new Set([...inventory, ...archive.reproductions.map(row => row.master)].map(masterFilename));
+  for (const name of await legacyMasters(get)) files.add(name);
   await mkdir(config.masters, { recursive: true, mode: 0o700 });
   let downloaded = 0;
   for (const filename of files) {
@@ -108,8 +159,9 @@ export async function backup(config: Config, archive: Archive, inventory: string
       if (!matches(filename, local)) throw new Error(`Matriz local alterada: ${filename}. Execute cartazes fixity.`);
       continue;
     }
-    const bytes = await download(get, filename);
-    if (!bytes || !matches(filename, bytes)) throw new Error(`Matriz ausente ou alterada no R2 privado: ${filename}.`);
+    const external = config.externalMasters && await readOptional(join(config.externalMasters, filename), maxBytes);
+    const bytes = external && matches(filename, external) ? external : (await download(get, `objects/masters/${filename}`))?.bytes;
+    if (!bytes || !matches(filename, bytes)) throw new Error(`Matriz ausente ou alterada no HD externo e no R2 privado: ${filename}.`);
     await writeAtomic(path, bytes, { replace: false });
     downloaded++;
   }
@@ -128,45 +180,63 @@ async function check(filename: string, read: () => Promise<Buffer | null>) {
 }
 
 export async function fixity(config: Config, inventory: string[], get: Get) {
-  const registered = [...new Set(inventory.map(masterFilename))];
-  const local = await readdir(config.masters).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  });
-  const names = new Set([...registered, ...local.filter(name => /^[a-f0-9]{64}\.(jpg|png|tif|webp)$/.test(name))]);
-  const candidates = [...registered];
-  const sample = new Set<string>();
-  while (sample.size < 10 && candidates.length) {
-    const index = randomInt(candidates.length);
-    sample.add(candidates[index]);
-    candidates[index] = candidates[candidates.length - 1];
-    candidates.pop();
+  const external = config.externalMasters;
+  async function localNames(directory: string) {
+    const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    return names.filter(name => /^[a-f0-9]{64}\.(jpg|png|tif|webp)$/.test(name));
   }
-
+  const names = new Set([...inventory.map(masterFilename), ...await localNames(config.masters),
+    ...(external ? await localNames(external) : [])]);
   const rows = [];
   let issues = 0;
-  let checkedRemotely = 0;
   for (const name of [...names].sort()) {
     const mac = await check(name, () => readOptional(join(config.masters, name), maxBytes));
-    const verifyRemote = sample.has(name) || mac !== 'íntegra';
-    const remote = verifyRemote ? await check(name, () => download(get, name)) : 'não verificada';
-    if (verifyRemote) checkedRemotely++;
-    const goodCopy = mac === 'íntegra' ? 'Mac' : remote === 'íntegra' ? 'R2 privado' : 'nenhuma confirmada';
-    rows.push(`| \`${name}\` | ${mac} | ${remote} | ${goodCopy} |`);
-    if (mac !== 'íntegra' || (verifyRemote && remote !== 'íntegra')) {
+    const hd = external
+      ? await check(name, () => readOptional(join(external, name), maxBytes))
+      : 'não configurado';
+    const goodCopy = mac === 'íntegra' ? 'Mac' : hd === 'íntegra' ? 'HD externo' : 'nenhuma confirmada';
+    rows.push(`| \`${name}\` | ${mac} | ${hd} | ${goodCopy} |`);
+    if (mac !== 'íntegra' || hd !== 'íntegra') {
       issues++;
-      console.warn(`${name}: Mac ${mac}, R2 privado ${remote}. Cópia boa: ${goodCopy}.`);
+      console.warn(`${name}: Mac ${mac}, HD externo ${hd}. Cópia boa: ${goodCopy}.`);
     }
+  }
+
+  const pending = (await (await get('master-inputs')).json() as MasterInput[])
+    .filter(({ master }) => !master).map(({ id }) => inputPath(id));
+  const inputRows = [];
+  for (const path of pending) {
+    let status;
+    try {
+      const input = await download(get, path);
+      if (!input) status = 'ausente';
+      else if (input.sha256) status = sha256(input.bytes) === input.sha256 ? 'íntegra' : 'alterada';
+      // Uploads legados usavam PUT simples, cujo ETag registra o MD5.
+      else if (/^"[a-f0-9]{32}"$/.test(input.etag ?? '')) {
+        status = `"${createHash('md5').update(input.bytes).digest('hex')}"` === input.etag ? 'íntegra (MD5 legado)' : 'alterada';
+      } else status = 'sem checksum';
+    } catch {
+      status = 'erro de leitura';
+    }
+    if (!status.startsWith('íntegra')) {
+      issues++;
+      console.warn(`${path}: R2 privado ${status}.`);
+    }
+    inputRows.push(`| \`${path}\` | ${status} |`);
   }
 
   const date = new Date().toISOString();
   const directory = join(config.repo, 'data/reports');
   await mkdir(directory, { recursive: true });
   const path = join(directory, `fixity-${date.slice(0, 10)}.md`);
-  const summary = `${names.size} Matrizes · ${checkedRemotely} verificações no R2 privado · ${issues} divergências ou falhas`;
+  const summary = `${names.size} Matrizes · ${pending.length} entradas conferidas no R2 privado · ${issues} divergências ou falhas`;
   await writeAtomic(path, [
     `# Fixity · ${date}`, '', summary, '',
-    '| Matriz | Mac | R2 privado | Cópia boa |', '| --- | --- | --- | --- |', ...rows, '',
+    '| Matriz | Mac | HD externo | Cópia boa |', '| --- | --- | --- | --- |', ...rows, '',
+    '| Entrada pendente | R2 privado |', '| --- | --- |', ...inputRows, '',
   ].join('\n'));
   console.log(`${summary}. Relatório: ${path}`);
   return issues;

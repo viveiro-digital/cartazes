@@ -45,7 +45,7 @@ O modo local confirma a Publicação após o build. Para validar o HTTP, sirva o
 
 ## Retomada e export
 
-- As Matrizes ficam em `<masters>/<sha256>.<ext>` no Mac e em `masters/<sha256>.<ext>` no R2 privado, com o hash em metadados do objeto. Os Derivados usam `p/<sha256-do-derivado>/<largura>.<avif|jpg>` e `p/<sha256-do-derivado>/share.jpg`. Novas tentativas reutilizam as chaves e verificam o hash antes de aceitar um objeto existente. O Worker serve também as URLs legadas da issue 03. Erros da imagem ficam visíveis no editor. Falhas de infraestrutura deixam o trabalho na fila.
+- O R2 privado recebe os uploads. A CLI grava a Matriz no Mac em `<masters>/<sha256>.<ext>`, relê o arquivo e confere o SHA-256. Após registrar a Reprodução como pronta e concluir a rodada, confere novamente a cópia local e remove a entrada privada. Uma falha mantém a entrada disponível para retomar com `cartazes publish`. Os Derivados usam `p/<sha256-do-derivado>/<largura>.<avif|jpg>` e `p/<sha256-do-derivado>/share.jpg`. O Worker também serve as URLs legadas da issue 03.
 - Uma revisão da fila é confirmada após o build local ou após deploy, commit e push remotos. Se o deploy for interrompido sem confirmação, a CLI publica de novo o snapshot atual. Se a resposta já tiver sido registrada no diário local, ela retoma o Git sem repetir o deploy do mesmo snapshot. Alterações feitas durante a Publicação continuam na fila. Use um checkout e um Mac por ambiente.
 
 ## Direitos e retirada
@@ -54,7 +54,7 @@ No editor, abra **Direitos e retirada** na ficha do Cartaz. A declaração usa o
 
 Na Publicação seguinte, o aviso ocupa o endereço do Cartaz, e a CLI remove do R2 os Derivados sem outro Cartaz que precise deles. A planilha CSV exclui o Cartaz. O SQLite e o dump operacional preservam só o identificador público, o slug e a data necessários para servir o aviso. O motivo fica no D1 privado.
 
-Para solicitar a exclusão da Matriz, marque o pedido e a confirmação no editor. O pedido pode ser cancelado até a Publicação que o confirmar. Monte o HD externo e aponte `external_masters` para o diretório das Matrizes da cópia, por exemplo `/Volumes/HD-Acervo/backup/masters`. Mantenha as cópias de uploads sob `uploads/` ao lado de `masters/`, seguindo as chaves do R2. Se o HD estiver indisponível, a CLI confirma a Publicação e mantém pendente apenas a exclusão da Matriz. Monte o HD e rode `cartazes publish` novamente. O editor mostra a data da Retirada publicada e, depois da limpeza, a data da exclusão da Matriz. Confira separadamente outras cópias que a operação mantém fora desses caminhos, incluindo snapshots e backups antigos, antes de confirmar o atendimento.
+Para solicitar a exclusão da Matriz, marque o pedido e a confirmação no editor. O pedido pode ser cancelado até a Publicação que o confirmar. Monte o HD externo e aponte `external_masters` para o diretório das Matrizes da cópia, por exemplo `/Volumes/HD-Acervo/backup/masters`. Mantenha as cópias de uploads sob `uploads/` ao lado de `masters/`, seguindo as chaves do R2. A exclusão cobre o Mac, o HD e qualquer entrada ainda presente no R2. Se o HD estiver indisponível, a CLI confirma a Publicação e mantém pendente apenas a exclusão da Matriz. Monte o HD e rode `cartazes publish` novamente. O editor mostra a data da Retirada publicada e, depois da limpeza, a data da exclusão da Matriz. Confira separadamente outras cópias que a operação mantém fora desses caminhos, incluindo snapshots e backups antigos, antes de confirmar o atendimento.
 
 A migração registra os objetos dos manifestos existentes e preserva o histórico a partir da instalação. Se a operação tiver substituído manifestos fora da CLI antes da migração, confira o histórico privado dessas URLs e vincule os objetos aos Cartazes antes de processar pedidos. Confirme a indisponibilidade dos Derivados na URL pública após cada Retirada.
 - O site lê `data/archive.sqlite` e verifica `archive_metadata.schema_version`. O dump `data/archive.sql` é determinístico e tem um INSERT por registro. Recrie o banco com `sqlite3 novo.sqlite < data/archive.sql`. O CSV derivado tem uma linha por Cartaz. O export inclui apenas Cartazes publicados com imagem pronta e exclui os caminhos de upload, erros, credenciais e dados EXIF.
@@ -80,23 +80,24 @@ O editor permite corrigir as Famílias de cor. A Publicação mantém a correç�
 
 ## Backup e integridade das Matrizes
 
-Use `cartazes backup` no Mac. O comando usa o token da Publicação para consultar as Matrizes registradas no D1 e baixar as cópias ausentes do R2 privado. Confere o SHA-256 antes de instalar cada arquivo e preserva as cópias existentes. O export do Acervo grava `data/archive.sqlite`, `data/archive.sql` e `data/archive.csv` no checkout configurado. A exportação conserva o escopo da Publicação, com os Cartazes publicados e prontos. O backup roda localmente, sem deploy ou operações Git.
-
-Para acompanhar a terceira cópia, configure opcionalmente no mesmo TOML:
+As cópias permanentes ficam no Mac e no HD externo, guardado em outro endereço. Rode `cartazes backup` para exportar o Acervo em `data/archive.sqlite`, `data/archive.sql` e `data/archive.csv`. Se uma Matriz registrada estiver ausente no Mac, o comando tenta recuperá-la do HD ou de uma cópia legada ainda presente no R2. O comando confere o SHA-256 e preserva os arquivos locais existentes. Configure os caminhos no mesmo TOML.
 
 ```toml
+external_masters = "/Volumes/HD-Acervo/backup/masters"
 external_backup_marker = "/Volumes/HD-Acervo/ultima-copia-confirmada"
 ```
+
+Antes de limpar os objetos legados, conecte e confira a cópia externa. Rode `cartazes cleanup-masters --dry-run` para listar as entradas elegíveis e `cartazes cleanup-masters` para removê-las. O comando relê a Matriz no Mac e compara seu SHA-256 com o objeto. Ele preserva uploads que ainda dependem de processamento e objetos sem uma cópia local íntegra.
 
 Depois de confirmar que o Time Machine terminou de copiar as Matrizes, o dump e a cópia operacional, atualize o arquivo marcador no volume externo. O backup lê a data de modificação desse arquivo e avisa se passaram mais de 30 dias ou se a data está indisponível, por exemplo quando o HD está desmontado.
 
 Guarde a cópia operacional fora do checkout, em armazenamento privado. Com as escritas pausadas, use o export SQL do Wrangler para guardar o D1 completo, incluindo os rascunhos e dados editoriais privados. Em local, use `wrangler d1 export DB --local --config "$config_editor" --output "$backup/editor.sql"`. O Wrangler lê `.wrangler/state` ao lado da configuração informada. Para um estado local criado em outro caminho, copie o diretório de estado para esse local numa configuração isolada com o mesmo ID de banco. Preserve também os objetos em `uploads/` referenciados por Reproduções ainda pendentes e os Derivados já publicados que continuam servíveis após substituição. Guarde cada objeto no caminho da chave original. A cópia do D1 e esses objetos ficam junto das Matrizes na rotina de cópia externa.
 
-Rode `cartazes fixity` mensalmente. O comando calcula o SHA-256 de cada Matriz local com nome canônico e de até dez Matrizes sorteadas entre as registradas no D1. Se uma Matriz está ausente, alterada ou ilegível no Mac, consulta também a sua cópia remota. A conferência usa os bytes baixados. O relatório mais recente do dia fica em `data/reports/fixity-AAAA-MM-DD.md` (UTC) e aponta onde há uma cópia verificada. A CLI sai com código 1 se encontrar divergência, ausência ou falha de leitura. Antes de versionar o relatório, revise as referências a Matrizes privadas.
+Rode `cartazes fixity` mensalmente. O comando calcula o SHA-256 das Matrizes no Mac e no HD. No R2, baixa apenas as entradas que ainda não foram processadas e confere seu checksum (MD5 para uploads legados sem SHA-256). O relatório em `data/reports/fixity-AAAA-MM-DD.md` (UTC) aponta a cópia íntegra. Divergências, ausências e falhas de leitura produzem saída 1. Revise as referências privadas antes de versionar o relatório.
 
 ### Ensaio de recuperação do zero
 
-Use um checkout com a versão original do código e do codificador e um editor com D1 e R2 locais vazios. Copie as Matrizes preservadas para o caminho `masters` da configuração de recuperação. Aponte `CARTAZES_CONFIG` para o TOML desse ambiente e use apenas o token dele. Na raiz do checkout, substitua `backup` pelo diretório que contém o dump preservado:
+Use um checkout com a versão original do código e do codificador e um editor com D1 e R2 locais vazios. Use as Matrizes íntegras do Mac ou copie as do HD para o caminho `masters` da configuração de recuperação. Preserve os nomes com SHA-256 e a extensão original. Aponte `CARTAZES_CONFIG` para o TOML desse ambiente e use apenas o token dele. Na raiz do checkout, substitua `backup` pelo diretório que contém o dump preservado:
 
 ```sh
 backup="/caminho/para/o/backup"
@@ -129,14 +130,14 @@ Confira os caminhos `/filmes/<slug>/`, `/id/<public_id>/` e os Derivados do dump
 
 Para recuperar também o editor, importe `editor.sql` da cópia operacional no D1 **vazio**, em vez de rodar as migrações e importar `d1-insert.sql`. Use `wrangler d1 execute DB --local --persist-to "$recuperacao/estado" --file "$backup/editor.sql"` a partir do pacote do editor. Use o dump do Acervo para o build do site.
 
-Antes de reabrir o editor, restaure as Matrizes e os uploads pendentes no bucket privado. Para uma Matriz, defina `chave=masters/<sha256>.<ext>` e envie o arquivo com o comando abaixo. Para os uploads pendentes, use `wrangler r2 object put "$bucket/$chave" --local --persist-to "$recuperacao/estado" --file "$backup/$chave"`, com o bucket privado do editor e a chave `uploads/...` registrada no D1.
+Antes de reabrir o editor, restaure só os uploads pendentes no bucket privado. Use `wrangler r2 object put "$bucket/$chave" --local --persist-to "$recuperacao/estado" --file "$backup/$chave"`, com a chave `uploads/...` registrada no D1. Para os Derivados históricos preservados, defina `chave` como o caminho original `p/...` e use o PUT autenticado da Publicação.
 
 ```sh
 curl --fail --request PUT --header "Authorization: Bearer $CARTAZES_PUBLICATION_TOKEN" \
   --data-binary "@$backup/$chave" "http://localhost:8787/api/publication/objects/$chave"
 ```
 
-Para preservar o histórico, use o mesmo PUT para restaurar os Derivados publicados substituídos que devem continuar servíveis, usando a chave `p/...` original. Confira a lista com o estado de retirada antes de restaurar. O Worker confere o hash das Matrizes e dos Derivados modernos e grava os cabeçalhos de imagem. Para um Derivado legado, compare primeiro o SHA-256 com o manifesto original. Carregue a URL antiga no site restaurado e compare os bytes com a cópia preservada.
+Para preservar o histórico, use o mesmo PUT para restaurar os Derivados publicados substituídos que devem continuar servíveis, usando a chave `p/...` original. Confira a lista com o estado de retirada antes de restaurar. O Worker confere o hash dos Derivados modernos e grava os cabeçalhos de imagem. Para um Derivado legado, compare primeiro o SHA-256 com o manifesto original. Carregue a URL antiga no site restaurado e compare os bytes com a cópia preservada.
 
 ## Contratos para os próximos tickets
 

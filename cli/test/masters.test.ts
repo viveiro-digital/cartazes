@@ -23,7 +23,7 @@ test('a exclusão local exige o HD para cópias rastreadas e remove só o invent
     await writeFile(path, 'cópia sintética');
   };
 
-  await removeMasterCopies(config, { masters: [], uploads: [], incoming: [id] });
+  await assert.rejects(removeMasterCopies(config, { masters: [], uploads: [], incoming: [id] }), /Monte o HD externo/);
   await add(join(masters, target));
   await assert.rejects(removeMasterCopies(config, plan), /Monte o HD externo/);
   assert.ok(await readFile(join(masters, target)));

@@ -59,19 +59,26 @@ else
   fail "derivatives --all" "$(tail -1 "$OUT/derivatives.log")"
 fi
 
-# backup restaura uma Matriz ausente e confere o SHA-256.
-victim=$(ls "$MASTERS" | head -1)
+# O HD sintético permite verificar a recuperação sem depender de uma Matriz no R2.
+hd="$(dirname "$CARTAZES_CONFIG")/hd"
+mkdir -p "$hd/masters"
+for path in "$MASTERS"/*; do
+  [ -f "$path" ] || continue
+  cp "$path" "$hd/masters/"
+done
+touch "$hd/ultima-copia"
+victim=$master
 mv "$MASTERS/$victim" "$OUT/.victim"
 if cli backup > "$OUT/backup.log" 2>&1 && [ -f "$MASTERS/$victim" ] &&
-   [ "$(shasum -a 256 "$MASTERS/$victim" | cut -d' ' -f1)" = "${victim%.*}" ]; then
-  pass "backup contra o R2" "$(tr '\n' ' ' < "$OUT/backup.log" | cut -c1-160)"
+   [ "$(shasum -a 256 "$MASTERS/$victim" | cut -d" " -f1)" = "${victim%.*}" ]; then
+  pass "backup a partir do HD" "$(tail -1 "$OUT/backup.log")"
 else
-  fail "backup contra o R2" "$(tail -2 "$OUT/backup.log" | tr '\n' ' ')"
-  [ -f "$MASTERS/$victim" ] || mv "$OUT/.victim" "$MASTERS/$victim"
+  fail "backup a partir do HD" "$(tail -2 "$OUT/backup.log" | tr "\n" " ")"
+  mv "$OUT/.victim" "$MASTERS/$victim"
 fi
 rm -f "$OUT/.victim"
 
-# fixity limpo sai com 0; uma Matriz local alterada sai com 1 e aponta a cópia remota.
+# fixity limpo sai com 0; uma Matriz local alterada sai com 1 e aponta a cópia do HD.
 if cli fixity > "$OUT/fixity.log" 2>&1; then
   pass "fixity" "$(tail -1 "$OUT/fixity.log")"
 else
@@ -82,7 +89,7 @@ printf 'x' >> "$MASTERS/$victim"
 cli fixity > "$OUT/fixity-alterada.log" 2>&1
 code=$?
 mv "$OUT/.original" "$MASTERS/$victim"
-if [ "$code" = 1 ]; then pass "fixity detecta Matriz alterada" "saída 1"; else fail "fixity detecta Matriz alterada" "saída $code"; fi
+if [ "$code" = 1 ] && grep -q "Cópia boa: HD externo" "$OUT/fixity-alterada.log"; then pass "fixity detecta Matriz alterada" "saída 1"; else fail "fixity detecta Matriz alterada" "saída $code"; fi
 cp "$CHECKOUT"/data/reports/fixity-*.md "$OUT/" 2>/dev/null
 cli fixity > /dev/null 2>&1 || fail "fixity após restaurar" ""
 

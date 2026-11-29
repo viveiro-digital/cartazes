@@ -64,10 +64,10 @@ function archiveCsv(archive: Archive) {
   }).join(',')).join('\n') + '\n';
 }
 
-export async function writeAtomic(path: string, contents: string | Uint8Array, { replace = true } = {}) {
+export async function writeAtomic(path: string, contents: string | Uint8Array, { replace = true, flush = false } = {}) {
   const temp = `${path}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temp, contents, { mode: 0o600 });
+    await writeFile(temp, contents, { mode: 0o600, flush });
     if (replace) await rename(temp, path);
     else await link(temp, path);
   } finally {

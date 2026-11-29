@@ -46,7 +46,7 @@ ${poster.master_erased_at ? `<p>Exclusão da Matriz concluída em ${escape(poste
     : poster.erase_master ? `<p>Exclusão da Matriz solicitada para a próxima Publicação.</p>
 <p><button type="submit" name="action" value="cancel_erase">Cancelar exclusão da Matriz</button></p>` : `
 <div class="checks"><label for="erase"><input id="erase" type="checkbox" name="erase_master" value="1"${values.erase_master ? ' checked' : ''}>
-Apagar também a Matriz do R2, Mac e HD externo</label>
+Apagar também a Matriz do Mac e do HD externo, incluindo eventual entrada pendente no R2</label>
 <label for="confirm-erase"><input id="confirm-erase" type="checkbox" name="confirm_erase" value="1">
 Confirmo a exclusão permanente da Matriz</label></div>`}
 <p><button type="submit" name="action" value="withdraw">${poster.withdrawn_at ? 'Atualizar retirada' : 'Retirar Cartaz'}</button></p>

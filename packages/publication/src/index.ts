@@ -30,6 +30,7 @@ export interface PendingImage {
 }
 export interface PublicationStatus {
   masterErasuresPending?: boolean;
+  masterInputsPending?: boolean;
   lastPublishedAt: string | null;
   publishedDigest: string | null;
   awaiting: number;

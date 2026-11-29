@@ -14,15 +14,21 @@ function fixture(t: TestContext) {
   const remote = join(root, 'remote');
   const config = join(root, 'config.toml');
   mkdirSync(remote);
-  writeFileSync(config, 'repo = "."\nmasters = "masters"\neditor_url = "http://localhost:8787"\nexternal_backup_marker = "external"\n');
+  writeFileSync(config, 'repo = "."\nmasters = "masters"\neditor_url = "http://localhost:8787"\nexternal_masters = "hd"\nexternal_backup_marker = "external"\n');
   const preload = join(root, 'preload.mjs');
   writeFileSync(preload, `
-    import { readFileSync, readdirSync } from 'node:fs';
+    import { readFileSync, readdirSync, rmSync } from 'node:fs';
     import { join } from 'node:path';
     globalThis.fetch = async (url, options) => {
       const path = new URL(url).pathname.replace('/api/publication/', '');
       const remote = ${JSON.stringify(remote)};
       if (path === 'snapshot') return Response.json(JSON.parse(readFileSync(${JSON.stringify(join(root, 'snapshot.json'))})));
+      if (path === 'legacy-masters') return Response.json({ names: readdirSync(remote), cursor: null });
+      if (path === 'master-inputs') return Response.json([]);
+      if (path.startsWith('objects/masters/') && options.method === 'DELETE') {
+        rmSync(join(remote, path.split('/').at(-1)));
+        return Response.json({ ok: true });
+      }
       if (path === 'masters') return Response.json(readdirSync(remote).map(filename => {
         const [sha256, format] = filename.split('.');
         return JSON.stringify({sha256, format});
@@ -77,47 +83,45 @@ test('backup baixa a Matriz ausente, exporta o Acervo e avisa sobre a cópia ext
   assert.throws(() => readFileSync(join(masters, name)), { code: 'ENOENT' });
 });
 
-test('fixity aponta a Matriz alterada e a cópia boa, mesmo sem confiar no metadado do R2', t => {
+test('fixity detecta a cópia alterada no Mac e confere a do HD sem ler Matrizes legadas no R2', t => {
   const { root, masters, remote, run } = fixture(t);
   const bytes = Buffer.from('Matriz sintética');
   const name = createHash('sha256').update(bytes).digest('hex') + '.png';
   mkdirSync(masters);
-  writeFileSync(join(masters, name), bytes);
-  writeFileSync(join(remote, name), bytes);
-  const corrupted = Buffer.from(bytes);
-  corrupted[0] ^= 1;
-  writeFileSync(join(masters, name), corrupted);
+  mkdirSync(join(root, 'hd'));
+  writeFileSync(join(root, 'hd', name), bytes);
+  writeFileSync(join(remote, name), 'objeto legado alterado');
+  writeFileSync(join(masters, name), 'Mac alterado');
 
   const result = run('fixity');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, new RegExp(name.replace('.', '\\.')));
-  assert.match(result.stderr, /cópia boa: R2 privado/i);
+  assert.match(result.stderr, /Mac alterada.*HD externo íntegra.*Cópia boa: HD externo/i);
   const reports = join(root, 'data/reports');
-  const report = readdirSync(reports).find(name => /^fixity-\d{4}-\d{2}-\d{2}\.md$/.test(name));
-  assert.ok(report);
-  const text = readFileSync(join(reports, report), 'utf8');
-  assert.ok(text.includes(name));
-  assert.match(text, /alterada.*íntegra.*R2 privado/i);
-  assert.deepEqual(readFileSync(join(masters, name)), corrupted);
+  const report = readdirSync(reports).find(name => /^fixity-\d{4}-\d{2}-\d{2}\.md$/.test(name))!;
+  assert.match(readFileSync(join(reports, report), 'utf8'), /0 entradas conferidas no R2 privado/);
 
-  writeFileSync(join(masters, name), bytes);
+  rmSync(join(masters, name));
+  assert.equal(run('backup').status, 0);
+  assert.deepEqual(readFileSync(join(masters, name)), bytes);
   assert.equal(run('fixity').status, 0);
-  writeFileSync(join(remote, name), corrupted);
-  const remoteDamaged = run('fixity');
-  assert.equal(remoteDamaged.status, 1);
-  assert.match(remoteDamaged.stderr, /cópia boa: Mac/i);
+  rmSync(join(root, 'hd'), { recursive: true });
+  assert.match(run('fixity').stderr, /HD externo ausente/);
 });
 
-test('fixity verifica todas as Matrizes locais e amostra dez no R2 quando estão íntegras', t => {
+test('cleanup-masters simula e remove somente Matrizes legadas verificadas nos dois lados', t => {
   const { masters, remote, run } = fixture(t);
   mkdirSync(masters);
-  for (let index = 0; index < 12; index++) {
-    const bytes = Buffer.from(`Matriz sintética ${index}`);
+  for (const variant of ['íntegra', 'Mac ausente', 'Mac alterado', 'R2 alterado']) {
+    const bytes = Buffer.from(variant);
     const name = createHash('sha256').update(bytes).digest('hex') + '.png';
-    writeFileSync(join(masters, name), bytes);
-    writeFileSync(join(remote, name), bytes);
+    if (variant !== 'Mac ausente') writeFileSync(join(masters, name), variant === 'Mac alterado' ? 'divergente' : bytes);
+    writeFileSync(join(remote, name), variant === 'R2 alterado' ? 'divergente' : bytes);
   }
-  const result = run('fixity');
+  assert.match(run('cleanup-masters', '--dry-run').stdout, /Removeria:/);
+  assert.equal(readdirSync(remote).length, 4);
+  const result = run('cleanup-masters');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /12 Matrizes · 10 verificações no R2 privado · 0 divergências/);
+  assert.match(result.stdout, /Entrada processada:/);
+  assert.equal(readdirSync(remote).length, 3);
+  assert.doesNotMatch(run('cleanup-masters').stdout, /Entrada processada:/);
 });
