@@ -1,6 +1,6 @@
 import type { D1Database, R2Bucket, R2ObjectBody } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
-import { colorFamilies, definitiveOrigin, editorialColumns, derivativeFilename, derivativePath, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
+import { colorFamilies, definitiveOrigin, editorialColumns, derivativeFilename, derivativePath, publicSource, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
 import { publicDesign } from '@cartazes/publication/design';
 import { rightsStatement } from '@cartazes/publication/rights';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot, Table } from '@cartazes/publication';
@@ -15,7 +15,8 @@ import { cleanLaunch, launchInventory, testFlags } from './launch.ts';
 import { changeFilmSlug, changeFilmTitle, mergeFilms, publicIdPattern, slugPattern } from './film-urls.ts';
 
 const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')), 'tmdb') > 0
-  OR instr(lower(coalesce(${column}, '')), 'themoviedb') > 0)`;
+  OR instr(lower(coalesce(${column}, '')), 'themoviedb') > 0
+  OR instr(lower(coalesce(${column}, '')), 'the movie database') > 0)`;
 const tmdbSource = `(provenance = 'tmdb_api' OR ${mentionsTmdb('name')} OR ${mentionsTmdb('url')})`;
 export const restricted = `(f.metadata_origin = 'tmdb_api' OR ${mentionsTmdb('r.input_url')} OR EXISTS (
   SELECT 1 FROM sources WHERE reproduction_id = r.id AND ${tmdbSource}))`;
@@ -166,15 +167,7 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
     poster.rights_statement = rights.code;
     poster.rights_statement_uri = rights.uri;
   }
-  for (const source of archive.sources) {
-    if (typeof source.url !== 'string') continue;
-    try {
-      const url = new URL(source.url);
-      source.url = url.protocol === 'https:' && !url.username && !url.password ? url.origin + url.pathname : null;
-    } catch {
-      source.url = null;
-    }
-  }
+  archive.sources = archive.sources.map(source => ({ ...source, ...publicSource(source) }));
   const withdrawalIds = results[tables.length + 2].results.map(row => String(row.id));
   const collectionPublications = results[tables.length + 3].results as Snapshot['collectionPublications'];
   const launch = results[tables.length + 4].results[0];
