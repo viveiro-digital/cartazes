@@ -63,10 +63,14 @@ export function datasetFixture(dir: string) {
     INSERT INTO sources (id, poster_id, reproduction_id, kind, name, url, uses, provenance) VALUES
       ('source','ok',NULL,'archive','Acervo Sintético','https://example.org/arquivo?segredo=URL_PRIVADA','["identification"]','unknown'),
       ('restrict',NULL,'restricted-image','database','Fonte indireta','https://example.org/payload','[]','tmdb_api'),
-      ('drop','ok',NULL,'database','TheMovieDB','https://example.org/TMDB_API_PAYLOAD','[]','unknown');
+      ('drop','ok',NULL,'database','The Movie Database','https://example.org/TMDB_API_PAYLOAD','[]','unknown'),
+      ('personal','ok',NULL,'personal_collection','NOME_PRIVADO','https://drive.google.com/file/d/DRIVE_PRIVADO/view','[]','unknown'),
+      ('shared','ok',NULL,'institution_catalog','Acervo compartilhado','https://www.dropbox.com/s/DROPBOX_PRIVADO/arquivo','[]','unknown'),
+      ('signed','ok',NULL,'institution_catalog','Acervo com assinatura','https://example.org/PATH_PRIVADO?sig=SEGREDO','[]','unknown');
+    UPDATE sources SET identifier = 'IDENTIFICADOR_PRIVADO' WHERE id = 'personal';
   `);
   db.close();
   const confirmed = join(dir, 'confirmed.json');
-  writeFileSync(confirmed, '["00000cd"]');
+  writeFileSync(confirmed, JSON.stringify([{ public_id: '00000cd', title: 'Luz na Peça', year: 1972, directors: ['Bia Luz'] }]));
   return { ancine, wiki, archive, confirmed, cpb };
 }

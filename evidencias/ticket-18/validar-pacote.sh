@@ -14,7 +14,11 @@ done
 diff -r "$work/a" "$work/b"
 printf 'Montagens idênticas byte a byte.\n'
 "${FRICTIONLESS:-frictionless}" validate "$work/a/datapackage.json"
-(cd "$work/a" && LC_ALL=C zip -qX "$work/sintetico.zip" ./*)
+touch -t 202411290900 "$work/b/films.csv"
+chmod 600 "$work/b/films.csv"
+python3 etl/zip-dataset.py "$work/a" "$work/sintetico.zip"
+python3 etl/zip-dataset.py "$work/b" "$work/repetido.zip"
+cmp "$work/sintetico.zip" "$work/repetido.zip"
 unzip -q "$work/sintetico.zip" -d "$work/extracted"
 (cd "$work/extracted" && shasum -a 256 -c SHA256SUMS)
 diff -r "$work/a" "$work/extracted"

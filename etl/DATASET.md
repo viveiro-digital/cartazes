@@ -24,14 +24,17 @@ Filmes interrompe a preparação. Confira os snapshots com
 `cartazes lookup diff` contra uma Base de apoio montada dos mesmos insumos e
 resolva o vínculo no Acervo antes de exportar novamente. Para Filmes do
 Acervo sem CPB nem QID, confirme título, ano e direção na própria peça.
-Passe `--confirmed /caminho/privado/confirmed.json` com um array JSON dos
-Links permanentes conferidos, por exemplo `["00000cd"]`. Revise
+Passe `--confirmed /caminho/privado/confirmed.json` com os fatos conferidos,
+por exemplo `[{"public_id":"00000cd","title":"Luz na Peça","year":1972,"directors":["Bia Luz"]}]`.
+Uma mudança nesses campos exige nova conferência. Revise
 também a origem dos campos editoriais livres e dos Créditos antes de
 aprovar a edição pública.
 
 Confira o descritor, os recursos e os checksums com `frictionless[json]`
 (o ensaio usa a versão 5.18.1). Abra `films.csv` no
-Numbers/Excel como UTF-8, com vírgula como separador e CPB textual. Leia as
+Numbers/Excel como UTF-8, com vírgula como separador e CPB textual. No
+Excel pt-BR, use **Dados > De Texto/CSV**, escolha UTF-8 (65001) e vírgula
+e mantenha a coluna CPB como Texto. Leia as
 anomalias em `quality-report.md`, inclusive vínculos que ficaram sem fusão e
 datas comerciais posteriores ao corte. Repita a montagem para outra saída
 com os mesmos insumos e compare todos os arquivos.
@@ -57,7 +60,7 @@ diff -r "$PACOTE" "$SEGUNDA_MONTAGEM"
 
    ```sh
    ZIP="/caminho/privado/$TAG.zip"
-   (cd "$PACOTE" && LC_ALL=C zip -X "$ZIP" ./*)
+   python3 etl/zip-dataset.py "$PACOTE" "$ZIP"
    (cd "$(dirname "$ZIP")" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
    ```
 
@@ -71,10 +74,11 @@ diff -r "$PACOTE" "$SEGUNDA_MONTAGEM"
    confira se o **DOI da versão** resolve e se o ZIP baixado do Zenodo tem
    o SHA-256 esperado. Inclua o DOI e o link de citação nas notas da release.
    Publique a release, baixe o ZIP do GitHub e confira o mesmo SHA-256.
-   Registre os dois links na documentação do projeto e configure
-   `CARTAZES_DATASET_URL` no build do site com a URL HTTPS da edição
-   publicada. A página Sobre usa essa configuração para o link e o JSON-LD
-   Dataset.
+   Registre os dois links na documentação do projeto. Em `config/site.json`,
+   preencha `dataset.releaseUrl` com a URL HTTPS da edição publicada e
+   `dataset.downloadUrl` com o endereço direto do ZIP. Marque
+   `dataset.enabled` como `true` para exibir o link e o JSON-LD Dataset na
+   página Sobre. O build exige a URL da edição quando o Dataset está habilitado.
 5. Em caso de correção, preserve a tag e o DOI anteriores, corrija o
    Acervo ou os insumos na origem e monte outra versão. Registre no
    changelog o motivo e a versão substituída. No Zenodo, use [New

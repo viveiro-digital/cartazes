@@ -7,7 +7,7 @@ import { validateLookupRecords } from '@cartazes/lookup';
 import { designFields } from '@cartazes/publication/design';
 import metadata from '../../config/dataset.json' with { type: 'json' };
 import { csvRows, readAncine } from './ancine.ts';
-import { readPublishedArchive } from './dataset-archive.ts';
+import { readConfirmations, readPublishedArchive } from './dataset-archive.ts';
 import { mergeWikidata, readWikidata } from './wikidata.ts';
 
 const baseline = Object.fromEntries(readFileSync(new URL('../sources/ancine.sha256', import.meta.url), 'utf8')
@@ -17,6 +17,7 @@ const sha256 = (data: Uint8Array | string) => createHash('sha256').update(data).
 const order = (a: string, b: string) => a < b ? -1 : Number(a > b);
 const releaseCsv = 'lancamentos-comerciais-por-distribuidoras.csv';
 const archiveUrl = 'https://github.com/viveiro-digital/cartazes';
+const spreadsheetImport = 'No Excel pt-BR, use **Dados > De Texto/CSV**. Selecione UTF-8 (65001), delimitador vírgula e tipo Texto para a coluna CPB. Os CSVs usam UTF-8 com BOM.';
 
 function snapshot(date: string, ancine: string, wiki: string, archive: string, confirmed?: string) {
   const input = (source: string, file: string, path: string) => ({ source, file, sha256: sha256(readFileSync(path)) });
@@ -90,7 +91,9 @@ function writePackage(dir: string, rows: Record<keyof typeof tables, DataRow[]>,
                       sources: ReturnType<typeof snapshot>) {
   const write = (file: string, contents: string) => writeFileSync(join(dir, file), contents);
   const resources = [];
-  const dictionary = ['# Dicionário de dados', '', 'O CSV e o SQLite guardam objetos e listas como JSON em texto. Células vazias indicam valores ausentes.'];
+  const dictionary = ['# Dicionário de dados', '', spreadsheetImport, '',
+    'O CSV e o SQLite guardam objetos e listas como JSON em texto. Células vazias indicam valores ausentes.',
+    'Um JSONL sem registros fica vazio e pode ser conferido pelo SHA256SUMS. O descritor lista JSONL quando há registros.'];
   const db = new DatabaseSync(join(dir, 'films.sqlite'));
   try {
     db.exec('BEGIN');
@@ -126,11 +129,10 @@ function writePackage(dir: string, rows: Record<keyof typeof tables, DataRow[]>,
     db.close();
   }
   const jsonl = (records: DataRow[]) => records.map(row => JSON.stringify(row) + '\n').join('');
-  const jsonlResource = (name: string, records: DataRow[]) => ({
-    name: name + '-jsonl', path: name + '.jsonl', mediatype: 'application/x-ndjson',
-    // Frictionless tenta inferir cabeçalhos para NDJSON e falha em um stream sem registros.
-    format: records.length ? 'jsonl' : 'txt',
-  });
+  // Frictionless tenta inferir cabeçalhos no JSONL e falha em um stream sem registros.
+  const jsonlResource = (name: string, records: DataRow[]) => records.length ? [
+    { name: name + '-jsonl', path: name + '.jsonl', mediatype: 'application/x-ndjson', format: 'jsonl' },
+  ] : [];
   write('films.jsonl', jsonl(films));
   write('posters.jsonl', jsonl(rows.posters));
   write('datapackage.json', json({
@@ -143,7 +145,7 @@ function writePackage(dir: string, rows: Record<keyof typeof tables, DataRow[]>,
       { title: 'Acervo de cartazes', path: archiveUrl },
     ],
     resources: [...resources,
-      jsonlResource('films', films), jsonlResource('posters', rows.posters),
+      ...jsonlResource('films', films), ...jsonlResource('posters', rows.posters),
       { name: 'films-sqlite', path: 'films.sqlite', format: 'sqlite', mediatype: 'application/vnd.sqlite3' },
     ],
   }));
@@ -152,7 +154,7 @@ function writePackage(dir: string, rows: Record<keyof typeof tables, DataRow[]>,
   write('data-dictionary.md', dictionary.join('\n') + '\n');
   write('quality-report.md', report);
   write('snapshot.json', json(sources));
-  write('README.md', `# ${metadata.title}\n\n${metadata.description}\n\nLicença dos metadados: [CC0 1.0](${metadata.license}). Fonte dos dados ANCINE: ${metadata.ancineCredit}.\n\nPara planilhas, abra os CSVs como UTF-8 com cabeçalhos. O CPB traz o prefixo B da fonte e deve ser tratado como texto. As células com prefixo de fórmula recebem um apóstrofo de proteção.\n\nConsulte o dicionário de dados, o relatório de qualidade e os hashes dos insumos em snapshot.json.\n`);
+  write('README.md', `# ${metadata.title}\n\n${metadata.description}\n\nLicença dos metadados: [CC0 1.0](${metadata.license}). Fonte dos dados ANCINE: ${metadata.ancineCredit}.\n\n${spreadsheetImport} O CPB traz o prefixo B da fonte. As células com prefixo de fórmula recebem um apóstrofo de proteção.\n\nConsulte o dicionário de dados, o relatório de qualidade e os hashes dos insumos em snapshot.json.\n`);
   const checksums = readdirSync(dir).sort().map(file => `${sha256(readFileSync(join(dir, file)))}  ${file}\n`);
   write('SHA256SUMS', checksums.join(''));
 }
@@ -164,7 +166,7 @@ async function build() {
   const date = values.date ?? '';
   if (!ancine || !wiki || wiki === 'live' || !archive || !destination || extra.length || !values.history ||
       !/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
-    throw new Error('Uso: pnpm --filter @cartazes/etl dataset:build <diretório ANCINE> <Wikidata.json> <archive.sqlite> <saída nova> --date AAAA-MM-DD --history <diretório privado> [--confirmed <lista JSON de Links permanentes>]');
+    throw new Error('Uso: pnpm --filter @cartazes/etl dataset:build <diretório ANCINE> <Wikidata.json> <archive.sqlite> <saída nova> --date AAAA-MM-DD --history <diretório privado> [--confirmed <JSON de conferências>]');
   }
   const current = snapshot(date, ancine, wiki, archive, values.confirmed);
   const history = resolve(values.history);
@@ -193,11 +195,8 @@ async function build() {
   const wikiRows = await readWikidata(wiki);
   const merged = mergeWikidata(ancineRows, wikiRows);
   validateLookupRecords(merged.records);
-  const confirmed: unknown = values.confirmed ? JSON.parse(readFileSync(values.confirmed, 'utf8')) : [];
-  if (!Array.isArray(confirmed) || confirmed.some(id => typeof id !== 'string' || !id)) {
-    throw new Error('A conferência deve ser uma lista JSON de Links permanentes.');
-  }
-  const curated = readPublishedArchive(archive, merged.records, new Set(confirmed));
+  const confirmed = readConfirmations(values.confirmed ? JSON.parse(readFileSync(values.confirmed, 'utf8')) : []);
+  const curated = readPublishedArchive(archive, merged.records, confirmed);
   const directors: DataRow[] = [];
   const countries: DataRow[] = [];
   const releases = new Map<string, { release_date: string; distributor: string }[]>();

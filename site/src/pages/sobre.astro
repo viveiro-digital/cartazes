@@ -1,18 +1,9 @@
 ---
-import { contactEmail } from '../../../config/site.json';
-import datasetMetadata from '../../../config/dataset.json';
+import { contactEmail, dataset as datasetConfig } from '../../../config/site.json';
 import tmdbLogo from '../../../editor/brand/tmdb.svg?url&no-inline';
 import Page from '../layouts/Page.astro';
-const release = URL.parse(process.env.CARTAZES_DATASET_URL ?? '');
-const dataset = release?.protocol === 'https:' && !release.username && !release.password ? {
-  '@context': 'https://schema.org',
-  '@type': 'Dataset',
-  name: datasetMetadata.title,
-  description: datasetMetadata.description,
-  url: release.href,
-  license: datasetMetadata.license,
-  citation: [datasetMetadata.ancineCredit, 'Wikidata'],
-} : undefined;
+import { describeDataset } from '../lib/dataset.ts';
+const dataset = describeDataset(datasetConfig);
 ---
 <Page title="Sobre o Acervo" structuredData={dataset}>
   <h1>Sobre o Acervo</h1>
@@ -24,7 +15,9 @@ const dataset = release?.protocol === 'https:' && !release.username && !release.
   <p lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
   {dataset && <>
     <h2 id="dataset">Dataset aberto</h2>
-    <p><a href={dataset.url}>Acessar os arquivos do Dataset aberto</a> · <a href={dataset.license}>CC0 1.0</a></p>
+    <p><a href={dataset.url}>Acessar os arquivos do Dataset aberto</a>
+      {dataset.distribution && <> · <a href={dataset.distribution.contentUrl}>Baixar ZIP do Dataset aberto</a></>}
+      {' · '}<a href={dataset.license}>CC0 1.0</a></p>
   </>}
   <h2 id="correcao-ou-retirada">Correção ou retirada</h2>
   <p>Envie o link do Cartaz e seu pedido para <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p>

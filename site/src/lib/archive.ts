@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { creditRoles, creditCertainties, derivativePath, schemaVersion } from '@cartazes/publication';
+import { creditRoles, creditCertainties, derivativePath, publicSource, schemaVersion } from '@cartazes/publication';
 import type { Derivative, ReproductionColor, WithdrawalNotice } from '@cartazes/publication';
 
 export const filmPath = (slug: string) => `/filmes/${slug}/`;
@@ -124,6 +124,22 @@ function readCredits(db: DatabaseSync, version: number) {
   return credits;
 }
 
+function readSources(db: DatabaseSync) {
+  const sources = new Map<string, ReturnType<typeof publicSource>[]>();
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'sources'").get()) return sources;
+  const rows = db.prepare(`SELECT coalesce(s.poster_id, r.poster_id) AS poster_id, s.kind, s.name, s.url, s.identifier
+    FROM sources s LEFT JOIN reproductions r ON r.id = s.reproduction_id
+    WHERE s.reproduction_id IS NULL OR (r.is_displayed = 1 AND r.image_status = 'ready')
+    ORDER BY s.id`).all();
+  for (const row of rows) {
+    const id = String(row.poster_id);
+    const list = sources.get(id) ?? [];
+    list.push(publicSource(row));
+    sources.set(id, list);
+  }
+  return sources;
+}
+
 export function readFilms(includeAdditional = false) {
   const { db, version } = openArchive();
   try {
@@ -136,6 +152,7 @@ export function readFilms(includeAdditional = false) {
       WHERE (${includeAdditional ? '1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
       ORDER BY f.title_normalized, f.id, p.id`).all() as unknown as FilmRow[];
     const credits = readCredits(db, version);
+    const sources = readSources(db);
     const links = readFilmLinks(db);
     return rows.map(({ film_id, ...row }) => {
       validateAddress(row.slug, row.public_id);
@@ -151,6 +168,7 @@ export function readFilms(includeAdditional = false) {
       return {
         ...row, sameAs: links.get(film_id), directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
         credits: credits.get(row.poster_id) ?? [],
+        sources: sources.get(row.poster_id) ?? [],
         altTitles: JSON.parse(row.alt_titles ?? '[]') as string[],
         poster, derivatives, variants, share: { image: share, alt: row.alt_text },
         color: JSON.parse(row.color) as Partial<ReproductionColor>,

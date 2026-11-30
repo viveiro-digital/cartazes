@@ -12,6 +12,19 @@ a GitHub Releases, Zenodo ou Cloudflare.
 | Qualidade e histórico | O teste confere década, fusão, candidato inconclusivo, direção mascarada, data futura e registro novo após alteração de checksum, com o snapshot anterior preservado. |
 | Site | `validar-site.mjs` verifica ausência de link e JSON-LD no pré-lançamento e valida o JSON-LD, o destino e o foco por Tab quando a URL HTTPS está configurada. Capturas de desktop e celular nesta pasta. |
 
+## Rodada 1
+
+- Fontes sintéticas no site e no pacote cobrem nome e identificador particulares,
+  armazenamento compartilhado e endereço assinado. As capturas `*-fontes.png`
+  mostram a ficha no desktop e no celular com um único link público.
+- O build com `dataset.enabled: true` e URL vazia falhou com a mensagem que aponta
+  para `dataset.releaseUrl` em `config/site.json`. Com URLs sintéticas, o
+  navegador confirmou o link de download, `creator` e `distribution`.
+- A comparação do ZIP passou mesmo com mtime e permissões de entrada diferentes.
+- A instrução do Excel pt-BR consta no README e no dicionário gerados.
+  A importação no Excel segue como conferência humana. O LibreOffice
+  headless não estava instalado neste Mac.
+
 A verificação com os CSVs ANCINE locais e uma resposta real do Wikidata
 em 29/11/2026 usou um export sintético vazio. Gerou 29.104 Filmes,
 27.751 CPBs e 3.121 QIDs avaliados, com 855 fusões, 1.353 exclusivos

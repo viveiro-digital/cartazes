@@ -32,7 +32,7 @@ test('o Dataset aberto é reproduzível, preserva CPB e publica só os dados ele
   for (const file of files) {
     const bytes = readFileSync(join(dir, 'a', file));
     assert.deepEqual(bytes, readFileSync(join(dir, 'b', file)), file);
-    assert.doesNotMatch(bytes.toString(), /TMDB_API_PAYLOAD|DIRETOR_API|DRAFT_MARKER|TEST_MARKER|PENDING_MARKER|WITHDRAWN_MARKER|RESTRICTED_MARKER|MATRIZ_PRIVADA|DERIVADO_PRIVADO|NOTA_PRIVADA|URL_PRIVADA|7654321|CNPJ_PRIVADO/);
+    assert.doesNotMatch(bytes.toString(), /TMDB_API_PAYLOAD|DIRETOR_API|DRAFT_MARKER|TEST_MARKER|PENDING_MARKER|WITHDRAWN_MARKER|RESTRICTED_MARKER|MATRIZ_PRIVADA|DERIVADO_PRIVADO|NOTA_PRIVADA|URL_PRIVADA|7654321|CNPJ_PRIVADO|NOME_PRIVADO|DRIVE_PRIVADO|DROPBOX_PRIVADO|PATH_PRIVADO|IDENTIFICADOR_PRIVADO|SEGREDO/);
   }
   const read = (file: string) => readFileSync(join(dir, 'a', file), 'utf8');
   assert.equal(read('films.csv').charCodeAt(0), 0xfeff);
@@ -46,7 +46,11 @@ test('o Dataset aberto é reproduzível, preserva CPB e publica só os dados ele
   assert.equal(posters.length, 3);
   const poster = posters.find(row => row.public_id === '00000ab');
   assert.equal(poster.credits[0].name_as_recorded, 'Ateliê Azul');
-  assert.equal(poster.sources[0].url, 'https://example.org/arquivo');
+  assert.equal(poster.sources.find((source: { name: string }) => source.name === 'Acervo Sintético').url, 'https://example.org/arquivo');
+  assert.deepEqual(poster.sources.find((source: { name: string }) => source.name === 'Coleção particular'), {
+    scope: 'poster', kind: 'personal_collection', name: 'Coleção particular',
+    url: null, identifier: null, uses: [], accessed_at: null,
+  });
   assert.equal(poster.rights_statement, 'CNE');
   assert.equal(poster.color.palette[0].proportion, 1);
   assert.equal('design_reviewed' in poster.color, false);
@@ -59,6 +63,7 @@ test('o Dataset aberto é reproduzível, preserva CPB e publica só os dados ele
   assert.match(read('quality-report.md'), /Lançamento futuro/);
   assert.match(read('quality-report.md'), /Direção ausente ou mascarada/);
   assert.match(read('data-dictionary.md'), /rights_statement_uri/);
+  for (const doc of ['README.md', 'data-dictionary.md']) assert.match(read(doc), /Dados > De Texto\/CSV.*delimitador vírgula/);
   const db = new DatabaseSync(join(dir, 'a', 'films.sqlite'), { readOnly: true });
   try {
     assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
@@ -76,4 +81,20 @@ test('o Dataset aberto é reproduzível, preserva CPB e publica só os dados ele
   assert.match(changed.stderr, /Aviso: novo snapshot de ANCINE\/diretores.*→/);
   assert.equal(readdirSync(history).length, 2);
   assert.equal(readFileSync(join(history, first), 'utf8'), manifest);
+
+  const input = new DatabaseSync(archive);
+  try {
+    input.exec("UPDATE films SET title = 'Título alterado' WHERE public_id = '00000cd'");
+    assert.match(run('outdated').stderr, /A conferência na peça diverge/);
+    input.exec('DELETE FROM posters');
+    const empty = run('empty', false);
+    assert.equal(empty.status, 0, empty.stderr);
+    assert.equal(readFileSync(join(dir, 'empty', 'posters.jsonl'), 'utf8'), '');
+    const emptyDescriptor = JSON.parse(readFileSync(join(dir, 'empty', 'datapackage.json'), 'utf8'));
+    assert.ok(!emptyDescriptor.resources.some((resource: { name: string }) => resource.name === 'posters-jsonl'));
+    input.exec('UPDATE archive_metadata SET schema_version = 3');
+    assert.match(run('legacy').stderr, /Versão incompatível.*schema_version/);
+  } finally {
+    input.close();
+  }
 });

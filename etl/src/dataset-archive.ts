@@ -1,9 +1,26 @@
 import { DatabaseSync } from 'node:sqlite';
+import { publicSource, schemaVersion } from '@cartazes/publication';
 import { publicDesign } from '@cartazes/publication/design';
 import { rightsStatement } from '@cartazes/publication/rights';
 import type { LookupRecord } from '@cartazes/lookup';
 
-const tmdb = /tmdb|themoviedb/i;
+const tmdb = /tmdb|the\s*movie\s*database/i;
+export interface ConfirmedFilm { public_id: string; title: string; year: number; directors: string[] }
+
+export function readConfirmations(input: unknown) {
+  if (!Array.isArray(input)) throw new Error('A conferência deve ser uma lista JSON de Filmes.');
+  const confirmed = new Map<string, ConfirmedFilm>();
+  for (const row of input) {
+    if (!row || typeof row.public_id !== 'string' || !row.public_id.trim() || confirmed.has(row.public_id) ||
+        typeof row.title !== 'string' || !row.title.trim() || !Number.isInteger(row.year) ||
+        !Array.isArray(row.directors) || !row.directors.length ||
+        row.directors.some((name: unknown) => typeof name !== 'string' || !name.trim())) {
+      throw new Error('Cada conferência deve ter public_id único, title, year e directors.');
+    }
+    confirmed.set(row.public_id, row);
+  }
+  return confirmed;
+}
 type Row = Record<string, string | number | null>;
 const decoded = (value: Row[string]) => value == null ? null : JSON.parse(String(value));
 
@@ -30,15 +47,15 @@ function group(rows: Row[], key: string) {
   return groups;
 }
 
-function publicUrl(value: Row[string]) {
-  const url = typeof value === 'string' ? URL.parse(value) : null;
-  return url?.protocol === 'https:' && !url.username && !url.password ? url.origin + url.pathname : null;
-}
-
-export function readPublishedArchive(path: string, records: LookupRecord[], confirmed: ReadonlySet<string>) {
+export function readPublishedArchive(path: string, records: LookupRecord[], confirmed: ReadonlyMap<string, ConfirmedFilm>) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const all = (sql: string) => db.prepare(sql).all() as Row[];
+    const hasMetadata = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'archive_metadata'").get();
+    const version = hasMetadata && db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version;
+    if (version !== schemaVersion) {
+      throw new Error(`Versão incompatível do archive.sqlite. Gere um novo export da Publicação com schema_version ${schemaVersion}.`);
+    }
     const hasNotices = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'withdrawal_notices'").get();
     const active = hasNotices ? `AND NOT EXISTS (
       SELECT 1 FROM withdrawal_notices w JOIN films f ON f.id = p.film_id
@@ -81,15 +98,15 @@ export function readPublishedArchive(path: string, records: LookupRecord[], conf
       const match = [...matches][0];
       const filmKey = match?.key ?? 'archive:' + f.public_id;
       if (!match && !curated.has(filmKey)) {
-        if (!confirmed.has(f.public_id)) throw new Error(`Confirme título, ano e direção na peça antes de incluir ${f.public_id}.`);
-        const directors: unknown = decoded(f.directors);
-        if (typeof f.title !== 'string' || !f.title.trim() || typeof f.year !== 'number' ||
-            !Number.isInteger(f.year) || !Array.isArray(directors) || !directors.length ||
-            directors.some(name => typeof name !== 'string' || !name.trim())) {
-          throw new Error(`Confirmação incompleta de título, ano ou direção para ${f.public_id}.`);
+        const attestation = confirmed.get(f.public_id);
+        if (!attestation) throw new Error(`Confirme título, ano e direção na peça antes de incluir ${f.public_id}.`);
+        if (attestation.title !== f.title || attestation.year !== f.year ||
+            JSON.stringify(attestation.directors) !== JSON.stringify(decoded(f.directors))) {
+          throw new Error(`A conferência na peça diverge do export para ${f.public_id}.`);
         }
         curated.set(filmKey, {
-          film_key: filmKey, public_id: f.public_id, title: f.title, year: f.year, directors,
+          film_key: filmKey, public_id: f.public_id, title: attestation.title,
+          year: attestation.year, directors: attestation.directors,
         });
       }
       if (linked.has(filmKey) && linked.get(filmKey) !== f.public_id) throw new Error(`Filmes do Acervo disputam o vínculo ${filmKey}.`);
@@ -109,7 +126,7 @@ export function readPublishedArchive(path: string, records: LookupRecord[], conf
         })),
         sources: [...new Set([...posterEvidence, ...reproductionEvidence])].filter(s => !restricted(s)).map(s => ({
           scope: s.reproduction_id === p.reproduction_id ? 'reproduction' : 'poster',
-          kind: s.kind, name: s.name, url: publicUrl(s.url), identifier: s.identifier,
+          kind: s.kind, ...publicSource(s),
           uses: decoded(s.uses), accessed_at: s.accessed_at,
         })),
       }];

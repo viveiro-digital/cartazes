@@ -1,5 +1,22 @@
 export const schemaVersion = 6;
 
+const sharingHost = /(?:^|\.)(?:drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com|dropbox\.com|dropboxusercontent\.com|db\.tt|onedrive\.live\.com|1drv\.ms|sharepoint\.com|wetransfer\.com|we\.tl)\.?$/i;
+const credential = /(?:^|[-_])(?:token|key|sig|signature|authkey|credential|password|secret)(?:$|[-_])/i;
+
+export function publicSource(source: Record<string, unknown>) {
+  const name = typeof source.name === 'string' ? source.name : null;
+  if (source.kind === 'personal_collection' || source.kind === 'person' ||
+      /\b(?:coleção|acervo) particular\b/i.test(name ?? '')) {
+    return { name: 'Coleção particular', url: null, identifier: null };
+  }
+  const url = typeof source.url === 'string' ? URL.parse(source.url) : null;
+  const publicUrl = url?.protocol === 'https:' && !url.username && !url.password &&
+    !sharingHost.test(url.hostname) && ![...url.searchParams.keys()].some(key => credential.test(key)) &&
+    !/(?:^|\/)(?:token|key|sig|signature)(?:\/|=)/i.test(url.pathname)
+    ? url.origin + url.pathname : null;
+  return { name, url: publicUrl, identifier: typeof source.identifier === 'string' ? source.identifier : null };
+}
+
 export const archiveSchema = {
   films: 'id TEXT PRIMARY KEY, public_id TEXT UNIQUE, slug TEXT, slug_history TEXT, merged_into TEXT, title TEXT, title_normalized TEXT, alt_titles TEXT, year INTEGER, year_kind TEXT, directors TEXT, countries TEXT, work_type TEXT, runtime_min INTEGER',
   posters: 'id TEXT PRIMARY KEY, film_id TEXT, is_primary INTEGER, designation TEXT, territory TEXT, year INTEGER, official_evidence TEXT, printing TEXT, caption TEXT, alt_text TEXT, rights_statement TEXT, rights_statement_uri TEXT, rights_holder TEXT, design TEXT, editorial_status TEXT, is_test INTEGER, created_at TEXT, public_id TEXT UNIQUE',
