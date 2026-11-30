@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
-import { addressHistory, launchState, permanentLinks, permanentPath } from './src/lib/archive.ts';
+import { addressHistory, launchState, permanentLinks, permanentPath, publishedPaths } from './src/lib/archive.ts';
 
 const site = process.env.CARTAZES_SITE_URL || undefined;
 
@@ -28,7 +28,7 @@ export default defineConfig({
         for (const [id, to] of Object.entries(links)) {
           if (!pages.has(to)) throw new Error(`Link permanente sem página: ${permanentPath(id)} → ${to}.`);
         }
-        const missing = launch?.paths.filter(path => !paths.has(path));
+        const missing = launch ? publishedPaths().filter(path => !paths.has(path)) : undefined;
         if (missing?.length) throw new Error(`URLs publicadas desapareceram: ${missing.join(', ')}.`);
         const rules = Object.entries(redirects).flatMap(([from, to]) => [`${from} ${to} 301`, `${from.slice(0, -1)} ${to} 301`]);
         if (rules.length > 2000 || rules.some(rule => rule.length > 1000)) throw new Error('Limite de redirecionamentos do Cloudflare excedido.');

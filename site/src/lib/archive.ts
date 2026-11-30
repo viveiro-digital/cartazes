@@ -238,9 +238,18 @@ export function launchState() {
   const { db } = openArchive();
   try {
     if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'launch_state'").get()) return;
-    const launch = db.prepare('SELECT origin, launched_at FROM launch_state').get() as { origin: string; launched_at: string };
-    const paths = db.prepare('SELECT path FROM published_paths ORDER BY path').all() as { path: string }[];
-    return { ...launch, paths: paths.map(row => row.path) };
+    return db.prepare('SELECT origin, launched_at FROM launch_state').get() as
+      { origin: string; launched_at: string } | undefined;
+  } finally {
+    db.close();
+  }
+}
+
+export function publishedPaths() {
+  const { db } = openArchive();
+  try {
+    const rows = db.prepare('SELECT path FROM published_paths ORDER BY path').all() as { path: string }[];
+    return rows.map(row => row.path);
   } finally {
     db.close();
   }
