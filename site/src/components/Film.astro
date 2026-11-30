@@ -118,6 +118,12 @@ const structuredData = site && {
           </>)}
         </dl>}
       </section>
+      {film.sources.some(source => source.name || source.url) && <section aria-labelledby="poster-sources">
+        <h2 id="poster-sources">Fontes do Cartaz</h2>
+        <ul>{film.sources.filter(source => source.name || source.url).map(source => <li>
+          {source.url ? <a href={source.url}>{source.name || 'Fonte'}</a> : source.name}
+        </li>)}</ul>
+      </section>}
       {collections.length > 0 && <section aria-labelledby="poster-collections">
         <h2 id="poster-collections">Coleções</h2>
         <ul>{collections.map(collection => <li><a href={collectionPath(collection.slug)}>{collection.title}</a></li>)}</ul>

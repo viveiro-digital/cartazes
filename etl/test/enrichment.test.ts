@@ -49,7 +49,7 @@ test('homônimos de décadas diferentes entram como Filmes separados', () => {
   const older: LookupRecord = { ...recent, key: 'wikidata:Q9501', ids: { wikidata: 'Q9501' },
     title: 'O Cangaceiro', title_source: 'wikidata', year: 1953, directors: ['Lima Barreto'] };
   assert.deepEqual(mergeWikidata([recent], [older]), {
-    records: [recent, older], exclusive: 1, matched: 0, ambiguous: 0,
+    records: [recent, older], exclusive: 1, matched: 0, ambiguous: 0, unmatched: [],
   });
   const near = { ...older, year: 1996 };
   assert.equal(mergeWikidata([recent], [near]).ambiguous, 1);

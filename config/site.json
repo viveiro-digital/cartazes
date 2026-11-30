@@ -1,4 +1,9 @@
 {
   "collectionSignature": "Seleção da curadoria do Acervo",
-  "contactEmail": "bibliotecadezines@gmail.com"
+  "contactEmail": "bibliotecadezines@gmail.com",
+  "dataset": {
+    "enabled": false,
+    "releaseUrl": "",
+    "downloadUrl": ""
+  }
 }

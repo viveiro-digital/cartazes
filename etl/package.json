@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dataset:build": "node src/build-dataset.ts",
     "lookup:build": "node src/build-lookup.ts"
   },
   "dependencies": {
     "@cartazes/lookup": "workspace:*",
+    "@cartazes/publication": "workspace:*",
     "@cartazes/normalize": "workspace:*",
     "csv-parse": "6.1.0"
   }

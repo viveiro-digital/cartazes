@@ -92,6 +92,10 @@ test('the static site paginates ready posters and gives each film a way back to 
       ('wiki', '0000013', 'wikidata', 'Q9001', '{"ids":{"wikidata":"Q9001","tmdb":"70001"}}', ''),
       ('wiki-only', '0000001', 'wikidata', 'Q9003', '{}', ''),
       ('tmdb-api', '0000014', 'tmdb', '70002', '{}', '');`);
+    db.exec(`INSERT INTO sources (id, poster_id, kind, name, url) VALUES
+      ('personal', '0000013', 'personal_collection', 'NOME_PRIVADO', 'https://drive.google.com/file/d/LINK_PRIVADO'),
+      ('signed', '0000013', 'institution_catalog', 'Fonte assinada', 'https://example.test/PATH_PRIVADO?token=ABC'),
+      ('public', '0000013', 'institution_catalog', 'Arquivo Público', 'https://example.test/acervo?utm_source=x');`);
     db.close();
     process.env.CARTAZES_ARCHIVE_SQLITE = archive;
     const worker = siteWorker(permanentLinks());
@@ -206,6 +210,10 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.throws(() => output('filmes/filme-16/index.html'), { code: 'ENOENT' });
 
     const film = output('filmes/filme-13/index.html');
+    assert.match(film, /Fontes do Cartaz/);
+    assert.match(film, /Coleção particular/);
+    assert.match(film, /href="https:\/\/example\.test\/acervo"[^>]*>Arquivo Público/);
+    assert.doesNotMatch(film, /NOME_PRIVADO|LINK_PRIVADO|PATH_PRIVADO|drive\.google\.com/);
     assert.match(film, /vocab\/CNE\/1.0\/[\s\S]*href="\/sobre\/#correcao-ou-retirada"[\s\S]*<picture/);
     assert.match(film, /href="\/pagina\/2\/#cartaz-0000013"/);
     assert.match(film, /Letreiramento desenhado à mão/);

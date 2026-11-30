@@ -84,12 +84,16 @@ export function mergeWikidata(ancine: LookupRecord[], wikidata: LookupRecord[]) 
     proposals.set(matches[0], others);
   }
   let matched = 0;
+  const mergedQids = new Set<string>();
   const records = ancine.map(record => {
     const candidates = proposals.get(record);
     if (candidates?.length !== 1) return record;
     matched++;
     const [film] = candidates;
+    if (film.ids.wikidata) mergedQids.add(film.ids.wikidata);
     return { ...record, ids: { ...record.ids, ...film.ids }, title: film.title, title_source: film.title_source };
   }).concat(exclusive);
-  return { records, matched, exclusive: exclusive.length, ambiguous: wikidata.length - matched - exclusive.length };
+  const exclusiveRows = new Set(exclusive);
+  const unmatched = wikidata.filter(film => !exclusiveRows.has(film) && !mergedQids.has(film.ids.wikidata ?? ''));
+  return { records, matched, exclusive: exclusive.length, ambiguous: unmatched.length, unmatched };
 }
