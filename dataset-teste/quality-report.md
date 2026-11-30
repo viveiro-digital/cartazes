@@ -1,0 +1,1441 @@
+# Relatório de qualidade
+
+- 29114 Filmes e 14 Cartazes.
+- 27751 CPBs, 3121 QIDs avaliados e 10 Filmes confirmados na peça.
+- ANCINE ↔ Wikidata: 855 fusões, 1353 exclusivos Wikidata e 913 candidatos sem fusão.
+- 0 Cartazes excluídos pela procedência.
+
+## Filmes por década
+
+- 1890: 4
+- 1900: 6
+- 1910: 11
+- 1920: 24
+- 1930: 186
+- 1940: 207
+- 1950: 268
+- 1960: 414
+- 1970: 1075
+- 1980: 799
+- 1990: 780
+- 2000: 4769
+- 2010: 11199
+- 2020: 9271
+- Indeterminada: 101
+
+## Anomalias
+
+- Cruzamento inconclusivo: Q100506077.
+- Cruzamento inconclusivo: Q101445896.
+- Cruzamento inconclusivo: Q101486677.
+- Cruzamento inconclusivo: Q10260516.
+- Cruzamento inconclusivo: Q10260612.
+- Cruzamento inconclusivo: Q10261453.
+- Cruzamento inconclusivo: Q10261480.
+- Cruzamento inconclusivo: Q10262054.
+- Cruzamento inconclusivo: Q10263023.
+- Cruzamento inconclusivo: Q10265267.
+- Cruzamento inconclusivo: Q10266072.
+- Cruzamento inconclusivo: Q10266869.
+- Cruzamento inconclusivo: Q10267768.
+- Cruzamento inconclusivo: Q10267769.
+- Cruzamento inconclusivo: Q10267780.
+- Cruzamento inconclusivo: Q10267808.
+- Cruzamento inconclusivo: Q10267856.
+- Cruzamento inconclusivo: Q10268262.
+- Cruzamento inconclusivo: Q10268911.
+- Cruzamento inconclusivo: Q10271690.
+- Cruzamento inconclusivo: Q10271769.
+- Cruzamento inconclusivo: Q10272103.
+- Cruzamento inconclusivo: Q10273152.
+- Cruzamento inconclusivo: Q10275027.
+- Cruzamento inconclusivo: Q10275366.
+- Cruzamento inconclusivo: Q10275374.
+- Cruzamento inconclusivo: Q10275479.
+- Cruzamento inconclusivo: Q10275481.
+- Cruzamento inconclusivo: Q10276603.
+- Cruzamento inconclusivo: Q10277767.
+- Cruzamento inconclusivo: Q10277912.
+- Cruzamento inconclusivo: Q10277935.
+- Cruzamento inconclusivo: Q10281039.
+- Cruzamento inconclusivo: Q10282128.
+- Cruzamento inconclusivo: Q10282213.
+- Cruzamento inconclusivo: Q10282319.
+- Cruzamento inconclusivo: Q10283161.
+- Cruzamento inconclusivo: Q10283306.
+- Cruzamento inconclusivo: Q10283383.
+- Cruzamento inconclusivo: Q10286857.
+- Cruzamento inconclusivo: Q10288248.
+- Cruzamento inconclusivo: Q10288339.
+- Cruzamento inconclusivo: Q10288377.
+- Cruzamento inconclusivo: Q10288593.
+- Cruzamento inconclusivo: Q10290682.
+- Cruzamento inconclusivo: Q10293308.
+- Cruzamento inconclusivo: Q10295120.
+- Cruzamento inconclusivo: Q10295259.
+- Cruzamento inconclusivo: Q10295895.
+- Cruzamento inconclusivo: Q10297351.
+- Cruzamento inconclusivo: Q10297708.
+- Cruzamento inconclusivo: Q10301501.
+- Cruzamento inconclusivo: Q10302078.
+- Cruzamento inconclusivo: Q10302310.
+- Cruzamento inconclusivo: Q10304095.
+- Cruzamento inconclusivo: Q10314202.
+- Cruzamento inconclusivo: Q10316109.
+- Cruzamento inconclusivo: Q10318320.
+- Cruzamento inconclusivo: Q10318896.
+- Cruzamento inconclusivo: Q10319425.
+- Cruzamento inconclusivo: Q10319596.
+- Cruzamento inconclusivo: Q10322036.
+- Cruzamento inconclusivo: Q10323154.
+- Cruzamento inconclusivo: Q10323483.
+- Cruzamento inconclusivo: Q10323680.
+- Cruzamento inconclusivo: Q10323909.
+- Cruzamento inconclusivo: Q10325186.
+- Cruzamento inconclusivo: Q10325752.
+- Cruzamento inconclusivo: Q10327059.
+- Cruzamento inconclusivo: Q10327273.
+- Cruzamento inconclusivo: Q10327879.
+- Cruzamento inconclusivo: Q10328600.
+- Cruzamento inconclusivo: Q10328689.
+- Cruzamento inconclusivo: Q10328696.
+- Cruzamento inconclusivo: Q10329175.
+- Cruzamento inconclusivo: Q10330311.
+- Cruzamento inconclusivo: Q10331631.
+- Cruzamento inconclusivo: Q10332998.
+- Cruzamento inconclusivo: Q10333094.
+- Cruzamento inconclusivo: Q10334607.
+- Cruzamento inconclusivo: Q10335336.
+- Cruzamento inconclusivo: Q10335546.
+- Cruzamento inconclusivo: Q10336137.
+- Cruzamento inconclusivo: Q10336140.
+- Cruzamento inconclusivo: Q10336439.
+- Cruzamento inconclusivo: Q10337216.
+- Cruzamento inconclusivo: Q10338390.
+- Cruzamento inconclusivo: Q10338391.
+- Cruzamento inconclusivo: Q10338768.
+- Cruzamento inconclusivo: Q10338840.
+- Cruzamento inconclusivo: Q10338854.
+- Cruzamento inconclusivo: Q10338859.
+- Cruzamento inconclusivo: Q10338901.
+- Cruzamento inconclusivo: Q10338919.
+- Cruzamento inconclusivo: Q10338947.
+- Cruzamento inconclusivo: Q10339046.
+- Cruzamento inconclusivo: Q10339076.
+- Cruzamento inconclusivo: Q10339079.
+- Cruzamento inconclusivo: Q10339193.
+- Cruzamento inconclusivo: Q10339218.
+- Cruzamento inconclusivo: Q10339231.
+- Cruzamento inconclusivo: Q10339342.
+- Cruzamento inconclusivo: Q10339354.
+- Cruzamento inconclusivo: Q10339396.
+- Cruzamento inconclusivo: Q10339429.
+- Cruzamento inconclusivo: Q10339444.
+- Cruzamento inconclusivo: Q10339451.
+- Cruzamento inconclusivo: Q10339492.
+- Cruzamento inconclusivo: Q10339686.
+- Cruzamento inconclusivo: Q10339767.
+- Cruzamento inconclusivo: Q10339790.
+- Cruzamento inconclusivo: Q10339864.
+- Cruzamento inconclusivo: Q10340574.
+- Cruzamento inconclusivo: Q10340600.
+- Cruzamento inconclusivo: Q10341852.
+- Cruzamento inconclusivo: Q10341925.
+- Cruzamento inconclusivo: Q10342058.
+- Cruzamento inconclusivo: Q10342067.
+- Cruzamento inconclusivo: Q10344444.
+- Cruzamento inconclusivo: Q10344730.
+- Cruzamento inconclusivo: Q10346312.
+- Cruzamento inconclusivo: Q10347419.
+- Cruzamento inconclusivo: Q10348464.
+- Cruzamento inconclusivo: Q10349196.
+- Cruzamento inconclusivo: Q10350711.
+- Cruzamento inconclusivo: Q10350714.
+- Cruzamento inconclusivo: Q10350740.
+- Cruzamento inconclusivo: Q10350810.
+- Cruzamento inconclusivo: Q10351626.
+- Cruzamento inconclusivo: Q10353631.
+- Cruzamento inconclusivo: Q10353901.
+- Cruzamento inconclusivo: Q10355888.
+- Cruzamento inconclusivo: Q10355892.
+- Cruzamento inconclusivo: Q10355897.
+- Cruzamento inconclusivo: Q10356000.
+- Cruzamento inconclusivo: Q10356133.
+- Cruzamento inconclusivo: Q10359575.
+- Cruzamento inconclusivo: Q10359988.
+- Cruzamento inconclusivo: Q10361525.
+- Cruzamento inconclusivo: Q10363578.
+- Cruzamento inconclusivo: Q10364212.
+- Cruzamento inconclusivo: Q10364689.
+- Cruzamento inconclusivo: Q10365041.
+- Cruzamento inconclusivo: Q10369009.
+- Cruzamento inconclusivo: Q10369018.
+- Cruzamento inconclusivo: Q10369829.
+- Cruzamento inconclusivo: Q10369836.
+- Cruzamento inconclusivo: Q10370113.
+- Cruzamento inconclusivo: Q10370849.
+- Cruzamento inconclusivo: Q10371663.
+- Cruzamento inconclusivo: Q10371740.
+- Cruzamento inconclusivo: Q10373295.
+- Cruzamento inconclusivo: Q10373316.
+- Cruzamento inconclusivo: Q10373336.
+- Cruzamento inconclusivo: Q10373341.
+- Cruzamento inconclusivo: Q10374122.
+- Cruzamento inconclusivo: Q10374863.
+- Cruzamento inconclusivo: Q10375245.
+- Cruzamento inconclusivo: Q10377747.
+- Cruzamento inconclusivo: Q10380727.
+- Cruzamento inconclusivo: Q10382217.
+- Cruzamento inconclusivo: Q10382663.
+- Cruzamento inconclusivo: Q10382890.
+- Cruzamento inconclusivo: Q10383278.
+- Cruzamento inconclusivo: Q10383844.
+- Cruzamento inconclusivo: Q10385202.
+- Cruzamento inconclusivo: Q10385400.
+- Cruzamento inconclusivo: Q10385787.
+- Cruzamento inconclusivo: Q10387278.
+- Cruzamento inconclusivo: Q10387303.
+- Cruzamento inconclusivo: Q10387304.
+- Cruzamento inconclusivo: Q10387305.
+- Cruzamento inconclusivo: Q10387330.
+- Cruzamento inconclusivo: Q10387331.
+- Cruzamento inconclusivo: Q10387332.
+- Cruzamento inconclusivo: Q10387418.
+- Cruzamento inconclusivo: Q10387421.
+- Cruzamento inconclusivo: Q10387437.
+- Cruzamento inconclusivo: Q10387453.
+- Cruzamento inconclusivo: Q10388570.
+- Cruzamento inconclusivo: Q10388675.
+- Cruzamento inconclusivo: Q10389557.
+- Cruzamento inconclusivo: Q10390440.
+- Cruzamento inconclusivo: Q10390448.
+- Cruzamento inconclusivo: Q10391601.
+- Cruzamento inconclusivo: Q10391790.
+- Cruzamento inconclusivo: Q10392190.
+- Cruzamento inconclusivo: Q10392489.
+- Cruzamento inconclusivo: Q10392556.
+- Cruzamento inconclusivo: Q10394435.
+- Cruzamento inconclusivo: Q10394445.
+- Cruzamento inconclusivo: Q10395708.
+- Cruzamento inconclusivo: Q10396032.
+- Cruzamento inconclusivo: Q10396103.
+- Cruzamento inconclusivo: Q10396211.
+- Cruzamento inconclusivo: Q10396492.
+- Cruzamento inconclusivo: Q10396508.
+- Cruzamento inconclusivo: Q104626509.
+- Cruzamento inconclusivo: Q104902864.
+- Cruzamento inconclusivo: Q1054036.
+- Cruzamento inconclusivo: Q105527943.
+- Cruzamento inconclusivo: Q105673088.
+- Cruzamento inconclusivo: Q105999387.
+- Cruzamento inconclusivo: Q106321036.
+- Cruzamento inconclusivo: Q106459275.
+- Cruzamento inconclusivo: Q106459507.
+- Cruzamento inconclusivo: Q106542241.
+- Cruzamento inconclusivo: Q106542243.
+- Cruzamento inconclusivo: Q106542251.
+- Cruzamento inconclusivo: Q106543390.
+- Cruzamento inconclusivo: Q106543692.
+- Cruzamento inconclusivo: Q106543731.
+- Cruzamento inconclusivo: Q106543801.
+- Cruzamento inconclusivo: Q106544876.
+- Cruzamento inconclusivo: Q106546709.
+- Cruzamento inconclusivo: Q106546771.
+- Cruzamento inconclusivo: Q106546863.
+- Cruzamento inconclusivo: Q106546955.
+- Cruzamento inconclusivo: Q106547017.
+- Cruzamento inconclusivo: Q106547035.
+- Cruzamento inconclusivo: Q106547102.
+- Cruzamento inconclusivo: Q106547839.
+- Cruzamento inconclusivo: Q106548112.
+- Cruzamento inconclusivo: Q106548207.
+- Cruzamento inconclusivo: Q106562397.
+- Cruzamento inconclusivo: Q106646803.
+- Cruzamento inconclusivo: Q106710137.
+- Cruzamento inconclusivo: Q106718770.
+- Cruzamento inconclusivo: Q106816815.
+- Cruzamento inconclusivo: Q106902587.
+- Cruzamento inconclusivo: Q106947319.
+- Cruzamento inconclusivo: Q106947334.
+- Cruzamento inconclusivo: Q107145728.
+- Cruzamento inconclusivo: Q107177506.
+- Cruzamento inconclusivo: Q107187791.
+- Cruzamento inconclusivo: Q107244234.
+- Cruzamento inconclusivo: Q107299910.
+- Cruzamento inconclusivo: Q107305652.
+- Cruzamento inconclusivo: Q107344698.
+- Cruzamento inconclusivo: Q107363544.
+- Cruzamento inconclusivo: Q107378718.
+- Cruzamento inconclusivo: Q107378722.
+- Cruzamento inconclusivo: Q107402098.
+- Cruzamento inconclusivo: Q107428855.
+- Cruzamento inconclusivo: Q107585691.
+- Cruzamento inconclusivo: Q108044502.
+- Cruzamento inconclusivo: Q108088079.
+- Cruzamento inconclusivo: Q108124284.
+- Cruzamento inconclusivo: Q108132903.
+- Cruzamento inconclusivo: Q108180219.
+- Cruzamento inconclusivo: Q108305470.
+- Cruzamento inconclusivo: Q108372078.
+- Cruzamento inconclusivo: Q108429219.
+- Cruzamento inconclusivo: Q108447783.
+- Cruzamento inconclusivo: Q108622486.
+- Cruzamento inconclusivo: Q108696974.
+- Cruzamento inconclusivo: Q108750034.
+- Cruzamento inconclusivo: Q108843354.
+- Cruzamento inconclusivo: Q108865123.
+- Cruzamento inconclusivo: Q108934436.
+- Cruzamento inconclusivo: Q109255828.
+- Cruzamento inconclusivo: Q109255832.
+- Cruzamento inconclusivo: Q109354694.
+- Cruzamento inconclusivo: Q109374474.
+- Cruzamento inconclusivo: Q109381955.
+- Cruzamento inconclusivo: Q109564252.
+- Cruzamento inconclusivo: Q109564272.
+- Cruzamento inconclusivo: Q109905647.
+- Cruzamento inconclusivo: Q109942216.
+- Cruzamento inconclusivo: Q110111433.
+- Cruzamento inconclusivo: Q110111546.
+- Cruzamento inconclusivo: Q110309830.
+- Cruzamento inconclusivo: Q110315452.
+- Cruzamento inconclusivo: Q110339759.
+- Cruzamento inconclusivo: Q110339762.
+- Cruzamento inconclusivo: Q110339771.
+- Cruzamento inconclusivo: Q110407376.
+- Cruzamento inconclusivo: Q110407701.
+- Cruzamento inconclusivo: Q110417987.
+- Cruzamento inconclusivo: Q110515091.
+- Cruzamento inconclusivo: Q110548581.
+- Cruzamento inconclusivo: Q110628046.
+- Cruzamento inconclusivo: Q110634248.
+- Cruzamento inconclusivo: Q110644281.
+- Cruzamento inconclusivo: Q110677965.
+- Cruzamento inconclusivo: Q110733005.
+- Cruzamento inconclusivo: Q110800992.
+- Cruzamento inconclusivo: Q110828342.
+- Cruzamento inconclusivo: Q110888217.
+- Cruzamento inconclusivo: Q110888219.
+- Cruzamento inconclusivo: Q110888220.
+- Cruzamento inconclusivo: Q110888225.
+- Cruzamento inconclusivo: Q110946268.
+- Cruzamento inconclusivo: Q111240244.
+- Cruzamento inconclusivo: Q111273930.
+- Cruzamento inconclusivo: Q111383054.
+- Cruzamento inconclusivo: Q111418465.
+- Cruzamento inconclusivo: Q111418466.
+- Cruzamento inconclusivo: Q111418467.
+- Cruzamento inconclusivo: Q111836507.
+- Cruzamento inconclusivo: Q112073132.
+- Cruzamento inconclusivo: Q112191495.
+- Cruzamento inconclusivo: Q112320935.
+- Cruzamento inconclusivo: Q112755941.
+- Cruzamento inconclusivo: Q112841642.
+- Cruzamento inconclusivo: Q112972291.
+- Cruzamento inconclusivo: Q113289701.
+- Cruzamento inconclusivo: Q113324528.
+- Cruzamento inconclusivo: Q113441021.
+- Cruzamento inconclusivo: Q113454339.
+- Cruzamento inconclusivo: Q113500367.
+- Cruzamento inconclusivo: Q113509882.
+- Cruzamento inconclusivo: Q113556811.
+- Cruzamento inconclusivo: Q113556815.
+- Cruzamento inconclusivo: Q113556818.
+- Cruzamento inconclusivo: Q113556952.
+- Cruzamento inconclusivo: Q113714466.
+- Cruzamento inconclusivo: Q113762801.
+- Cruzamento inconclusivo: Q113976754.
+- Cruzamento inconclusivo: Q113976755.
+- Cruzamento inconclusivo: Q113976757.
+- Cruzamento inconclusivo: Q113976760.
+- Cruzamento inconclusivo: Q114067890.
+- Cruzamento inconclusivo: Q114151535.
+- Cruzamento inconclusivo: Q114496705.
+- Cruzamento inconclusivo: Q115815781.
+- Cruzamento inconclusivo: Q115841754.
+- Cruzamento inconclusivo: Q115926947.
+- Cruzamento inconclusivo: Q115962023.
+- Cruzamento inconclusivo: Q116008016.
+- Cruzamento inconclusivo: Q116189465.
+- Cruzamento inconclusivo: Q116638601.
+- Cruzamento inconclusivo: Q116694047.
+- Cruzamento inconclusivo: Q116778948.
+- Cruzamento inconclusivo: Q116778953.
+- Cruzamento inconclusivo: Q116778955.
+- Cruzamento inconclusivo: Q116821271.
+- Cruzamento inconclusivo: Q1169080.
+- Cruzamento inconclusivo: Q117006959.
+- Cruzamento inconclusivo: Q117274032.
+- Cruzamento inconclusivo: Q117274052.
+- Cruzamento inconclusivo: Q117286855.
+- Cruzamento inconclusivo: Q117313205.
+- Cruzamento inconclusivo: Q117423237.
+- Cruzamento inconclusivo: Q118466135.
+- Cruzamento inconclusivo: Q118926816.
+- Cruzamento inconclusivo: Q118970364.
+- Cruzamento inconclusivo: Q119076464.
+- Cruzamento inconclusivo: Q119134088.
+- Cruzamento inconclusivo: Q119206874.
+- Cruzamento inconclusivo: Q119377474.
+- Cruzamento inconclusivo: Q119411074.
+- Cruzamento inconclusivo: Q119439843.
+- Cruzamento inconclusivo: Q119960968.
+- Cruzamento inconclusivo: Q120336661.
+- Cruzamento inconclusivo: Q120336798.
+- Cruzamento inconclusivo: Q120493273.
+- Cruzamento inconclusivo: Q120577820.
+- Cruzamento inconclusivo: Q120577823.
+- Cruzamento inconclusivo: Q120577826.
+- Cruzamento inconclusivo: Q120695224.
+- Cruzamento inconclusivo: Q120695974.
+- Cruzamento inconclusivo: Q120983622.
+- Cruzamento inconclusivo: Q121028375.
+- Cruzamento inconclusivo: Q121161339.
+- Cruzamento inconclusivo: Q121239784.
+- Cruzamento inconclusivo: Q121792074.
+- Cruzamento inconclusivo: Q1219329.
+- Cruzamento inconclusivo: Q122109558.
+- Cruzamento inconclusivo: Q122149456.
+- Cruzamento inconclusivo: Q122311644.
+- Cruzamento inconclusivo: Q122691704.
+- Cruzamento inconclusivo: Q123110554.
+- Cruzamento inconclusivo: Q123144487.
+- Cruzamento inconclusivo: Q123472256.
+- Cruzamento inconclusivo: Q123575790.
+- Cruzamento inconclusivo: Q123575795.
+- Cruzamento inconclusivo: Q123738437.
+- Cruzamento inconclusivo: Q123745351.
+- Cruzamento inconclusivo: Q123754643.
+- Cruzamento inconclusivo: Q123856108.
+- Cruzamento inconclusivo: Q124262351.
+- Cruzamento inconclusivo: Q124262354.
+- Cruzamento inconclusivo: Q124262357.
+- Cruzamento inconclusivo: Q124351048.
+- Cruzamento inconclusivo: Q124382716.
+- Cruzamento inconclusivo: Q124883109.
+- Cruzamento inconclusivo: Q124957515.
+- Cruzamento inconclusivo: Q125175031.
+- Cruzamento inconclusivo: Q125993798.
+- Cruzamento inconclusivo: Q128304732.
+- Cruzamento inconclusivo: Q128598480.
+- Cruzamento inconclusivo: Q128648350.
+- Cruzamento inconclusivo: Q128872268.
+- Cruzamento inconclusivo: Q129108397.
+- Cruzamento inconclusivo: Q130421430.
+- Cruzamento inconclusivo: Q130461660.
+- Cruzamento inconclusivo: Q130642108.
+- Cruzamento inconclusivo: Q130642110.
+- Cruzamento inconclusivo: Q130642111.
+- Cruzamento inconclusivo: Q130642115.
+- Cruzamento inconclusivo: Q130642116.
+- Cruzamento inconclusivo: Q130642119.
+- Cruzamento inconclusivo: Q131010736.
+- Cruzamento inconclusivo: Q131296790.
+- Cruzamento inconclusivo: Q131341681.
+- Cruzamento inconclusivo: Q131416400.
+- Cruzamento inconclusivo: Q131429789.
+- Cruzamento inconclusivo: Q131431385.
+- Cruzamento inconclusivo: Q131460340.
+- Cruzamento inconclusivo: Q131689329.
+- Cruzamento inconclusivo: Q131764699.
+- Cruzamento inconclusivo: Q131823648.
+- Cruzamento inconclusivo: Q131840191.
+- Cruzamento inconclusivo: Q132063588.
+- Cruzamento inconclusivo: Q132531438.
+- Cruzamento inconclusivo: Q132531442.
+- Cruzamento inconclusivo: Q132753537.
+- Cruzamento inconclusivo: Q132778669.
+- Cruzamento inconclusivo: Q133462554.
+- Cruzamento inconclusivo: Q133540957.
+- Cruzamento inconclusivo: Q133626939.
+- Cruzamento inconclusivo: Q133626949.
+- Cruzamento inconclusivo: Q133866107.
+- Cruzamento inconclusivo: Q133980570.
+- Cruzamento inconclusivo: Q134246490.
+- Cruzamento inconclusivo: Q134302682.
+- Cruzamento inconclusivo: Q134620711.
+- Cruzamento inconclusivo: Q134721457.
+- Cruzamento inconclusivo: Q13475510.
+- Cruzamento inconclusivo: Q135401.
+- Cruzamento inconclusivo: Q136139119.
+- Cruzamento inconclusivo: Q136475579.
+- Cruzamento inconclusivo: Q136523636.
+- Cruzamento inconclusivo: Q136650449.
+- Cruzamento inconclusivo: Q136686593.
+- Cruzamento inconclusivo: Q137703.
+- Cruzamento inconclusivo: Q137752211.
+- Cruzamento inconclusivo: Q137803700.
+- Cruzamento inconclusivo: Q137810408.
+- Cruzamento inconclusivo: Q137886911.
+- Cruzamento inconclusivo: Q138576947.
+- Cruzamento inconclusivo: Q138793789.
+- Cruzamento inconclusivo: Q138861105.
+- Cruzamento inconclusivo: Q139223081.
+- Cruzamento inconclusivo: Q139501554.
+- Cruzamento inconclusivo: Q139667385.
+- Cruzamento inconclusivo: Q139755812.
+- Cruzamento inconclusivo: Q139996122.
+- Cruzamento inconclusivo: Q140078860.
+- Cruzamento inconclusivo: Q140173463.
+- Cruzamento inconclusivo: Q140180606.
+- Cruzamento inconclusivo: Q140319546.
+- Cruzamento inconclusivo: Q140488861.
+- Cruzamento inconclusivo: Q140500400.
+- Cruzamento inconclusivo: Q140676537.
+- Cruzamento inconclusivo: Q140820606.
+- Cruzamento inconclusivo: Q141108482.
+- Cruzamento inconclusivo: Q141256275.
+- Cruzamento inconclusivo: Q141452471.
+- Cruzamento inconclusivo: Q141951365.
+- Cruzamento inconclusivo: Q141959055.
+- Cruzamento inconclusivo: Q141962947.
+- Cruzamento inconclusivo: Q142116430.
+- Cruzamento inconclusivo: Q142290865.
+- Cruzamento inconclusivo: Q14332398.
+- Cruzamento inconclusivo: Q14552003.
+- Cruzamento inconclusivo: Q14623630.
+- Cruzamento inconclusivo: Q14783869.
+- Cruzamento inconclusivo: Q15042128.
+- Cruzamento inconclusivo: Q15052297.
+- Cruzamento inconclusivo: Q15052312.
+- Cruzamento inconclusivo: Q15052331.
+- Cruzamento inconclusivo: Q15062988.
+- Cruzamento inconclusivo: Q15198789.
+- Cruzamento inconclusivo: Q1551080.
+- Cruzamento inconclusivo: Q15530999.
+- Cruzamento inconclusivo: Q15858284.
+- Cruzamento inconclusivo: Q15927316.
+- Cruzamento inconclusivo: Q15927905.
+- Cruzamento inconclusivo: Q15927938.
+- Cruzamento inconclusivo: Q1609621.
+- Cruzamento inconclusivo: Q16142008.
+- Cruzamento inconclusivo: Q16142402.
+- Cruzamento inconclusivo: Q16143017.
+- Cruzamento inconclusivo: Q16143667.
+- Cruzamento inconclusivo: Q16143838.
+- Cruzamento inconclusivo: Q16246692.
+- Cruzamento inconclusivo: Q16280703.
+- Cruzamento inconclusivo: Q1630404.
+- Cruzamento inconclusivo: Q16484192.
+- Cruzamento inconclusivo: Q16486688.
+- Cruzamento inconclusivo: Q16487896.
+- Cruzamento inconclusivo: Q16488513.
+- Cruzamento inconclusivo: Q16489227.
+- Cruzamento inconclusivo: Q16489378.
+- Cruzamento inconclusivo: Q16489684.
+- Cruzamento inconclusivo: Q16493430.
+- Cruzamento inconclusivo: Q16493558.
+- Cruzamento inconclusivo: Q16494770.
+- Cruzamento inconclusivo: Q16495056.
+- Cruzamento inconclusivo: Q16495144.
+- Cruzamento inconclusivo: Q16495146.
+- Cruzamento inconclusivo: Q16497160.
+- Cruzamento inconclusivo: Q16501717.
+- Cruzamento inconclusivo: Q16501928.
+- Cruzamento inconclusivo: Q16699004.
+- Cruzamento inconclusivo: Q16855417.
+- Cruzamento inconclusivo: Q16858903.
+- Cruzamento inconclusivo: Q16950635.
+- Cruzamento inconclusivo: Q16951440.
+- Cruzamento inconclusivo: Q17001792.
+- Cruzamento inconclusivo: Q17052629.
+- Cruzamento inconclusivo: Q17053401.
+- Cruzamento inconclusivo: Q17053747.
+- Cruzamento inconclusivo: Q17055259.
+- Cruzamento inconclusivo: Q17081606.
+- Cruzamento inconclusivo: Q17081759.
+- Cruzamento inconclusivo: Q17081776.
+- Cruzamento inconclusivo: Q1709746.
+- Cruzamento inconclusivo: Q17168611.
+- Cruzamento inconclusivo: Q17168613.
+- Cruzamento inconclusivo: Q17168622.
+- Cruzamento inconclusivo: Q17168629.
+- Cruzamento inconclusivo: Q17168633.
+- Cruzamento inconclusivo: Q17168672.
+- Cruzamento inconclusivo: Q17168678.
+- Cruzamento inconclusivo: Q17168684.
+- Cruzamento inconclusivo: Q17168687.
+- Cruzamento inconclusivo: Q17168736.
+- Cruzamento inconclusivo: Q17168740.
+- Cruzamento inconclusivo: Q17168744.
+- Cruzamento inconclusivo: Q17168747.
+- Cruzamento inconclusivo: Q17168761.
+- Cruzamento inconclusivo: Q17168763.
+- Cruzamento inconclusivo: Q17168774.
+- Cruzamento inconclusivo: Q17168793.
+- Cruzamento inconclusivo: Q17168832.
+- Cruzamento inconclusivo: Q17168845.
+- Cruzamento inconclusivo: Q17168847.
+- Cruzamento inconclusivo: Q17168854.
+- Cruzamento inconclusivo: Q17168884.
+- Cruzamento inconclusivo: Q17168929.
+- Cruzamento inconclusivo: Q17168967.
+- Cruzamento inconclusivo: Q17168971.
+- Cruzamento inconclusivo: Q17168994.
+- Cruzamento inconclusivo: Q17169016.
+- Cruzamento inconclusivo: Q18244319.
+- Cruzamento inconclusivo: Q18276891.
+- Cruzamento inconclusivo: Q18467331.
+- Cruzamento inconclusivo: Q18469748.
+- Cruzamento inconclusivo: Q18469785.
+- Cruzamento inconclusivo: Q18470145.
+- Cruzamento inconclusivo: Q18470435.
+- Cruzamento inconclusivo: Q18470918.
+- Cruzamento inconclusivo: Q18471110.
+- Cruzamento inconclusivo: Q18475653.
+- Cruzamento inconclusivo: Q18476385.
+- Cruzamento inconclusivo: Q18478892.
+- Cruzamento inconclusivo: Q18478900.
+- Cruzamento inconclusivo: Q18479038.
+- Cruzamento inconclusivo: Q18479071.
+- Cruzamento inconclusivo: Q18479117.
+- Cruzamento inconclusivo: Q18479631.
+- Cruzamento inconclusivo: Q18480065.
+- Cruzamento inconclusivo: Q18483198.
+- Cruzamento inconclusivo: Q18703886.
+- Cruzamento inconclusivo: Q19427614.
+- Cruzamento inconclusivo: Q19427620.
+- Cruzamento inconclusivo: Q19427622.
+- Cruzamento inconclusivo: Q19570736.
+- Cruzamento inconclusivo: Q19999493.
+- Cruzamento inconclusivo: Q19999504.
+- Cruzamento inconclusivo: Q19999511.
+- Cruzamento inconclusivo: Q19999560.
+- Cruzamento inconclusivo: Q19999601.
+- Cruzamento inconclusivo: Q19999606.
+- Cruzamento inconclusivo: Q19999701.
+- Cruzamento inconclusivo: Q19999913.
+- Cruzamento inconclusivo: Q20004471.
+- Cruzamento inconclusivo: Q20045721.
+- Cruzamento inconclusivo: Q20048472.
+- Cruzamento inconclusivo: Q20055698.
+- Cruzamento inconclusivo: Q20061610.
+- Cruzamento inconclusivo: Q20856984.
+- Cruzamento inconclusivo: Q2086595.
+- Cruzamento inconclusivo: Q2116986.
+- Cruzamento inconclusivo: Q21999957.
+- Cruzamento inconclusivo: Q22000027.
+- Cruzamento inconclusivo: Q22000067.
+- Cruzamento inconclusivo: Q22000095.
+- Cruzamento inconclusivo: Q22000102.
+- Cruzamento inconclusivo: Q22000112.
+- Cruzamento inconclusivo: Q22000130.
+- Cruzamento inconclusivo: Q22000152.
+- Cruzamento inconclusivo: Q22000169.
+- Cruzamento inconclusivo: Q22000180.
+- Cruzamento inconclusivo: Q22000197.
+- Cruzamento inconclusivo: Q22000215.
+- Cruzamento inconclusivo: Q22000246.
+- Cruzamento inconclusivo: Q22000257.
+- Cruzamento inconclusivo: Q22000287.
+- Cruzamento inconclusivo: Q22000368.
+- Cruzamento inconclusivo: Q22000383.
+- Cruzamento inconclusivo: Q22000423.
+- Cruzamento inconclusivo: Q22000431.
+- Cruzamento inconclusivo: Q2200689.
+- Cruzamento inconclusivo: Q22905675.
+- Cruzamento inconclusivo: Q23709810.
+- Cruzamento inconclusivo: Q23709820.
+- Cruzamento inconclusivo: Q23709823.
+- Cruzamento inconclusivo: Q23817424.
+- Cruzamento inconclusivo: Q23817426.
+- Cruzamento inconclusivo: Q23833608.
+- Cruzamento inconclusivo: Q23899087.
+- Cruzamento inconclusivo: Q23899097.
+- Cruzamento inconclusivo: Q23899099.
+- Cruzamento inconclusivo: Q23899109.
+- Cruzamento inconclusivo: Q23899115.
+- Cruzamento inconclusivo: Q23999673.
+- Cruzamento inconclusivo: Q23999753.
+- Cruzamento inconclusivo: Q2456024.
+- Cruzamento inconclusivo: Q24787997.
+- Cruzamento inconclusivo: Q25255943.
+- Cruzamento inconclusivo: Q25336860.
+- Cruzamento inconclusivo: Q25336864.
+- Cruzamento inconclusivo: Q25336868.
+- Cruzamento inconclusivo: Q25336871.
+- Cruzamento inconclusivo: Q25336872.
+- Cruzamento inconclusivo: Q25336873.
+- Cruzamento inconclusivo: Q25418947.
+- Cruzamento inconclusivo: Q25429523.
+- Cruzamento inconclusivo: Q25440993.
+- Cruzamento inconclusivo: Q25441099.
+- Cruzamento inconclusivo: Q26720508.
+- Cruzamento inconclusivo: Q26883695.
+- Cruzamento inconclusivo: Q2698127.
+- Cruzamento inconclusivo: Q27117295.
+- Cruzamento inconclusivo: Q27134021.
+- Cruzamento inconclusivo: Q27590120.
+- Cruzamento inconclusivo: Q27703354.
+- Cruzamento inconclusivo: Q27703368.
+- Cruzamento inconclusivo: Q27703381.
+- Cruzamento inconclusivo: Q27703437.
+- Cruzamento inconclusivo: Q27703587.
+- Cruzamento inconclusivo: Q27909946.
+- Cruzamento inconclusivo: Q27915259.
+- Cruzamento inconclusivo: Q27996392.
+- Cruzamento inconclusivo: Q27996398.
+- Cruzamento inconclusivo: Q27996402.
+- Cruzamento inconclusivo: Q27996403.
+- Cruzamento inconclusivo: Q28211219.
+- Cruzamento inconclusivo: Q282761.
+- Cruzamento inconclusivo: Q28677172.
+- Cruzamento inconclusivo: Q28677190.
+- Cruzamento inconclusivo: Q28678053.
+- Cruzamento inconclusivo: Q28678299.
+- Cruzamento inconclusivo: Q28678515.
+- Cruzamento inconclusivo: Q28678997.
+- Cruzamento inconclusivo: Q28679030.
+- Cruzamento inconclusivo: Q28679695.
+- Cruzamento inconclusivo: Q28679718.
+- Cruzamento inconclusivo: Q28679739.
+- Cruzamento inconclusivo: Q28680072.
+- Cruzamento inconclusivo: Q28680074.
+- Cruzamento inconclusivo: Q28680214.
+- Cruzamento inconclusivo: Q28680939.
+- Cruzamento inconclusivo: Q28680943.
+- Cruzamento inconclusivo: Q28771647.
+- Cruzamento inconclusivo: Q2879831.
+- Cruzamento inconclusivo: Q28803031.
+- Cruzamento inconclusivo: Q2963408.
+- Cruzamento inconclusivo: Q3023628.
+- Cruzamento inconclusivo: Q30927222.
+- Cruzamento inconclusivo: Q30927788.
+- Cruzamento inconclusivo: Q30927827.
+- Cruzamento inconclusivo: Q30928255.
+- Cruzamento inconclusivo: Q30928260.
+- Cruzamento inconclusivo: Q30928270.
+- Cruzamento inconclusivo: Q30929188.
+- Cruzamento inconclusivo: Q30930182.
+- Cruzamento inconclusivo: Q30935487.
+- Cruzamento inconclusivo: Q30935760.
+- Cruzamento inconclusivo: Q30936573.
+- Cruzamento inconclusivo: Q30938452.
+- Cruzamento inconclusivo: Q30938993.
+- Cruzamento inconclusivo: Q30939155.
+- Cruzamento inconclusivo: Q30939403.
+- Cruzamento inconclusivo: Q3151581.
+- Cruzamento inconclusivo: Q3175919.
+- Cruzamento inconclusivo: Q3281276.
+- Cruzamento inconclusivo: Q3281295.
+- Cruzamento inconclusivo: Q3282734.
+- Cruzamento inconclusivo: Q3282983.
+- Cruzamento inconclusivo: Q3283192.
+- Cruzamento inconclusivo: Q3283322.
+- Cruzamento inconclusivo: Q3283344.
+- Cruzamento inconclusivo: Q3283430.
+- Cruzamento inconclusivo: Q3284552.
+- Cruzamento inconclusivo: Q3347771.
+- Cruzamento inconclusivo: Q34359202.
+- Cruzamento inconclusivo: Q3470691.
+- Cruzamento inconclusivo: Q3490852.
+- Cruzamento inconclusivo: Q3509813.
+- Cruzamento inconclusivo: Q3563548.
+- Cruzamento inconclusivo: Q41446327.
+- Cruzamento inconclusivo: Q42048266.
+- Cruzamento inconclusivo: Q42048276.
+- Cruzamento inconclusivo: Q42048289.
+- Cruzamento inconclusivo: Q42048304.
+- Cruzamento inconclusivo: Q4313945.
+- Cruzamento inconclusivo: Q43303060.
+- Cruzamento inconclusivo: Q43303072.
+- Cruzamento inconclusivo: Q43303114.
+- Cruzamento inconclusivo: Q43303122.
+- Cruzamento inconclusivo: Q43303125.
+- Cruzamento inconclusivo: Q43303138.
+- Cruzamento inconclusivo: Q43303141.
+- Cruzamento inconclusivo: Q4356286.
+- Cruzamento inconclusivo: Q4414346.
+- Cruzamento inconclusivo: Q4503130.
+- Cruzamento inconclusivo: Q47087351.
+- Cruzamento inconclusivo: Q4733939.
+- Cruzamento inconclusivo: Q4740871.
+- Cruzamento inconclusivo: Q4759798.
+- Cruzamento inconclusivo: Q4777645.
+- Cruzamento inconclusivo: Q4808366.
+- Cruzamento inconclusivo: Q4846388.
+- Cruzamento inconclusivo: Q48855922.
+- Cruzamento inconclusivo: Q48856141.
+- Cruzamento inconclusivo: Q48862028.
+- Cruzamento inconclusivo: Q48866699.
+- Cruzamento inconclusivo: Q48877109.
+- Cruzamento inconclusivo: Q48877381.
+- Cruzamento inconclusivo: Q48877808.
+- Cruzamento inconclusivo: Q48878655.
+- Cruzamento inconclusivo: Q48878660.
+- Cruzamento inconclusivo: Q48879271.
+- Cruzamento inconclusivo: Q48879272.
+- Cruzamento inconclusivo: Q48879311.
+- Cruzamento inconclusivo: Q48879463.
+- Cruzamento inconclusivo: Q48884334.
+- Cruzamento inconclusivo: Q4899234.
+- Cruzamento inconclusivo: Q4958370.
+- Cruzamento inconclusivo: Q50192217.
+- Cruzamento inconclusivo: Q5037683.
+- Cruzamento inconclusivo: Q5043525.
+- Cruzamento inconclusivo: Q5048354.
+- Cruzamento inconclusivo: Q5055536.
+- Cruzamento inconclusivo: Q5096454.
+- Cruzamento inconclusivo: Q51220845.
+- Cruzamento inconclusivo: Q5123703.
+- Cruzamento inconclusivo: Q5148117.
+- Cruzamento inconclusivo: Q5155127.
+- Cruzamento inconclusivo: Q51686327.
+- Cruzamento inconclusivo: Q51882649.
+- Cruzamento inconclusivo: Q51882761.
+- Cruzamento inconclusivo: Q51882764.
+- Cruzamento inconclusivo: Q51882899.
+- Cruzamento inconclusivo: Q51882903.
+- Cruzamento inconclusivo: Q51882905.
+- Cruzamento inconclusivo: Q51882919.
+- Cruzamento inconclusivo: Q51882971.
+- Cruzamento inconclusivo: Q51882983.
+- Cruzamento inconclusivo: Q5316807.
+- Cruzamento inconclusivo: Q5468276.
+- Cruzamento inconclusivo: Q5474270.
+- Cruzamento inconclusivo: Q55606659.
+- Cruzamento inconclusivo: Q55613929.
+- Cruzamento inconclusivo: Q55624093.
+- Cruzamento inconclusivo: Q55739343.
+- Cruzamento inconclusivo: Q55739783.
+- Cruzamento inconclusivo: Q56346529.
+- Cruzamento inconclusivo: Q56347224.
+- Cruzamento inconclusivo: Q56347310.
+- Cruzamento inconclusivo: Q56347535.
+- Cruzamento inconclusivo: Q56347871.
+- Cruzamento inconclusivo: Q56348944.
+- Cruzamento inconclusivo: Q56351247.
+- Cruzamento inconclusivo: Q56351309.
+- Cruzamento inconclusivo: Q56351452.
+- Cruzamento inconclusivo: Q56354779.
+- Cruzamento inconclusivo: Q56354799.
+- Cruzamento inconclusivo: Q56355447.
+- Cruzamento inconclusivo: Q5692149.
+- Cruzamento inconclusivo: Q57136376.
+- Cruzamento inconclusivo: Q57448138.
+- Cruzamento inconclusivo: Q57959131.
+- Cruzamento inconclusivo: Q5871218.
+- Cruzamento inconclusivo: Q5918531.
+- Cruzamento inconclusivo: Q59511850.
+- Cruzamento inconclusivo: Q60734345.
+- Cruzamento inconclusivo: Q60854314.
+- Cruzamento inconclusivo: Q60999558.
+- Cruzamento inconclusivo: Q60999955.
+- Cruzamento inconclusivo: Q60999992.
+- Cruzamento inconclusivo: Q61002287.
+- Cruzamento inconclusivo: Q61002708.
+- Cruzamento inconclusivo: Q6121907.
+- Cruzamento inconclusivo: Q61642176.
+- Cruzamento inconclusivo: Q61642189.
+- Cruzamento inconclusivo: Q61723885.
+- Cruzamento inconclusivo: Q63246555.
+- Cruzamento inconclusivo: Q63930000.
+- Cruzamento inconclusivo: Q6407395.
+- Cruzamento inconclusivo: Q64436622.
+- Cruzamento inconclusivo: Q64504946.
+- Cruzamento inconclusivo: Q6468915.
+- Cruzamento inconclusivo: Q6502807.
+- Cruzamento inconclusivo: Q65164233.
+- Cruzamento inconclusivo: Q65167763.
+- Cruzamento inconclusivo: Q65168154.
+- Cruzamento inconclusivo: Q65171110.
+- Cruzamento inconclusivo: Q65171832.
+- Cruzamento inconclusivo: Q657731.
+- Cruzamento inconclusivo: Q657755.
+- Cruzamento inconclusivo: Q65807455.
+- Cruzamento inconclusivo: Q65937638.
+- Cruzamento inconclusivo: Q65961406.
+- Cruzamento inconclusivo: Q66823577.
+- Cruzamento inconclusivo: Q6702741.
+- Cruzamento inconclusivo: Q67603100.
+- Cruzamento inconclusivo: Q6833914.
+- Cruzamento inconclusivo: Q688570.
+- Cruzamento inconclusivo: Q69559290.
+- Cruzamento inconclusivo: Q7272008.
+- Cruzamento inconclusivo: Q7399047.
+- Cruzamento inconclusivo: Q7406708.
+- Cruzamento inconclusivo: Q7439765.
+- Cruzamento inconclusivo: Q7439769.
+- Cruzamento inconclusivo: Q7564433.
+- Cruzamento inconclusivo: Q7632510.
+- Cruzamento inconclusivo: Q7658807.
+- Cruzamento inconclusivo: Q77151.
+- Cruzamento inconclusivo: Q7740651.
+- Cruzamento inconclusivo: Q7749231.
+- Cruzamento inconclusivo: Q7754149.
+- Cruzamento inconclusivo: Q77889798.
+- Cruzamento inconclusivo: Q7810374.
+- Cruzamento inconclusivo: Q7908681.
+- Cruzamento inconclusivo: Q7927651.
+- Cruzamento inconclusivo: Q79483640.
+- Cruzamento inconclusivo: Q80684287.
+- Cruzamento inconclusivo: Q82835663.
+- Cruzamento inconclusivo: Q84022.
+- Cruzamento inconclusivo: Q85870878.
+- Cruzamento inconclusivo: Q85876105.
+- Cruzamento inconclusivo: Q85877969.
+- Cruzamento inconclusivo: Q86077676.
+- Cruzamento inconclusivo: Q86734872.
+- Cruzamento inconclusivo: Q86735424.
+- Cruzamento inconclusivo: Q86737132.
+- Cruzamento inconclusivo: Q86737974.
+- Cruzamento inconclusivo: Q86738322.
+- Cruzamento inconclusivo: Q86738725.
+- Cruzamento inconclusivo: Q8772804.
+- Cruzamento inconclusivo: Q9043789.
+- Cruzamento inconclusivo: Q92088386.
+- Cruzamento inconclusivo: Q9294457.
+- Cruzamento inconclusivo: Q94340665.
+- Cruzamento inconclusivo: Q95229286.
+- Cruzamento inconclusivo: Q95516426.
+- Cruzamento inconclusivo: Q9556253.
+- Cruzamento inconclusivo: Q9556517.
+- Cruzamento inconclusivo: Q9556752.
+- Cruzamento inconclusivo: Q9556937.
+- Cruzamento inconclusivo: Q9556970.
+- Cruzamento inconclusivo: Q9557019.
+- Cruzamento inconclusivo: Q9557215.
+- Cruzamento inconclusivo: Q9558481.
+- Cruzamento inconclusivo: Q9559397.
+- Cruzamento inconclusivo: Q9580080.
+- Cruzamento inconclusivo: Q9581315.
+- Cruzamento inconclusivo: Q9592837.
+- Cruzamento inconclusivo: Q9609317.
+- Cruzamento inconclusivo: Q9609822.
+- Cruzamento inconclusivo: Q96099761.
+- Cruzamento inconclusivo: Q96099763.
+- Cruzamento inconclusivo: Q96099764.
+- Cruzamento inconclusivo: Q96099765.
+- Cruzamento inconclusivo: Q96099766.
+- Cruzamento inconclusivo: Q96099768.
+- Cruzamento inconclusivo: Q96099770.
+- Cruzamento inconclusivo: Q96099771.
+- Cruzamento inconclusivo: Q96099772.
+- Cruzamento inconclusivo: Q9610968.
+- Cruzamento inconclusivo: Q9611120.
+- Cruzamento inconclusivo: Q9611876.
+- Cruzamento inconclusivo: Q9623539.
+- Cruzamento inconclusivo: Q9632380.
+- Cruzamento inconclusivo: Q9632446.
+- Cruzamento inconclusivo: Q9632670.
+- Cruzamento inconclusivo: Q9632688.
+- Cruzamento inconclusivo: Q9637165.
+- Cruzamento inconclusivo: Q9641810.
+- Cruzamento inconclusivo: Q9644029.
+- Cruzamento inconclusivo: Q9648676.
+- Cruzamento inconclusivo: Q9652774.
+- Cruzamento inconclusivo: Q9655679.
+- Cruzamento inconclusivo: Q9657461.
+- Cruzamento inconclusivo: Q9660043.
+- Cruzamento inconclusivo: Q9661411.
+- Cruzamento inconclusivo: Q9661472.
+- Cruzamento inconclusivo: Q9667051.
+- Cruzamento inconclusivo: Q9667928.
+- Cruzamento inconclusivo: Q9695176.
+- Cruzamento inconclusivo: Q9697579.
+- Cruzamento inconclusivo: Q9698204.
+- Cruzamento inconclusivo: Q97162066.
+- Cruzamento inconclusivo: Q97177083.
+- Cruzamento inconclusivo: Q97182995.
+- Cruzamento inconclusivo: Q97999774.
+- Cruzamento inconclusivo: Q9828634.
+- Ano ausente ou futuro: ancine:B0500378600000.
+- Ano ausente ou futuro: ancine:B0600572900000.
+- Direção ausente ou mascarada: ancine:B2100497300000.
+- Direção ausente ou mascarada: wikidata:Q10260750.
+- Direção ausente ou mascarada: wikidata:Q10261218.
+- Direção ausente ou mascarada: wikidata:Q10261223.
+- Direção ausente ou mascarada: wikidata:Q10267631.
+- Direção ausente ou mascarada: wikidata:Q10269119.
+- Direção ausente ou mascarada: wikidata:Q10270989.
+- Direção ausente ou mascarada: wikidata:Q10271198.
+- Direção ausente ou mascarada: wikidata:Q10277766.
+- Direção ausente ou mascarada: wikidata:Q10278325.
+- Direção ausente ou mascarada: wikidata:Q10280484.
+- Direção ausente ou mascarada: wikidata:Q10284439.
+- Direção ausente ou mascarada: wikidata:Q10288357.
+- Direção ausente ou mascarada: wikidata:Q10288384.
+- Direção ausente ou mascarada: wikidata:Q10289149.
+- Direção ausente ou mascarada: wikidata:Q10291299.
+- Direção ausente ou mascarada: wikidata:Q10292707.
+- Direção ausente ou mascarada: wikidata:Q10302355.
+- Direção ausente ou mascarada: wikidata:Q10304451.
+- Direção ausente ou mascarada: wikidata:Q10307919.
+- Direção ausente ou mascarada: wikidata:Q10314307.
+- Direção ausente ou mascarada: wikidata:Q10315023.
+- Direção ausente ou mascarada: wikidata:Q10316528.
+- Direção ausente ou mascarada: wikidata:Q10317913.
+- Ano ausente ou futuro: wikidata:Q10319898.
+- Direção ausente ou mascarada: wikidata:Q10319898.
+- Ano ausente ou futuro: wikidata:Q10322591.
+- Direção ausente ou mascarada: wikidata:Q10322591.
+- Direção ausente ou mascarada: wikidata:Q10323473.
+- Direção ausente ou mascarada: wikidata:Q10323474.
+- Direção ausente ou mascarada: wikidata:Q10326107.
+- Direção ausente ou mascarada: wikidata:Q10327464.
+- Direção ausente ou mascarada: wikidata:Q10328380.
+- Direção ausente ou mascarada: wikidata:Q10332714.
+- Direção ausente ou mascarada: wikidata:Q10336144.
+- Direção ausente ou mascarada: wikidata:Q10338375.
+- Direção ausente ou mascarada: wikidata:Q10338389.
+- Direção ausente ou mascarada: wikidata:Q10338411.
+- Direção ausente ou mascarada: wikidata:Q10338809.
+- Direção ausente ou mascarada: wikidata:Q10338826.
+- Direção ausente ou mascarada: wikidata:Q10338842.
+- Direção ausente ou mascarada: wikidata:Q10338939.
+- Direção ausente ou mascarada: wikidata:Q10338942.
+- Direção ausente ou mascarada: wikidata:Q10339112.
+- Direção ausente ou mascarada: wikidata:Q10339166.
+- Direção ausente ou mascarada: wikidata:Q10339179.
+- Direção ausente ou mascarada: wikidata:Q10339318.
+- Direção ausente ou mascarada: wikidata:Q10339360.
+- Direção ausente ou mascarada: wikidata:Q10339511.
+- Direção ausente ou mascarada: wikidata:Q10339557.
+- Direção ausente ou mascarada: wikidata:Q10339579.
+- Direção ausente ou mascarada: wikidata:Q10339605.
+- Direção ausente ou mascarada: wikidata:Q10339617.
+- Direção ausente ou mascarada: wikidata:Q10339662.
+- Direção ausente ou mascarada: wikidata:Q10339679.
+- Direção ausente ou mascarada: wikidata:Q10339739.
+- Direção ausente ou mascarada: wikidata:Q10339782.
+- Direção ausente ou mascarada: wikidata:Q10339817.
+- Direção ausente ou mascarada: wikidata:Q10339825.
+- Direção ausente ou mascarada: wikidata:Q10339977.
+- Direção ausente ou mascarada: wikidata:Q10341959.
+- Direção ausente ou mascarada: wikidata:Q10342022.
+- Direção ausente ou mascarada: wikidata:Q10342070.
+- Direção ausente ou mascarada: wikidata:Q10342076.
+- Direção ausente ou mascarada: wikidata:Q10342126.
+- Direção ausente ou mascarada: wikidata:Q10342595.
+- Direção ausente ou mascarada: wikidata:Q10346220.
+- Direção ausente ou mascarada: wikidata:Q10347120.
+- Direção ausente ou mascarada: wikidata:Q10348657.
+- Direção ausente ou mascarada: wikidata:Q10351660.
+- Direção ausente ou mascarada: wikidata:Q10355499.
+- Direção ausente ou mascarada: wikidata:Q10355992.
+- Direção ausente ou mascarada: wikidata:Q10358515.
+- Direção ausente ou mascarada: wikidata:Q10360052.
+- Ano ausente ou futuro: wikidata:Q10363309.
+- Direção ausente ou mascarada: wikidata:Q10363309.
+- Direção ausente ou mascarada: wikidata:Q10364687.
+- Direção ausente ou mascarada: wikidata:Q10370037.
+- Direção ausente ou mascarada: wikidata:Q10370844.
+- Direção ausente ou mascarada: wikidata:Q10376596.
+- Direção ausente ou mascarada: wikidata:Q10379134.
+- Direção ausente ou mascarada: wikidata:Q10379328.
+- Direção ausente ou mascarada: wikidata:Q10382937.
+- Direção ausente ou mascarada: wikidata:Q10384415.
+- Direção ausente ou mascarada: wikidata:Q10384459.
+- Direção ausente ou mascarada: wikidata:Q10385345.
+- Direção ausente ou mascarada: wikidata:Q10385370.
+- Direção ausente ou mascarada: wikidata:Q10385505.
+- Direção ausente ou mascarada: wikidata:Q10387395.
+- Direção ausente ou mascarada: wikidata:Q10390458.
+- Direção ausente ou mascarada: wikidata:Q10395532.
+- Direção ausente ou mascarada: wikidata:Q104832618.
+- Direção ausente ou mascarada: wikidata:Q106546589.
+- Direção ausente ou mascarada: wikidata:Q106546877.
+- Ano ausente ou futuro: wikidata:Q106646850.
+- Direção ausente ou mascarada: wikidata:Q106646850.
+- Ano ausente ou futuro: wikidata:Q107002900.
+- Direção ausente ou mascarada: wikidata:Q107002900.
+- Ano ausente ou futuro: wikidata:Q107145723.
+- Ano ausente ou futuro: wikidata:Q107526240.
+- Direção ausente ou mascarada: wikidata:Q107526240.
+- Direção ausente ou mascarada: wikidata:Q107696070.
+- Direção ausente ou mascarada: wikidata:Q107864045.
+- Ano ausente ou futuro: wikidata:Q108180248.
+- Direção ausente ou mascarada: wikidata:Q108180248.
+- Direção ausente ou mascarada: wikidata:Q108294646.
+- Ano ausente ou futuro: wikidata:Q108916393.
+- Direção ausente ou mascarada: wikidata:Q109564190.
+- Ano ausente ou futuro: wikidata:Q109564268.
+- Direção ausente ou mascarada: wikidata:Q109564268.
+- Ano ausente ou futuro: wikidata:Q109773296.
+- Direção ausente ou mascarada: wikidata:Q109773296.
+- Direção ausente ou mascarada: wikidata:Q109968802.
+- Ano ausente ou futuro: wikidata:Q110339757.
+- Direção ausente ou mascarada: wikidata:Q110339757.
+- Ano ausente ou futuro: wikidata:Q110339766.
+- Direção ausente ou mascarada: wikidata:Q110339766.
+- Ano ausente ou futuro: wikidata:Q110339776.
+- Direção ausente ou mascarada: wikidata:Q110339776.
+- Direção ausente ou mascarada: wikidata:Q110553089.
+- Direção ausente ou mascarada: wikidata:Q110623732.
+- Direção ausente ou mascarada: wikidata:Q110626419.
+- Direção ausente ou mascarada: wikidata:Q110773745.
+- Direção ausente ou mascarada: wikidata:Q110888221.
+- Ano ausente ou futuro: wikidata:Q110888223.
+- Direção ausente ou mascarada: wikidata:Q110888223.
+- Ano ausente ou futuro: wikidata:Q110888224.
+- Direção ausente ou mascarada: wikidata:Q110888224.
+- Direção ausente ou mascarada: wikidata:Q110964209.
+- Ano ausente ou futuro: wikidata:Q111170092.
+- Ano ausente ou futuro: wikidata:Q111418459.
+- Direção ausente ou mascarada: wikidata:Q111418459.
+- Ano ausente ou futuro: wikidata:Q111418461.
+- Direção ausente ou mascarada: wikidata:Q111418461.
+- Ano ausente ou futuro: wikidata:Q111418462.
+- Direção ausente ou mascarada: wikidata:Q111418462.
+- Ano ausente ou futuro: wikidata:Q111418464.
+- Direção ausente ou mascarada: wikidata:Q111418464.
+- Ano ausente ou futuro: wikidata:Q111740083.
+- Ano ausente ou futuro: wikidata:Q111741201.
+- Direção ausente ou mascarada: wikidata:Q113108177.
+- Direção ausente ou mascarada: wikidata:Q113108179.
+- Direção ausente ou mascarada: wikidata:Q113108182.
+- Direção ausente ou mascarada: wikidata:Q113324529.
+- Direção ausente ou mascarada: wikidata:Q113556812.
+- Ano ausente ou futuro: wikidata:Q113556814.
+- Direção ausente ou mascarada: wikidata:Q113556814.
+- Ano ausente ou futuro: wikidata:Q113556816.
+- Ano ausente ou futuro: wikidata:Q113556817.
+- Direção ausente ou mascarada: wikidata:Q113954814.
+- Ano ausente ou futuro: wikidata:Q113976751.
+- Direção ausente ou mascarada: wikidata:Q113976751.
+- Ano ausente ou futuro: wikidata:Q113976759.
+- Ano ausente ou futuro: wikidata:Q113976761.
+- Ano ausente ou futuro: wikidata:Q113976762.
+- Ano ausente ou futuro: wikidata:Q113976763.
+- Direção ausente ou mascarada: wikidata:Q113976763.
+- Ano ausente ou futuro: wikidata:Q113976764.
+- Direção ausente ou mascarada: wikidata:Q113976764.
+- Ano ausente ou futuro: wikidata:Q113988409.
+- Direção ausente ou mascarada: wikidata:Q114683743.
+- Direção ausente ou mascarada: wikidata:Q114976277.
+- Ano ausente ou futuro: wikidata:Q115841173.
+- Direção ausente ou mascarada: wikidata:Q115841173.
+- Ano ausente ou futuro: wikidata:Q115841339.
+- Direção ausente ou mascarada: wikidata:Q115841339.
+- Ano ausente ou futuro: wikidata:Q115841361.
+- Direção ausente ou mascarada: wikidata:Q115841361.
+- Ano ausente ou futuro: wikidata:Q115841372.
+- Direção ausente ou mascarada: wikidata:Q115841372.
+- Ano ausente ou futuro: wikidata:Q115841830.
+- Direção ausente ou mascarada: wikidata:Q115841830.
+- Direção ausente ou mascarada: wikidata:Q116258881.
+- Ano ausente ou futuro: wikidata:Q116702046.
+- Direção ausente ou mascarada: wikidata:Q116702046.
+- Ano ausente ou futuro: wikidata:Q116778950.
+- Direção ausente ou mascarada: wikidata:Q116778950.
+- Ano ausente ou futuro: wikidata:Q116778951.
+- Ano ausente ou futuro: wikidata:Q116778954.
+- Direção ausente ou mascarada: wikidata:Q118541090.
+- Direção ausente ou mascarada: wikidata:Q118581425.
+- Direção ausente ou mascarada: wikidata:Q119111845.
+- Direção ausente ou mascarada: wikidata:Q119411075.
+- Ano ausente ou futuro: wikidata:Q120469244.
+- Ano ausente ou futuro: wikidata:Q121200172.
+- Direção ausente ou mascarada: wikidata:Q121200172.
+- Ano ausente ou futuro: wikidata:Q121990893.
+- Direção ausente ou mascarada: wikidata:Q121990893.
+- Direção ausente ou mascarada: wikidata:Q122293408.
+- Ano ausente ou futuro: wikidata:Q122696136.
+- Direção ausente ou mascarada: wikidata:Q122696136.
+- Ano ausente ou futuro: wikidata:Q123230345.
+- Direção ausente ou mascarada: wikidata:Q123230345.
+- Ano ausente ou futuro: wikidata:Q123312764.
+- Direção ausente ou mascarada: wikidata:Q123312764.
+- Ano ausente ou futuro: wikidata:Q123345208.
+- Ano ausente ou futuro: wikidata:Q124262356.
+- Direção ausente ou mascarada: wikidata:Q124262356.
+- Direção ausente ou mascarada: wikidata:Q124414986.
+- Direção ausente ou mascarada: wikidata:Q124637923.
+- Direção ausente ou mascarada: wikidata:Q124650184.
+- Direção ausente ou mascarada: wikidata:Q124813318.
+- Direção ausente ou mascarada: wikidata:Q128790919.
+- Ano ausente ou futuro: wikidata:Q129106578.
+- Direção ausente ou mascarada: wikidata:Q129106578.
+- Ano ausente ou futuro: wikidata:Q130242417.
+- Direção ausente ou mascarada: wikidata:Q130296617.
+- Ano ausente ou futuro: wikidata:Q130396235.
+- Direção ausente ou mascarada: wikidata:Q130396235.
+- Direção ausente ou mascarada: wikidata:Q130418836.
+- Direção ausente ou mascarada: wikidata:Q130559572.
+- Ano ausente ou futuro: wikidata:Q131460456.
+- Direção ausente ou mascarada: wikidata:Q131460456.
+- Direção ausente ou mascarada: wikidata:Q131597982.
+- Direção ausente ou mascarada: wikidata:Q131750088.
+- Direção ausente ou mascarada: wikidata:Q132407551.
+- Ano ausente ou futuro: wikidata:Q133818108.
+- Direção ausente ou mascarada: wikidata:Q133818108.
+- Direção ausente ou mascarada: wikidata:Q133968169.
+- Ano ausente ou futuro: wikidata:Q133987612.
+- Direção ausente ou mascarada: wikidata:Q133987612.
+- Direção ausente ou mascarada: wikidata:Q134346767.
+- Direção ausente ou mascarada: wikidata:Q135094973.
+- Ano ausente ou futuro: wikidata:Q135400519.
+- Direção ausente ou mascarada: wikidata:Q135400519.
+- Direção ausente ou mascarada: wikidata:Q135916378.
+- Direção ausente ou mascarada: wikidata:Q136144422.
+- Ano ausente ou futuro: wikidata:Q136341794.
+- Direção ausente ou mascarada: wikidata:Q136341794.
+- Direção ausente ou mascarada: wikidata:Q137695961.
+- Ano ausente ou futuro: wikidata:Q138026511.
+- Ano ausente ou futuro: wikidata:Q138315087.
+- Direção ausente ou mascarada: wikidata:Q138315087.
+- Direção ausente ou mascarada: wikidata:Q138461166.
+- Direção ausente ou mascarada: wikidata:Q138561988.
+- Ano ausente ou futuro: wikidata:Q138686563.
+- Direção ausente ou mascarada: wikidata:Q138686563.
+- Direção ausente ou mascarada: wikidata:Q138991188.
+- Ano ausente ou futuro: wikidata:Q139501322.
+- Direção ausente ou mascarada: wikidata:Q139501322.
+- Ano ausente ou futuro: wikidata:Q139895074.
+- Direção ausente ou mascarada: wikidata:Q139895074.
+- Direção ausente ou mascarada: wikidata:Q140051044.
+- Direção ausente ou mascarada: wikidata:Q140504637.
+- Direção ausente ou mascarada: wikidata:Q140504724.
+- Direção ausente ou mascarada: wikidata:Q140504858.
+- Direção ausente ou mascarada: wikidata:Q140504895.
+- Direção ausente ou mascarada: wikidata:Q140504914.
+- Direção ausente ou mascarada: wikidata:Q140504934.
+- Direção ausente ou mascarada: wikidata:Q140504942.
+- Direção ausente ou mascarada: wikidata:Q140524489.
+- Direção ausente ou mascarada: wikidata:Q140545135.
+- Direção ausente ou mascarada: wikidata:Q140545212.
+- Direção ausente ou mascarada: wikidata:Q140547749.
+- Direção ausente ou mascarada: wikidata:Q140547781.
+- Direção ausente ou mascarada: wikidata:Q140547913.
+- Direção ausente ou mascarada: wikidata:Q140547917.
+- Direção ausente ou mascarada: wikidata:Q140547921.
+- Direção ausente ou mascarada: wikidata:Q140547929.
+- Direção ausente ou mascarada: wikidata:Q140547933.
+- Ano ausente ou futuro: wikidata:Q140569049.
+- Direção ausente ou mascarada: wikidata:Q140570179.
+- Direção ausente ou mascarada: wikidata:Q140570202.
+- Direção ausente ou mascarada: wikidata:Q140588799.
+- Direção ausente ou mascarada: wikidata:Q140588815.
+- Direção ausente ou mascarada: wikidata:Q140588827.
+- Direção ausente ou mascarada: wikidata:Q140588833.
+- Direção ausente ou mascarada: wikidata:Q140588844.
+- Direção ausente ou mascarada: wikidata:Q140588856.
+- Direção ausente ou mascarada: wikidata:Q140626504.
+- Direção ausente ou mascarada: wikidata:Q140626522.
+- Direção ausente ou mascarada: wikidata:Q140626538.
+- Direção ausente ou mascarada: wikidata:Q140626553.
+- Direção ausente ou mascarada: wikidata:Q140626570.
+- Direção ausente ou mascarada: wikidata:Q140626584.
+- Direção ausente ou mascarada: wikidata:Q140626618.
+- Direção ausente ou mascarada: wikidata:Q140626632.
+- Direção ausente ou mascarada: wikidata:Q140634669.
+- Direção ausente ou mascarada: wikidata:Q140635279.
+- Direção ausente ou mascarada: wikidata:Q140635328.
+- Direção ausente ou mascarada: wikidata:Q140640405.
+- Direção ausente ou mascarada: wikidata:Q140640408.
+- Direção ausente ou mascarada: wikidata:Q140640411.
+- Direção ausente ou mascarada: wikidata:Q140640415.
+- Direção ausente ou mascarada: wikidata:Q140640488.
+- Direção ausente ou mascarada: wikidata:Q140640490.
+- Direção ausente ou mascarada: wikidata:Q140640493.
+- Direção ausente ou mascarada: wikidata:Q140640497.
+- Direção ausente ou mascarada: wikidata:Q140640500.
+- Direção ausente ou mascarada: wikidata:Q140640503.
+- Direção ausente ou mascarada: wikidata:Q140650245.
+- Direção ausente ou mascarada: wikidata:Q140650262.
+- Direção ausente ou mascarada: wikidata:Q140650277.
+- Direção ausente ou mascarada: wikidata:Q140650299.
+- Ano ausente ou futuro: wikidata:Q141113571.
+- Direção ausente ou mascarada: wikidata:Q141113571.
+- Direção ausente ou mascarada: wikidata:Q141178078.
+- Direção ausente ou mascarada: wikidata:Q141205734.
+- Direção ausente ou mascarada: wikidata:Q141223023.
+- Direção ausente ou mascarada: wikidata:Q141244940.
+- Direção ausente ou mascarada: wikidata:Q141244941.
+- Ano ausente ou futuro: wikidata:Q141435287.
+- Ano ausente ou futuro: wikidata:Q141452458.
+- Direção ausente ou mascarada: wikidata:Q141452458.
+- Ano ausente ou futuro: wikidata:Q141452473.
+- Direção ausente ou mascarada: wikidata:Q141452473.
+- Ano ausente ou futuro: wikidata:Q141452476.
+- Direção ausente ou mascarada: wikidata:Q141452476.
+- Ano ausente ou futuro: wikidata:Q141452529.
+- Direção ausente ou mascarada: wikidata:Q141452529.
+- Direção ausente ou mascarada: wikidata:Q141501639.
+- Ano ausente ou futuro: wikidata:Q141805689.
+- Direção ausente ou mascarada: wikidata:Q141921300.
+- Ano ausente ou futuro: wikidata:Q141981132.
+- Direção ausente ou mascarada: wikidata:Q142106828.
+- Direção ausente ou mascarada: wikidata:Q142149770.
+- Direção ausente ou mascarada: wikidata:Q142150939.
+- Direção ausente ou mascarada: wikidata:Q142151112.
+- Ano ausente ou futuro: wikidata:Q142305753.
+- Direção ausente ou mascarada: wikidata:Q16142021.
+- Direção ausente ou mascarada: wikidata:Q16142165.
+- Direção ausente ou mascarada: wikidata:Q16142464.
+- Direção ausente ou mascarada: wikidata:Q16142495.
+- Direção ausente ou mascarada: wikidata:Q16144277.
+- Ano ausente ou futuro: wikidata:Q16488624.
+- Direção ausente ou mascarada: wikidata:Q16488624.
+- Direção ausente ou mascarada: wikidata:Q16489452.
+- Direção ausente ou mascarada: wikidata:Q16494595.
+- Direção ausente ou mascarada: wikidata:Q16495794.
+- Direção ausente ou mascarada: wikidata:Q16495802.
+- Direção ausente ou mascarada: wikidata:Q16498132.
+- Direção ausente ou mascarada: wikidata:Q16848339.
+- Direção ausente ou mascarada: wikidata:Q17168689.
+- Direção ausente ou mascarada: wikidata:Q17168696.
+- Direção ausente ou mascarada: wikidata:Q17168723.
+- Direção ausente ou mascarada: wikidata:Q17168786.
+- Direção ausente ou mascarada: wikidata:Q17168820.
+- Direção ausente ou mascarada: wikidata:Q17168827.
+- Direção ausente ou mascarada: wikidata:Q17168866.
+- Direção ausente ou mascarada: wikidata:Q17168879.
+- Direção ausente ou mascarada: wikidata:Q17168916.
+- Direção ausente ou mascarada: wikidata:Q17168964.
+- Direção ausente ou mascarada: wikidata:Q17168991.
+- Direção ausente ou mascarada: wikidata:Q17169011.
+- Direção ausente ou mascarada: wikidata:Q17169062.
+- Direção ausente ou mascarada: wikidata:Q17192623.
+- Direção ausente ou mascarada: wikidata:Q17280305.
+- Direção ausente ou mascarada: wikidata:Q18242899.
+- Direção ausente ou mascarada: wikidata:Q18244437.
+- Direção ausente ou mascarada: wikidata:Q18424835.
+- Direção ausente ou mascarada: wikidata:Q18465237.
+- Direção ausente ou mascarada: wikidata:Q18465771.
+- Direção ausente ou mascarada: wikidata:Q18467854.
+- Direção ausente ou mascarada: wikidata:Q18472801.
+- Direção ausente ou mascarada: wikidata:Q18476365.
+- Direção ausente ou mascarada: wikidata:Q18477466.
+- Direção ausente ou mascarada: wikidata:Q18485041.
+- Direção ausente ou mascarada: wikidata:Q19427628.
+- Direção ausente ou mascarada: wikidata:Q19427630.
+- Direção ausente ou mascarada: wikidata:Q19999508.
+- Direção ausente ou mascarada: wikidata:Q19999645.
+- Direção ausente ou mascarada: wikidata:Q19999733.
+- Direção ausente ou mascarada: wikidata:Q19999739.
+- Direção ausente ou mascarada: wikidata:Q19999745.
+- Direção ausente ou mascarada: wikidata:Q19999756.
+- Ano ausente ou futuro: wikidata:Q20045722.
+- Direção ausente ou mascarada: wikidata:Q20049974.
+- Direção ausente ou mascarada: wikidata:Q22000038.
+- Direção ausente ou mascarada: wikidata:Q22000084.
+- Direção ausente ou mascarada: wikidata:Q22000090.
+- Direção ausente ou mascarada: wikidata:Q22000159.
+- Direção ausente ou mascarada: wikidata:Q22000174.
+- Direção ausente ou mascarada: wikidata:Q22000203.
+- Direção ausente ou mascarada: wikidata:Q22000280.
+- Ano ausente ou futuro: wikidata:Q22000373.
+- Direção ausente ou mascarada: wikidata:Q22000373.
+- Ano ausente ou futuro: wikidata:Q23709821.
+- Direção ausente ou mascarada: wikidata:Q23817422.
+- Direção ausente ou mascarada: wikidata:Q23899068.
+- Direção ausente ou mascarada: wikidata:Q23899076.
+- Direção ausente ou mascarada: wikidata:Q23899078.
+- Direção ausente ou mascarada: wikidata:Q23899093.
+- Direção ausente ou mascarada: wikidata:Q23899104.
+- Direção ausente ou mascarada: wikidata:Q23899105.
+- Direção ausente ou mascarada: wikidata:Q23899107.
+- Direção ausente ou mascarada: wikidata:Q23899114.
+- Direção ausente ou mascarada: wikidata:Q23899117.
+- Direção ausente ou mascarada: wikidata:Q25419074.
+- Direção ausente ou mascarada: wikidata:Q25441445.
+- Direção ausente ou mascarada: wikidata:Q25444079.
+- Direção ausente ou mascarada: wikidata:Q25444717.
+- Direção ausente ou mascarada: wikidata:Q25445277.
+- Direção ausente ou mascarada: wikidata:Q27996393.
+- Ano ausente ou futuro: wikidata:Q28677165.
+- Direção ausente ou mascarada: wikidata:Q28677165.
+- Ano ausente ou futuro: wikidata:Q28677167.
+- Direção ausente ou mascarada: wikidata:Q28677167.
+- Ano ausente ou futuro: wikidata:Q28677168.
+- Direção ausente ou mascarada: wikidata:Q28677168.
+- Ano ausente ou futuro: wikidata:Q28677174.
+- Direção ausente ou mascarada: wikidata:Q28677174.
+- Ano ausente ou futuro: wikidata:Q28677175.
+- Direção ausente ou mascarada: wikidata:Q28677175.
+- Ano ausente ou futuro: wikidata:Q28677176.
+- Direção ausente ou mascarada: wikidata:Q28677176.
+- Ano ausente ou futuro: wikidata:Q28677183.
+- Direção ausente ou mascarada: wikidata:Q28677183.
+- Ano ausente ou futuro: wikidata:Q28677189.
+- Direção ausente ou mascarada: wikidata:Q28677189.
+- Direção ausente ou mascarada: wikidata:Q28677997.
+- Direção ausente ou mascarada: wikidata:Q28678399.
+- Direção ausente ou mascarada: wikidata:Q28678500.
+- Direção ausente ou mascarada: wikidata:Q28679135.
+- Direção ausente ou mascarada: wikidata:Q28679406.
+- Direção ausente ou mascarada: wikidata:Q28679799.
+- Direção ausente ou mascarada: wikidata:Q28680090.
+- Direção ausente ou mascarada: wikidata:Q28680096.
+- Direção ausente ou mascarada: wikidata:Q28680098.
+- Direção ausente ou mascarada: wikidata:Q28680126.
+- Direção ausente ou mascarada: wikidata:Q29022401.
+- Direção ausente ou mascarada: wikidata:Q3032317.
+- Direção ausente ou mascarada: wikidata:Q30928241.
+- Direção ausente ou mascarada: wikidata:Q30928277.
+- Direção ausente ou mascarada: wikidata:Q30930811.
+- Ano ausente ou futuro: wikidata:Q30936236.
+- Direção ausente ou mascarada: wikidata:Q30936236.
+- Direção ausente ou mascarada: wikidata:Q33127824.
+- Direção ausente ou mascarada: wikidata:Q42048239.
+- Direção ausente ou mascarada: wikidata:Q42048255.
+- Ano ausente ou futuro: wikidata:Q4655713.
+- Direção ausente ou mascarada: wikidata:Q4655713.
+- Direção ausente ou mascarada: wikidata:Q48855831.
+- Ano ausente ou futuro: wikidata:Q48871669.
+- Direção ausente ou mascarada: wikidata:Q48871669.
+- Ano ausente ou futuro: wikidata:Q48877046.
+- Direção ausente ou mascarada: wikidata:Q48878648.
+- Direção ausente ou mascarada: wikidata:Q48878662.
+- Ano ausente ou futuro: wikidata:Q48878867.
+- Direção ausente ou mascarada: wikidata:Q48878867.
+- Direção ausente ou mascarada: wikidata:Q48879505.
+- Direção ausente ou mascarada: wikidata:Q48884216.
+- Ano ausente ou futuro: wikidata:Q48893113.
+- Direção ausente ou mascarada: wikidata:Q48893113.
+- Direção ausente ou mascarada: wikidata:Q502258.
+- Direção ausente ou mascarada: wikidata:Q51882749.
+- Direção ausente ou mascarada: wikidata:Q51882847.
+- Direção ausente ou mascarada: wikidata:Q51882889.
+- Direção ausente ou mascarada: wikidata:Q51882978.
+- Direção ausente ou mascarada: wikidata:Q55078821.
+- Direção ausente ou mascarada: wikidata:Q55834297.
+- Direção ausente ou mascarada: wikidata:Q56354320.
+- Direção ausente ou mascarada: wikidata:Q57462738.
+- Direção ausente ou mascarada: wikidata:Q58411025.
+- Direção ausente ou mascarada: wikidata:Q60041191.
+- Direção ausente ou mascarada: wikidata:Q61000565.
+- Direção ausente ou mascarada: wikidata:Q61000833.
+- Ano ausente ou futuro: wikidata:Q61001764.
+- Direção ausente ou mascarada: wikidata:Q61001764.
+- Direção ausente ou mascarada: wikidata:Q6373185.
+- Direção ausente ou mascarada: wikidata:Q65161484.
+- Direção ausente ou mascarada: wikidata:Q66440071.
+- Direção ausente ou mascarada: wikidata:Q6744317.
+- Direção ausente ou mascarada: wikidata:Q76510634.
+- Direção ausente ou mascarada: wikidata:Q77884400.
+- Direção ausente ou mascarada: wikidata:Q77889780.
+- Ano ausente ou futuro: wikidata:Q85877834.
+- Direção ausente ou mascarada: wikidata:Q85877834.
+- Ano ausente ou futuro: wikidata:Q86739657.
+- Direção ausente ou mascarada: wikidata:Q86739657.
+- Ano ausente ou futuro: wikidata:Q9551509.
+- Direção ausente ou mascarada: wikidata:Q9551509.
+- Direção ausente ou mascarada: wikidata:Q9552752.
+- Direção ausente ou mascarada: wikidata:Q9556389.
+- Direção ausente ou mascarada: wikidata:Q9557091.
+- Direção ausente ou mascarada: wikidata:Q9557130.
+- Direção ausente ou mascarada: wikidata:Q9558041.
+- Direção ausente ou mascarada: wikidata:Q9559116.
+- Ano ausente ou futuro: wikidata:Q95694480.
+- Ano ausente ou futuro: wikidata:Q96099769.
+- Direção ausente ou mascarada: wikidata:Q96099769.
+- Ano ausente ou futuro: wikidata:Q96099773.
+- Direção ausente ou mascarada: wikidata:Q96099773.
+- Direção ausente ou mascarada: wikidata:Q96099774.
+- Direção ausente ou mascarada: wikidata:Q9611049.
+- Direção ausente ou mascarada: wikidata:Q9613483.
+- Direção ausente ou mascarada: wikidata:Q9616184.
+- Direção ausente ou mascarada: wikidata:Q9624005.
+- Direção ausente ou mascarada: wikidata:Q9624316.
+- Direção ausente ou mascarada: wikidata:Q9632141.
+- Direção ausente ou mascarada: wikidata:Q9632199.
+- Ano ausente ou futuro: wikidata:Q9645615.
+- Direção ausente ou mascarada: wikidata:Q9645615.
+- Direção ausente ou mascarada: wikidata:Q9650957.
+- Direção ausente ou mascarada: wikidata:Q9657368.
+- Direção ausente ou mascarada: wikidata:Q9663964.
+- Direção ausente ou mascarada: wikidata:Q97161026.
+- Direção ausente ou mascarada: wikidata:Q9760105.
+- Direção ausente ou mascarada: wikidata:Q97626893.
+- Direção ausente ou mascarada: wikidata:Q9858912.

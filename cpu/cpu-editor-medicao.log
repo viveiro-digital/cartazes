@@ -1,0 +1,67 @@
+| Rota | Mediana (ms) | Máximo (ms) | Amostras/tentativas | Amostras ≤ 10 ms | HTTP | Tail |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| GET /entrar | 0 | 0 | 7/7 | 7/7 | 200 | ok |
+| GET /robots.txt | 0 | 0 | 7/7 | 7/7 | 200 | ok |
+| GET /busca.js | 0 | 0 | 7/7 | 7/7 | 200 | ok |
+| GET /envio.js | 0 | 0 | 7/7 | 7/7 | 200 | ok |
+| POST /entrar | 23 | 34 | 7/7 | 0/7 | 303 | ok |
+Aviso · POST /entrar: máximo de 34 ms (limite: 10 ms) · PBKDF2 no login por senha (editor/src/auth.ts:31-35) enquanto o Access estiver desligado
+| PUT /api/lookup/&lt;hash>/records (16 MiB descomprimidos) | 1 | 2 | 7/7 | 7/7 | 204 | ok |
+| PUT /api/lookup/&lt;hash> (16 MiB descomprimidos) | 2 | 3 | 7/7 | 7/7 | 204 | ok |
+| PUT /api/lookup/&lt;hash>/records (20 mil registros) | 1 | 2 | 7/7 | 7/7 | 204 | ok |
+| PUT /api/lookup/&lt;hash> (20 mil registros) | 2 | 3 | 7/7 | 7/7 | 204 | ok |
+| GET /base-de-apoio | 2 | 2 | 7/7 | 7/7 | 200 | ok |
+| GET / | 4 | 11 | 13/14 | 12/13 | 200 | ok |
+GET /: máximo de 11 ms (limite: 10 ms)
+| POST /cartazes/&lt;token> (link com Base) | 8 | 10 | 7/7 | 7/7 | 303 | ok |
+| POST /base-de-apoio/vinculos | 3 | 13 | 7/7 | 6/7 | 200 | ok |
+POST /base-de-apoio/vinculos: máximo de 13 ms (limite: 10 ms)
+| GET /filmes/&lt;id> | 2 | 2 | 7/7 | 7/7 | 200 | ok |
+| GET /cartazes/editar/&lt;id> | 4 | 8 | 12/14 | 12/12 | 200 | ok |
+| POST /cartazes/editar/&lt;id>/&lt;token>/upload | 2.5 | 3 | 6/7 | 6/6 | 200 | ok |
+| POST /cartazes/editar/&lt;id>/&lt;token> (metadados) | 4 | 12 | 7/7 | 6/7 | 303 | ok |
+POST /cartazes/editar/<id>/<token> (metadados): máximo de 12 ms (limite: 10 ms)
+| POST /cartazes/editar/&lt;id>/&lt;token> (troca por link) | 4 | 9 | 7/7 | 7/7 | 303 | ok |
+| GET /filmes/&lt;id>/novo-cartaz | 3 | 6 | 7/7 | 7/7 | 200 | ok |
+| POST /filmes/&lt;id>/novo-cartaz/&lt;token>/upload | 2 | 3 | 6/7 | 6/6 | 200 | ok |
+| POST /filmes/&lt;id>/novo-cartaz/&lt;token> (cadastro por link) | 4 | 5 | 5/7 | 5/5 | 303 | ok |
+| POST /cartazes/&lt;token>/upload | 1 | 4 | 7/7 | 7/7 | 200 | ok |
+| POST /cartazes/&lt;token> (arquivo PNG 40 MP) | 5 | 12 | 7/7 | 5/7 | 303 | ok |
+POST /cartazes/<token> (arquivo PNG 40 MP): máximo de 12 ms (limite: 10 ms)
+| GET /design/&lt;id> | 2 | 4 | 7/7 | 7/7 | 200 | ok |
+| POST /design/&lt;id> | 3 | 4 | 7/7 | 7/7 | 303 | ok |
+| GET /notas-de-design | 2 | 2 | 7/7 | 7/7 | 200 | ok |
+| GET /direitos/&lt;id> | 2 | 2 | 7/7 | 7/7 | 200 | ok |
+| POST /direitos/&lt;id> | 1.5 | 2 | 6/7 | 6/6 | 303 | ok |
+| GET /api/publication/status | 1 | 3 | 7/7 | 7/7 | 200 | ok |
+| POST /api/publication/images/&lt;id> (erro da imagem) | 2 | 5 | 5/7 | 5/5 | 200 | ok |
+| GET /api/publication/images/&lt;id>/input | 1 | 2 | 7/7 | 7/7 | 200 | ok |
+| PUT /api/publication/objects/masters/&lt;hash>.&lt;ext> (Matriz PNG 40 MP) | 1 | 3 | 7/7 | 7/7 | 200 | ok |
+| PUT /api/publication/objects/p/&lt;hash>/&lt;arquivo> (Derivado) | 1 | 3 | 84/84 | 84/84 | 200 | ok |
+| POST /api/publication/images/&lt;id> (imagem pronta com Matriz de 40 MP) | 11 | 16 | 7/7 | 3/7 | 200 | ok |
+POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP): máximo de 16 ms (limite: 10 ms)
+| GET /api/publication/masters | 0.5 | 2 | 6/7 | 6/6 | 200 | ok |
+| GET /api/publication/master-inputs | 0 | 1 | 7/7 | 7/7 | 200 | ok |
+| GET /api/publication/legacy-masters | 1 | 2 | 6/7 | 6/6 | 200 | ok |
+| GET /api/publication/objects/masters/&lt;hash>.&lt;ext> | 0 | 1 | 7/7 | 7/7 | 200 | ok |
+| DELETE /api/publication/objects/masters/&lt;hash>.&lt;ext> | 1 | 1 | 6/7 | 6/6 | 200 | ok |
+| DELETE /api/publication/images/&lt;id>/input | 2 | 4 | 7/7 | 7/7 | 200 | ok |
+| GET /api/publication/lookup-snapshots | 0.5 | 1 | 6/7 | 6/6 | 200 | ok |
+| POST /cores/&lt;id> | 1 | 2 | 7/7 | 7/7 | 303 | ok |
+| GET /colecoes | 1 | 2 | 7/7 | 7/7 | 200 | ok |
+| GET /colecoes/nova | 2 | 4 | 7/7 | 7/7 | 200 | ok |
+| POST /colecoes/nova | 4 | 6 | 7/7 | 7/7 | 303 | ok |
+| GET /colecoes/&lt;id> | 3 | 7 | 7/7 | 7/7 | 200 | ok |
+| POST /colecoes/&lt;id> | 2 | 7 | 7/7 | 7/7 | 303 | ok |
+| GET /api/publication/snapshot | 3 | 5 | 7/7 | 7/7 | 200 | ok |
+| POST /api/publication/complete (Publicação) | 1 | 5 | 6/7 | 6/6 | 200 | ok |
+| GET /direitos/&lt;id> (Retirada) | 2 | 4 | 7/7 | 7/7 | 200 | ok |
+| POST /direitos/&lt;id> (Retirada) | 2 | 3 | 7/7 | 7/7 | 303 | ok |
+| GET /api/publication/snapshot (Retirada) | 1 | 1 | 7/7 | 7/7 | 200 | ok |
+| POST /api/publication/withdrawals | 1 | 2 | 7/7 | 7/7 | 200 | ok |
+| POST /api/publication/complete (Retirada) | 2 | 4 | 7/7 | 7/7 | 200 | ok |
+| GET /api/publication/master-erasures | 0 | 1 | 7/7 | 7/7 | 200 | ok |
+| GET /api/publication/master-erasures/&lt;id> | 1 | 4 | 7/7 | 7/7 | 200 | ok |
+| POST /api/publication/master-erasures/&lt;id> | 1 | 2 | 6/7 | 6/6 | 200 | ok |
+| POST /sair | 2 | 2 | 7/7 | 7/7 | 303 | ok |
+exit=1

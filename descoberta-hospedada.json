@@ -1,0 +1,42 @@
+[
+  {
+    "name": "títulos e descrições únicos, um h1 e canonical",
+    "ok": true,
+    "detail": "19 páginas do sitemap"
+  },
+  {
+    "name": "sitemap de imagens sem retirados",
+    "ok": true,
+    "detail": "16 imagens; 1 aviso(s) de retirada fora; 0 Derivados retirados ausentes"
+  },
+  {
+    "name": "JSON-LD sem licença inventada e com sameAs quando há vínculo",
+    "ok": true,
+    "detail": "18 ImageObject (4 com crédito ou copyright, nenhum com license); 0 nó(s) com sameAs; 0 Filme(s) com vínculo externo"
+  },
+  {
+    "name": "Sobre: atribuição do TMDB e Dataset",
+    "ok": true,
+    "detail": "atribuição visível; Dataset desligado até a release (config/site.json), sem JSON-LD"
+  },
+  {
+    "name": "schema.org: galeria",
+    "ok": true,
+    "detail": "vocabulário schema.org (validador respondeu HTTP 405) · / · 0 erros · "
+  },
+  {
+    "name": "schema.org: filme",
+    "ok": true,
+    "detail": "vocabulário schema.org (validador respondeu HTTP 302) · /filmes/farol-de-papel-2024/ · 0 erros · VisualArtwork, ImageObject, Movie, Person"
+  },
+  {
+    "name": "schema.org: designer",
+    "ok": true,
+    "detail": "vocabulário schema.org (validador respondeu HTTP 302) · /design/estudio-sintetico-homologacao/ · 0 erros · ProfilePage, ImageObject, Organization"
+  },
+  {
+    "name": "schema.org: colecao",
+    "ok": true,
+    "detail": "vocabulário schema.org (validador respondeu HTTP 302) · /colecoes/colecao-sintetica-da-homologacao/ · 0 erros · CollectionPage, ImageObject"
+  }
+]

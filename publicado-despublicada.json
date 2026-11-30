@@ -1,0 +1,17 @@
+[
+  {
+    "step": "Coleção despublicada fora da listagem, do sitemap, das fichas e do export",
+    "ok": true,
+    "detail": "listagem, sitemap, 2 fichas e export"
+  },
+  {
+    "step": "aviso da Coleção com HTTP 200, noindex e data da Publicação",
+    "ok": true,
+    "detail": "2026-11-30; /id/4a92rd0/ 301"
+  },
+  {
+    "step": "Coleção nunca publicada sem rastro",
+    "ok": true,
+    "detail": "export, /colecoes/colecao-sintetica-nunca-publicada/ 404, listagem, sitemap, /id/ 404"
+  }
+]

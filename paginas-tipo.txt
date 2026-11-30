@@ -1,0 +1,4 @@
+galeria https://cartazes-lote3-site.bibliotecadezines.workers.dev/
+filme https://cartazes-lote3-site.bibliotecadezines.workers.dev/filmes/farol-de-papel-2024/
+designer https://cartazes-lote3-site.bibliotecadezines.workers.dev/design/estudio-sintetico-homologacao/
+colecao https://cartazes-lote3-site.bibliotecadezines.workers.dev/colecoes/colecao-sintetica-da-homologacao/

@@ -1,0 +1,106 @@
+
+> @cartazes/site@0.0.0 build <checkout>/site
+> astro build
+
+21:38:49 [types] Generated 74ms
+21:38:49 [build] output: "static"
+21:38:49 [build] mode: "static"
+21:38:49 [build] directory: <checkout>/site/dist/
+21:38:49 [build] Collecting build info...
+21:38:49 [build] ✓ Completed in 93ms.
+21:38:49 [build] Building static entrypoints...
+21:38:49 [vite] ✓ built in 304ms
+21:38:49 [vite] ✓ built in 50ms
+21:38:49 [build] Rearranging server assets...
+
+ generating static routes 
+21:38:49   ├─ /404.html (+10ms) 
+21:38:49   ├─ /colecoes/index.html (+3ms) 
+21:38:49   ├─ /filmes/filme-sintetico-01-2001/index.html (+7ms) 
+21:38:49   ├─ /filmes/filme-sintetico-02-2002/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-03-2003/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-04-2004/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-05-2005/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-06-2006/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-07-2007/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-08-2008/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-09-2009/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-10-2010/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-11-2011/index.html (+1ms) 
+21:38:49   ├─ /filmes/filme-sintetico-12-2012/index.html (+1ms) 
+21:38:49   ├─ /filmes/macunaima-1969/index.html (+1ms) 
+21:38:49   ├─ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html (+1ms) 
+21:38:49   ├─ /gallery-cards.json (+2ms) 
+21:38:49   ├─ /gallery-facets.json (+2ms) 
+21:38:49   ├─ /gallery-index.json (+31ms) 
+21:38:49   ├─ /pagina/2/index.html (+2ms) 
+21:38:49   ├─ /robots.txt (+1ms) 
+21:38:49   ├─ /sitemap.xml (+2ms) 
+21:38:49   ├─ /sobre/index.html (+1ms) 
+21:38:49   ├─ /index.html (+2ms) 
+21:38:49 ✓ Completed in 97ms.
+
+21:38:49 [build] ✓ Completed in 480ms.
+21:38:49 [build] 19 page(s) built in 578ms
+21:38:49 [build] Complete!
+
+ ⛅️ wrangler 4.166.0 (update available 4.169.1)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 54 files from the assets directory <checkout>/site/dist
+🌀 Starting asset upload...
+🌀 Found 33 new or modified static assets to upload. Proceeding with upload...
++ /robots.txt
++ /_astro/_slug_.tTaMwdzq.css
++ /_astro/Page.Dpkp-mvS.css
++ /sobre/index.html
++ /_astro/Gallery.CL4MH598.css
++ /filmes/filme-sintetico-01-2001/index.html
++ /filmes/filme-sintetico-11-2011/index.html
++ /filmes/filme-sintetico-03-2003/index.html
++ /filmes/filme-sintetico-08-2008/index.html
++ /filmes/macunaima-1969/index.html
++ /_astro/gallery-search.B3OL39Gh.js
++ /_astro/image-metadata.BoGD1K1F.css
++ /_astro/_slug_.BeW216jz.css
++ /colecoes/index.html
++ /_astro/tmdb.Cst7xuRb.svg
++ /sitemap.xml
++ /filmes/filme-sintetico-09-2009/index.html
++ /filmes/filme-sintetico-07-2007/index.html
++ /filmes/filme-sintetico-04-2004/index.html
++ /filmes/filme-sintetico-12-2012/index.html
++ /gallery-cards.json
++ /_astro/Gallery.astro_astro_type_script_index_0_lang.CRkZj9A1.js
++ /gallery-facets.json
++ /404.html
++ /_astro/Film.Bm1ZFa7r.css
++ /gallery-index.json
++ /filmes/filme-sintetico-06-2006/index.html
++ /filmes/filme-sintetico-05-2005/index.html
++ /filmes/filme-sintetico-02-2002/index.html
++ /filmes/filme-sintetico-10-2010/index.html
++ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html
++ /pagina/2/index.html
++ /index.html
+Uploaded 11 of 33 assets
+Uploaded 22 of 33 assets
+Uploaded 33 of 33 assets
+✨ Success! Uploaded 33 files (1.88 sec)
+
+Total Upload: 9.70 KiB / gzip: 3.41 KiB
+Your Worker has access to the following bindings:
+Binding                                           Resource       
+env.DERIVATIVES (cartazes-lote3-derivatives)      R2 Bucket      
+env.ASSETS                                        Assets         
+
+Uploaded cartazes-lote3-site (8.08 sec)
+Deployed cartazes-lote3-site triggers (2.17 sec)
+  https://cartazes-lote3-site.bibliotecadezines.workers.dev
+Current Version ID: 9115cba5-b585-4433-a07e-c3f85a3851a2
+From <homolog>/export
+ * branch            homolog-lote3 -> FETCH_HEAD
+To <homolog>/export.git
+   d934f5b..bf28694  HEAD -> homolog-lote3
+Publicação concluída · 14 imagens prontas · 0 com erro · 0 para tentar novamente.
+14 Matrizes preservadas no R2: Informe external_masters em uma pasta do HD externo sob /Volumes. (14).

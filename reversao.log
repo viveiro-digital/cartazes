@@ -1,0 +1,10 @@
+# Reversão: Pré-lançamento de novo
+ok   robots.txt bloqueia de novo · User-agent: * Disallow: / 
+ok   X-Robots-Tag noindex de novo · noindex
+ok   meta noindex de novo
+ok   teste fora do site /filmes/filme-sintetico-03-2003/ · 404
+ok   teste fora do site /filmes/filme-sintetico-04-2004/ · 404
+ok   teste fora do site /design/agente-sintetico-de-teste/ · 404
+ok   teste fora do site /colecoes/colecao-sintetica-de-teste/ · 404
+ok   Derivado de teste fora do site · 404
+ok   Filme fundido sem página no Pré-lançamento · 200

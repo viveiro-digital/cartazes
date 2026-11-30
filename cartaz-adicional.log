@@ -1,0 +1,18 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: POST /cartazes/01M8MYS6Q0QDYPW930ACFQZ0M9.1798591701.b335d42661cf2c7db6f5d20c9346168308acde5e0cf92997e8872994610498c3: HTTP 422, esperado 303. Envie o arquivo pelo formulário do editor. | A origem registrada requer revisão antes da publicação. Use uma Reprodução de fonte autorizada.
+    at save (file://<checkout>/scripts/homologacao/cartaz-adicional.mjs:52:12)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+    at async file://<checkout>/scripts/homologacao/cartaz-adicional.mjs:89:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: undefined,
+  expected: undefined,
+  operator: 'fail',
+  diff: 'simple'
+}
+
+Node.js v24.22.3

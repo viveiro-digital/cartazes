@@ -1,0 +1,50 @@
+# Edição, troca de imagem e Cartaz adicional
+  name: 'TimeoutError'
+# Base de apoio com Wikidata e TMDB
+Base de apoio ativa: d7a443ab9120d47d27355f04cb1d3d4ab62fe6bee96a64f1f36a67872a49189b · 29104 filmes.
+ok   grafia do Wikidata · “Seja o que Deus Quiser!” (2002) · ANCINE + Wikidata
+ok   Filme só do Wikidata na busca · “A Mordida” (2019) · Wikidata
+ok   sugestões do TMDB com o token real · 4 sugestões, 1 miniaturas carregadas; atribuição visível
+ok   Fonte preenchida como fallback (#38) · Fonte “TMDB (The Movie Database)”, URL da página de pôsteres, Cartaz de teste marcado
+ok   Publicação bloqueada para Reprodução tmdb (ADR-0004) · CLI recusou a imagem; Erro na imagem: Deus e o Diabo na Terra do Sol · A origem registrada requer revisão antes da publicação. Use uma Reprodução de fonte autorizada.
+# Galeria: várias cores, Família e Recortes
+ok   nenhum JSON antes da interação · GET / sem gallery-*.json
+ok   arquivo de Recortes sob demanda · carregado ao abrir “Recortes”; JSON antes: nenhum
+ok   parâmetros dos Recortes em português · decada, letreiro
+FAIL The expression evaluated to a falsy value:
+
+  assert.ok(one.includes(target.id) && two.includes(target.id) && three.includes(target.id) && byFamily.includes(target.id))
+
+# Descoberta em buscadores
+ok   títulos e descrições únicos, um h1 e canonical · 17 páginas do sitemap
+ok   sitemap de imagens sem retirados · 14 imagens; 1 aviso(s) de retirada fora; 0 Derivados retirados ausentes
+FAIL JSON-LD sem licença inventada e com sameAs quando há vínculo · /filmes/filme-sintetico-01-2001/ ImageObject sem creditText
+FAIL JSON-LD Dataset na página Sobre · Sem Dataset
+FAIL validador do schema.org: galeria · HTTP 405
+
+405 !== 200
+
+FAIL validador do schema.org: filme · HTTP 429
+
+429 !== 200
+
+FAIL validador do schema.org: designer · HTTP 429
+
+429 !== 200
+
+FAIL validador do schema.org: colecao · HTTP 429
+
+429 !== 200
+
+lighthouse galeria · 1ffaaab · v13.6.0 · Performance 79 · Accessibility 100 · SEO 69 · indexável: false
+lighthouse filme · 1ffaaab · v13.6.0 · Performance 100 · Accessibility 100 · SEO 61 · indexável: false
+lighthouse designer · 1ffaaab · v13.6.0 · Performance 100 · Accessibility 100 · SEO 61 · indexável: false
+lighthouse colecao · 1ffaaab · v13.6.0 · Performance 100 · Accessibility 100 · SEO 61 · indexável: false
+# Dataset aberto
+FAIL montagem 1
+Cada conferência deve ter public_id único, title, year e directors.
+Aviso · POST /entrar: máximo de 35 ms (limite: 10 ms) · PBKDF2 no login por senha (editor/src/auth.ts:31-35) enquanto o Access estiver desligado
+POST /cartazes/<token>: máximo de 14 ms (limite: 10 ms)
+GET /: máximo de 11 ms (limite: 10 ms)
+<tmp>: line 10: 57753 Terminated: 15          pnpm --filter @cartazes/editor exec wrangler tail "$EDITOR_WORKER" --format json > "$HOMOLOG_DIR/tail-fluxos.jsonl" 2> /dev/null
+fluxos exit=1

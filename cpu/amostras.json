@@ -1,0 +1,3850 @@
+[
+  {
+    "route": "GET /entrar",
+    "round": 1,
+    "order": 4,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /robots.txt",
+    "round": 1,
+    "order": 5,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /busca.js",
+    "round": 1,
+    "order": 6,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /envio.js",
+    "round": 1,
+    "order": 7,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /entrar",
+    "round": 1,
+    "order": 8,
+    "status": 303,
+    "cpu": 23,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (16 MiB descomprimidos)",
+    "round": 1,
+    "order": 9,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (16 MiB descomprimidos)",
+    "round": 1,
+    "order": 10,
+    "status": 204,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (20 mil registros)",
+    "round": 1,
+    "order": 11,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (20 mil registros)",
+    "round": 1,
+    "order": 12,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /base-de-apoio",
+    "round": 1,
+    "order": 13,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 1,
+    "order": 14,
+    "status": 200,
+    "cpu": 7,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (link com Base)",
+    "round": 1,
+    "order": 15,
+    "status": 303,
+    "cpu": 9,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /base-de-apoio/vinculos",
+    "round": 1,
+    "order": 16,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>",
+    "round": 1,
+    "order": 17,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 1,
+    "order": 18,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token>/upload",
+    "round": 1,
+    "order": 19,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (metadados)",
+    "round": 1,
+    "order": 20,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 1,
+    "order": 21,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (troca por link)",
+    "round": 1,
+    "order": 22,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>/novo-cartaz",
+    "round": 1,
+    "order": 23,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token>/upload",
+    "round": 1,
+    "order": 24,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token> (cadastro por link)",
+    "round": 1,
+    "order": 25,
+    "status": 303,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 1,
+    "order": 26,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token>/upload",
+    "round": 1,
+    "order": 27,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (arquivo PNG 40 MP)",
+    "round": 1,
+    "order": 28,
+    "status": 303,
+    "cpu": 9,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /design/<id>",
+    "round": 1,
+    "order": 29,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /design/<id>",
+    "round": 1,
+    "order": 30,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /notas-de-design",
+    "round": 1,
+    "order": 31,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id>",
+    "round": 1,
+    "order": 32,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id>",
+    "round": 1,
+    "order": 33,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/status",
+    "round": 1,
+    "order": 34,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (erro da imagem)",
+    "round": 1,
+    "order": 35,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/images/<id>/input",
+    "round": 1,
+    "order": 36,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/masters/<hash>.<ext> (Matriz PNG 40 MP)",
+    "round": 1,
+    "order": 37,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 38,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 39,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 40,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 41,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 42,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 43,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 44,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 45,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 46,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 47,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 48,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 1,
+    "order": 49,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP)",
+    "round": 1,
+    "order": 50,
+    "status": 200,
+    "cpu": 16,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/masters",
+    "round": 1,
+    "order": 51,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-inputs",
+    "round": 1,
+    "order": 52,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/legacy-masters",
+    "round": 1,
+    "order": 53,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/objects/masters/<hash>.<ext>",
+    "round": 1,
+    "order": 54,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/objects/masters/<hash>.<ext>",
+    "round": 1,
+    "order": 55,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/images/<id>/input",
+    "round": 1,
+    "order": 56,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/lookup-snapshots",
+    "round": 1,
+    "order": 57,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cores/<id>",
+    "round": 1,
+    "order": 58,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes",
+    "round": 1,
+    "order": 64,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/nova",
+    "round": 1,
+    "order": 65,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/nova",
+    "round": 1,
+    "order": 66,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/<id>",
+    "round": 1,
+    "order": 67,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/<id>",
+    "round": 1,
+    "order": 68,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot",
+    "round": 1,
+    "order": 69,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Publicação)",
+    "round": 1,
+    "order": 70,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id> (Retirada)",
+    "round": 1,
+    "order": 71,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id> (Retirada)",
+    "round": 1,
+    "order": 72,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot (Retirada)",
+    "round": 1,
+    "order": 73,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/withdrawals",
+    "round": 1,
+    "order": 74,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Retirada)",
+    "round": 1,
+    "order": 75,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures",
+    "round": 1,
+    "order": 83,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures/<id>",
+    "round": 1,
+    "order": 84,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/master-erasures/<id>",
+    "round": 1,
+    "order": 85,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /sair",
+    "round": 1,
+    "order": 86,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /entrar",
+    "round": 2,
+    "order": 91,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /robots.txt",
+    "round": 2,
+    "order": 92,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /busca.js",
+    "round": 2,
+    "order": 93,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /envio.js",
+    "round": 2,
+    "order": 94,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /entrar",
+    "round": 2,
+    "order": 95,
+    "status": 303,
+    "cpu": 22,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (16 MiB descomprimidos)",
+    "round": 2,
+    "order": 96,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (16 MiB descomprimidos)",
+    "round": 2,
+    "order": 97,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (20 mil registros)",
+    "round": 2,
+    "order": 98,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (20 mil registros)",
+    "round": 2,
+    "order": 99,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /base-de-apoio",
+    "round": 2,
+    "order": 100,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 2,
+    "order": 101,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (link com Base)",
+    "round": 2,
+    "order": 102,
+    "status": 303,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /base-de-apoio/vinculos",
+    "round": 2,
+    "order": 103,
+    "status": 200,
+    "cpu": 13,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>",
+    "round": 2,
+    "order": 104,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 2,
+    "order": 105,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token>/upload",
+    "round": 2,
+    "order": 106,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (metadados)",
+    "round": 2,
+    "order": 107,
+    "status": 303,
+    "cpu": 7,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 2,
+    "order": 108,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (troca por link)",
+    "round": 2,
+    "order": 109,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>/novo-cartaz",
+    "round": 2,
+    "order": 110,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token>/upload",
+    "round": 2,
+    "order": 111,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token> (cadastro por link)",
+    "round": 2,
+    "order": 112,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 2,
+    "order": 113,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token>/upload",
+    "round": 2,
+    "order": 114,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (arquivo PNG 40 MP)",
+    "round": 2,
+    "order": 115,
+    "status": 303,
+    "cpu": 11,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /design/<id>",
+    "round": 2,
+    "order": 116,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /design/<id>",
+    "round": 2,
+    "order": 117,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /notas-de-design",
+    "round": 2,
+    "order": 118,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id>",
+    "round": 2,
+    "order": 119,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id>",
+    "round": 2,
+    "order": 120,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/status",
+    "round": 2,
+    "order": 121,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (erro da imagem)",
+    "round": 2,
+    "order": 122,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/images/<id>/input",
+    "round": 2,
+    "order": 123,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/masters/<hash>.<ext> (Matriz PNG 40 MP)",
+    "round": 2,
+    "order": 124,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 125,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 126,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 127,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 128,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 129,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 130,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 131,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 132,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 133,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 134,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 135,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 2,
+    "order": 136,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP)",
+    "round": 2,
+    "order": 137,
+    "status": 200,
+    "cpu": 9,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/masters",
+    "round": 2,
+    "order": 138,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-inputs",
+    "round": 2,
+    "order": 139,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/legacy-masters",
+    "round": 2,
+    "order": 140,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/objects/masters/<hash>.<ext>",
+    "round": 2,
+    "order": 141,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/objects/masters/<hash>.<ext>",
+    "round": 2,
+    "order": 142,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/images/<id>/input",
+    "round": 2,
+    "order": 143,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/lookup-snapshots",
+    "round": 2,
+    "order": 144,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cores/<id>",
+    "round": 2,
+    "order": 145,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes",
+    "round": 2,
+    "order": 150,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/nova",
+    "round": 2,
+    "order": 151,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/nova",
+    "round": 2,
+    "order": 152,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/<id>",
+    "round": 2,
+    "order": 153,
+    "status": 200,
+    "cpu": 7,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/<id>",
+    "round": 2,
+    "order": 154,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot",
+    "round": 2,
+    "order": 155,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Publicação)",
+    "round": 2,
+    "order": 156,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id> (Retirada)",
+    "round": 2,
+    "order": 157,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id> (Retirada)",
+    "round": 2,
+    "order": 158,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot (Retirada)",
+    "round": 2,
+    "order": 159,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/withdrawals",
+    "round": 2,
+    "order": 160,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Retirada)",
+    "round": 2,
+    "order": 161,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures",
+    "round": 2,
+    "order": 165,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures/<id>",
+    "round": 2,
+    "order": 166,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/master-erasures/<id>",
+    "round": 2,
+    "order": 167,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /sair",
+    "round": 2,
+    "order": 168,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /entrar",
+    "round": 3,
+    "order": 176,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /robots.txt",
+    "round": 3,
+    "order": 177,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /busca.js",
+    "round": 3,
+    "order": 178,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /envio.js",
+    "round": 3,
+    "order": 179,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /entrar",
+    "round": 3,
+    "order": 180,
+    "status": 303,
+    "cpu": 34,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (16 MiB descomprimidos)",
+    "round": 3,
+    "order": 181,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (16 MiB descomprimidos)",
+    "round": 3,
+    "order": 182,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (20 mil registros)",
+    "round": 3,
+    "order": 183,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (20 mil registros)",
+    "round": 3,
+    "order": 184,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /base-de-apoio",
+    "round": 3,
+    "order": 185,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 3,
+    "order": 186,
+    "status": 200,
+    "cpu": 8,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (link com Base)",
+    "round": 3,
+    "order": 187,
+    "status": 303,
+    "cpu": 8,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /base-de-apoio/vinculos",
+    "round": 3,
+    "order": 188,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>",
+    "round": 3,
+    "order": 189,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 3,
+    "order": 190,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token>/upload",
+    "round": 3,
+    "order": 191,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (metadados)",
+    "round": 3,
+    "order": 192,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 3,
+    "order": 193,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (troca por link)",
+    "round": 3,
+    "order": 194,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>/novo-cartaz",
+    "round": 3,
+    "order": 195,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token>/upload",
+    "round": 3,
+    "order": 196,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token> (cadastro por link)",
+    "round": 3,
+    "order": 197,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 3,
+    "order": 198,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token>/upload",
+    "round": 3,
+    "order": 199,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (arquivo PNG 40 MP)",
+    "round": 3,
+    "order": 200,
+    "status": 303,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /design/<id>",
+    "round": 3,
+    "order": 201,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /design/<id>",
+    "round": 3,
+    "order": 202,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /notas-de-design",
+    "round": 3,
+    "order": 203,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id>",
+    "round": 3,
+    "order": 204,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id>",
+    "round": 3,
+    "order": 205,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/status",
+    "round": 3,
+    "order": 206,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/images/<id>/input",
+    "round": 3,
+    "order": 208,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/masters/<hash>.<ext> (Matriz PNG 40 MP)",
+    "round": 3,
+    "order": 209,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 210,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 211,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 212,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 213,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 214,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 215,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 216,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 217,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 218,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 219,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 220,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 3,
+    "order": 221,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP)",
+    "round": 3,
+    "order": 222,
+    "status": 200,
+    "cpu": 9,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/masters",
+    "round": 3,
+    "order": 223,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-inputs",
+    "round": 3,
+    "order": 224,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/legacy-masters",
+    "round": 3,
+    "order": 225,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/objects/masters/<hash>.<ext>",
+    "round": 3,
+    "order": 226,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/objects/masters/<hash>.<ext>",
+    "round": 3,
+    "order": 227,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/images/<id>/input",
+    "round": 3,
+    "order": 228,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/lookup-snapshots",
+    "round": 3,
+    "order": 229,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cores/<id>",
+    "round": 3,
+    "order": 230,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes",
+    "round": 3,
+    "order": 235,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/nova",
+    "round": 3,
+    "order": 236,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/nova",
+    "round": 3,
+    "order": 237,
+    "status": 303,
+    "cpu": 6,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/<id>",
+    "round": 3,
+    "order": 238,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/<id>",
+    "round": 3,
+    "order": 239,
+    "status": 303,
+    "cpu": 7,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot",
+    "round": 3,
+    "order": 240,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Publicação)",
+    "round": 3,
+    "order": 241,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id> (Retirada)",
+    "round": 3,
+    "order": 242,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id> (Retirada)",
+    "round": 3,
+    "order": 243,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot (Retirada)",
+    "round": 3,
+    "order": 244,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/withdrawals",
+    "round": 3,
+    "order": 245,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Retirada)",
+    "round": 3,
+    "order": 246,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures",
+    "round": 3,
+    "order": 251,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures/<id>",
+    "round": 3,
+    "order": 252,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/master-erasures/<id>",
+    "round": 3,
+    "order": 253,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /sair",
+    "round": 3,
+    "order": 254,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /entrar",
+    "round": 4,
+    "order": 258,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /robots.txt",
+    "round": 4,
+    "order": 259,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /busca.js",
+    "round": 4,
+    "order": 260,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /envio.js",
+    "round": 4,
+    "order": 261,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /entrar",
+    "round": 4,
+    "order": 262,
+    "status": 303,
+    "cpu": 22,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (16 MiB descomprimidos)",
+    "round": 4,
+    "order": 263,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (16 MiB descomprimidos)",
+    "round": 4,
+    "order": 264,
+    "status": 204,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (20 mil registros)",
+    "round": 4,
+    "order": 265,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (20 mil registros)",
+    "round": 4,
+    "order": 266,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /base-de-apoio",
+    "round": 4,
+    "order": 267,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 4,
+    "order": 268,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (link com Base)",
+    "round": 4,
+    "order": 269,
+    "status": 303,
+    "cpu": 10,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /base-de-apoio/vinculos",
+    "round": 4,
+    "order": 270,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>",
+    "round": 4,
+    "order": 271,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 4,
+    "order": 272,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token>/upload",
+    "round": 4,
+    "order": 273,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (metadados)",
+    "round": 4,
+    "order": 274,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 4,
+    "order": 275,
+    "status": 200,
+    "cpu": 8,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (troca por link)",
+    "round": 4,
+    "order": 276,
+    "status": 303,
+    "cpu": 7,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>/novo-cartaz",
+    "round": 4,
+    "order": 277,
+    "status": 200,
+    "cpu": 6,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token>/upload",
+    "round": 4,
+    "order": 278,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 4,
+    "order": 280,
+    "status": 200,
+    "cpu": 11,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token>/upload",
+    "round": 4,
+    "order": 281,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (arquivo PNG 40 MP)",
+    "round": 4,
+    "order": 282,
+    "status": 303,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /design/<id>",
+    "round": 4,
+    "order": 283,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /design/<id>",
+    "round": 4,
+    "order": 284,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /notas-de-design",
+    "round": 4,
+    "order": 285,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id>",
+    "round": 4,
+    "order": 286,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id>",
+    "round": 4,
+    "order": 287,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/status",
+    "round": 4,
+    "order": 288,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (erro da imagem)",
+    "round": 4,
+    "order": 289,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/images/<id>/input",
+    "round": 4,
+    "order": 290,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/masters/<hash>.<ext> (Matriz PNG 40 MP)",
+    "round": 4,
+    "order": 291,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 292,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 293,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 294,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 295,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 296,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 297,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 298,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 299,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 300,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 301,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 302,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 4,
+    "order": 303,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP)",
+    "round": 4,
+    "order": 304,
+    "status": 200,
+    "cpu": 11,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/masters",
+    "round": 4,
+    "order": 305,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-inputs",
+    "round": 4,
+    "order": 306,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/legacy-masters",
+    "round": 4,
+    "order": 307,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/objects/masters/<hash>.<ext>",
+    "round": 4,
+    "order": 308,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/objects/masters/<hash>.<ext>",
+    "round": 4,
+    "order": 309,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/images/<id>/input",
+    "round": 4,
+    "order": 310,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/lookup-snapshots",
+    "round": 4,
+    "order": 311,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cores/<id>",
+    "round": 4,
+    "order": 312,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes",
+    "round": 4,
+    "order": 317,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/nova",
+    "round": 4,
+    "order": 318,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/nova",
+    "round": 4,
+    "order": 319,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/<id>",
+    "round": 4,
+    "order": 320,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/<id>",
+    "round": 4,
+    "order": 321,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot",
+    "round": 4,
+    "order": 322,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Publicação)",
+    "round": 4,
+    "order": 323,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id> (Retirada)",
+    "round": 4,
+    "order": 324,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id> (Retirada)",
+    "round": 4,
+    "order": 325,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot (Retirada)",
+    "round": 4,
+    "order": 326,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/withdrawals",
+    "round": 4,
+    "order": 327,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Retirada)",
+    "round": 4,
+    "order": 328,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures",
+    "round": 4,
+    "order": 332,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures/<id>",
+    "round": 4,
+    "order": 333,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/master-erasures/<id>",
+    "round": 4,
+    "order": 334,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /sair",
+    "round": 4,
+    "order": 335,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /entrar",
+    "round": 5,
+    "order": 340,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /robots.txt",
+    "round": 5,
+    "order": 341,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /busca.js",
+    "round": 5,
+    "order": 342,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /envio.js",
+    "round": 5,
+    "order": 343,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /entrar",
+    "round": 5,
+    "order": 344,
+    "status": 303,
+    "cpu": 32,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (16 MiB descomprimidos)",
+    "round": 5,
+    "order": 345,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (16 MiB descomprimidos)",
+    "round": 5,
+    "order": 346,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (20 mil registros)",
+    "round": 5,
+    "order": 347,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (20 mil registros)",
+    "round": 5,
+    "order": 348,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /base-de-apoio",
+    "round": 5,
+    "order": 349,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 5,
+    "order": 350,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (link com Base)",
+    "round": 5,
+    "order": 351,
+    "status": 303,
+    "cpu": 9,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /base-de-apoio/vinculos",
+    "round": 5,
+    "order": 352,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>",
+    "round": 5,
+    "order": 353,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (metadados)",
+    "round": 5,
+    "order": 356,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (troca por link)",
+    "round": 5,
+    "order": 358,
+    "status": 303,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>/novo-cartaz",
+    "round": 5,
+    "order": 359,
+    "status": 200,
+    "cpu": 6,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token> (cadastro por link)",
+    "round": 5,
+    "order": 361,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token>/upload",
+    "round": 5,
+    "order": 363,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (arquivo PNG 40 MP)",
+    "round": 5,
+    "order": 364,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /design/<id>",
+    "round": 5,
+    "order": 365,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /design/<id>",
+    "round": 5,
+    "order": 366,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /notas-de-design",
+    "round": 5,
+    "order": 367,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id>",
+    "round": 5,
+    "order": 368,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id>",
+    "round": 5,
+    "order": 369,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/status",
+    "round": 5,
+    "order": 370,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (erro da imagem)",
+    "round": 5,
+    "order": 371,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/images/<id>/input",
+    "round": 5,
+    "order": 372,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/masters/<hash>.<ext> (Matriz PNG 40 MP)",
+    "round": 5,
+    "order": 373,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 374,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 375,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 376,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 377,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 378,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 379,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 380,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 381,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 382,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 383,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 384,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 5,
+    "order": 385,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP)",
+    "round": 5,
+    "order": 386,
+    "status": 200,
+    "cpu": 9,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/masters",
+    "round": 5,
+    "order": 387,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-inputs",
+    "round": 5,
+    "order": 388,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/legacy-masters",
+    "round": 5,
+    "order": 389,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/objects/masters/<hash>.<ext>",
+    "round": 5,
+    "order": 390,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/objects/masters/<hash>.<ext>",
+    "round": 5,
+    "order": 391,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/images/<id>/input",
+    "round": 5,
+    "order": 392,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/lookup-snapshots",
+    "round": 5,
+    "order": 393,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cores/<id>",
+    "round": 5,
+    "order": 394,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes",
+    "round": 5,
+    "order": 399,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/nova",
+    "round": 5,
+    "order": 400,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/nova",
+    "round": 5,
+    "order": 401,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/<id>",
+    "round": 5,
+    "order": 402,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/<id>",
+    "round": 5,
+    "order": 403,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot",
+    "round": 5,
+    "order": 404,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Publicação)",
+    "round": 5,
+    "order": 405,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id> (Retirada)",
+    "round": 5,
+    "order": 406,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id> (Retirada)",
+    "round": 5,
+    "order": 407,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot (Retirada)",
+    "round": 5,
+    "order": 408,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/withdrawals",
+    "round": 5,
+    "order": 409,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Retirada)",
+    "round": 5,
+    "order": 410,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures",
+    "round": 5,
+    "order": 415,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures/<id>",
+    "round": 5,
+    "order": 416,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/master-erasures/<id>",
+    "round": 5,
+    "order": 417,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /sair",
+    "round": 5,
+    "order": 418,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /entrar",
+    "round": 6,
+    "order": 423,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /robots.txt",
+    "round": 6,
+    "order": 424,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /busca.js",
+    "round": 6,
+    "order": 425,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /envio.js",
+    "round": 6,
+    "order": 426,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /entrar",
+    "round": 6,
+    "order": 427,
+    "status": 303,
+    "cpu": 23,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (16 MiB descomprimidos)",
+    "round": 6,
+    "order": 428,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (16 MiB descomprimidos)",
+    "round": 6,
+    "order": 429,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (20 mil registros)",
+    "round": 6,
+    "order": 430,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (20 mil registros)",
+    "round": 6,
+    "order": 431,
+    "status": 204,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /base-de-apoio",
+    "round": 6,
+    "order": 432,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 6,
+    "order": 433,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (link com Base)",
+    "round": 6,
+    "order": 434,
+    "status": 303,
+    "cpu": 6,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /base-de-apoio/vinculos",
+    "round": 6,
+    "order": 435,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>",
+    "round": 6,
+    "order": 436,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 6,
+    "order": 437,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token>/upload",
+    "round": 6,
+    "order": 438,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (metadados)",
+    "round": 6,
+    "order": 439,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 6,
+    "order": 440,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (troca por link)",
+    "round": 6,
+    "order": 441,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>/novo-cartaz",
+    "round": 6,
+    "order": 442,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token>/upload",
+    "round": 6,
+    "order": 443,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token> (cadastro por link)",
+    "round": 6,
+    "order": 444,
+    "status": 303,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 6,
+    "order": 445,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token>/upload",
+    "round": 6,
+    "order": 446,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (arquivo PNG 40 MP)",
+    "round": 6,
+    "order": 447,
+    "status": 303,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /design/<id>",
+    "round": 6,
+    "order": 448,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /design/<id>",
+    "round": 6,
+    "order": 449,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /notas-de-design",
+    "round": 6,
+    "order": 450,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id>",
+    "round": 6,
+    "order": 451,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/status",
+    "round": 6,
+    "order": 453,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/images/<id>/input",
+    "round": 6,
+    "order": 455,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/masters/<hash>.<ext> (Matriz PNG 40 MP)",
+    "round": 6,
+    "order": 456,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 457,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 458,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 459,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 460,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 461,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 462,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 463,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 464,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 465,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 466,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 467,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 6,
+    "order": 468,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP)",
+    "round": 6,
+    "order": 469,
+    "status": 200,
+    "cpu": 12,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-inputs",
+    "round": 6,
+    "order": 471,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/objects/masters/<hash>.<ext>",
+    "round": 6,
+    "order": 473,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/images/<id>/input",
+    "round": 6,
+    "order": 475,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cores/<id>",
+    "round": 6,
+    "order": 477,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes",
+    "round": 6,
+    "order": 482,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/nova",
+    "round": 6,
+    "order": 483,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/nova",
+    "round": 6,
+    "order": 484,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/<id>",
+    "round": 6,
+    "order": 485,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/<id>",
+    "round": 6,
+    "order": 486,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot",
+    "round": 6,
+    "order": 487,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Publicação)",
+    "round": 6,
+    "order": 488,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id> (Retirada)",
+    "round": 6,
+    "order": 489,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id> (Retirada)",
+    "round": 6,
+    "order": 490,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot (Retirada)",
+    "round": 6,
+    "order": 491,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/withdrawals",
+    "round": 6,
+    "order": 492,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Retirada)",
+    "round": 6,
+    "order": 493,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures",
+    "round": 6,
+    "order": 498,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures/<id>",
+    "round": 6,
+    "order": 499,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/master-erasures/<id>",
+    "round": 6,
+    "order": 500,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /sair",
+    "round": 6,
+    "order": 501,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /entrar",
+    "round": 7,
+    "order": 505,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /robots.txt",
+    "round": 7,
+    "order": 506,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /busca.js",
+    "round": 7,
+    "order": 507,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /envio.js",
+    "round": 7,
+    "order": 508,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /entrar",
+    "round": 7,
+    "order": 509,
+    "status": 303,
+    "cpu": 25,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (16 MiB descomprimidos)",
+    "round": 7,
+    "order": 510,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (16 MiB descomprimidos)",
+    "round": 7,
+    "order": 511,
+    "status": 204,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash>/records (20 mil registros)",
+    "round": 7,
+    "order": 512,
+    "status": 204,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/lookup/<hash> (20 mil registros)",
+    "round": 7,
+    "order": 513,
+    "status": 204,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /base-de-apoio",
+    "round": 7,
+    "order": 514,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 7,
+    "order": 515,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (link com Base)",
+    "round": 7,
+    "order": 516,
+    "status": 303,
+    "cpu": 6,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /base-de-apoio/vinculos",
+    "round": 7,
+    "order": 517,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>",
+    "round": 7,
+    "order": 518,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 7,
+    "order": 519,
+    "status": 200,
+    "cpu": 7,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token>/upload",
+    "round": 7,
+    "order": 520,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (metadados)",
+    "round": 7,
+    "order": 521,
+    "status": 303,
+    "cpu": 12,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /cartazes/editar/<id>",
+    "round": 7,
+    "order": 522,
+    "status": 200,
+    "cpu": 5,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/editar/<id>/<token> (troca por link)",
+    "round": 7,
+    "order": 523,
+    "status": 303,
+    "cpu": 9,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /filmes/<id>/novo-cartaz",
+    "round": 7,
+    "order": 524,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /filmes/<id>/novo-cartaz/<token>/upload",
+    "round": 7,
+    "order": 525,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /",
+    "round": 7,
+    "order": 527,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token>/upload",
+    "round": 7,
+    "order": 528,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cartazes/<token> (arquivo PNG 40 MP)",
+    "round": 7,
+    "order": 529,
+    "status": 303,
+    "cpu": 12,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /design/<id>",
+    "round": 7,
+    "order": 530,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /design/<id>",
+    "round": 7,
+    "order": 531,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /notas-de-design",
+    "round": 7,
+    "order": 532,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id>",
+    "round": 7,
+    "order": 533,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id>",
+    "round": 7,
+    "order": 534,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/status",
+    "round": 7,
+    "order": 535,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (erro da imagem)",
+    "round": 7,
+    "order": 536,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/images/<id>/input",
+    "round": 7,
+    "order": 537,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/masters/<hash>.<ext> (Matriz PNG 40 MP)",
+    "round": 7,
+    "order": 538,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 539,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 540,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 541,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 542,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 543,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 544,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 545,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 546,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 547,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 548,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 549,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "PUT /api/publication/objects/p/<hash>/<arquivo> (Derivado)",
+    "round": 7,
+    "order": 550,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/images/<id> (imagem pronta com Matriz de 40 MP)",
+    "round": 7,
+    "order": 551,
+    "status": 200,
+    "cpu": 12,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/masters",
+    "round": 7,
+    "order": 552,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-inputs",
+    "round": 7,
+    "order": 553,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/legacy-masters",
+    "round": 7,
+    "order": 554,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/objects/masters/<hash>.<ext>",
+    "round": 7,
+    "order": 555,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/objects/masters/<hash>.<ext>",
+    "round": 7,
+    "order": 556,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "DELETE /api/publication/images/<id>/input",
+    "round": 7,
+    "order": 557,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/lookup-snapshots",
+    "round": 7,
+    "order": 558,
+    "status": 200,
+    "cpu": 0,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /cores/<id>",
+    "round": 7,
+    "order": 559,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes",
+    "round": 7,
+    "order": 564,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/nova",
+    "round": 7,
+    "order": 565,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/nova",
+    "round": 7,
+    "order": 566,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /colecoes/<id>",
+    "round": 7,
+    "order": 567,
+    "status": 200,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /colecoes/<id>",
+    "round": 7,
+    "order": 568,
+    "status": 303,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot",
+    "round": 7,
+    "order": 569,
+    "status": 200,
+    "cpu": 2,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /direitos/<id> (Retirada)",
+    "round": 7,
+    "order": 571,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /direitos/<id> (Retirada)",
+    "round": 7,
+    "order": 572,
+    "status": 303,
+    "cpu": 3,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/snapshot (Retirada)",
+    "round": 7,
+    "order": 573,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/withdrawals",
+    "round": 7,
+    "order": 574,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /api/publication/complete (Retirada)",
+    "round": 7,
+    "order": 575,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures",
+    "round": 7,
+    "order": 580,
+    "status": 200,
+    "cpu": 1,
+    "outcome": "ok"
+  },
+  {
+    "route": "GET /api/publication/master-erasures/<id>",
+    "round": 7,
+    "order": 581,
+    "status": 200,
+    "cpu": 4,
+    "outcome": "ok"
+  },
+  {
+    "route": "POST /sair",
+    "round": 7,
+    "order": 583,
+    "status": 303,
+    "cpu": 1,
+    "outcome": "ok"
+  }
+]

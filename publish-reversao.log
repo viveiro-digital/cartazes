@@ -1,0 +1,80 @@
+
+> @cartazes/site@0.0.0 build <checkout>/site
+> astro build
+
+21:59:45 [types] Generated 44ms
+21:59:45 [build] output: "static"
+21:59:45 [build] mode: "static"
+21:59:45 [build] directory: <checkout>/site/dist/
+21:59:45 [build] Collecting build info...
+21:59:45 [build] ✓ Completed in 73ms.
+21:59:45 [build] Building static entrypoints...
+21:59:45 [vite] ✓ built in 215ms
+21:59:45 [vite] ✓ built in 53ms
+21:59:45 [build] Rearranging server assets...
+
+ generating static routes 
+21:59:45   ├─ /404.html (+10ms) 
+21:59:45   ├─ /colecoes/colecao-sintetica-da-homologacao/index.html (+3ms) 
+21:59:45   ├─ /colecoes/index.html (+3ms) 
+21:59:45   ├─ /design/estudio-sintetico-homologacao/index.html (+2ms) 
+21:59:45   ├─ /filmes/farol-de-papel-2024/aaj4zae/index.html (+10ms) 
+21:59:45   ├─ /filmes/a-mordida-2019/index.html (+4ms) 
+21:59:45   ├─ /filmes/farol-de-papel-2024/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-01-2001/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-06-2006/index.html (+2ms) 
+21:59:45   ├─ /filmes/filme-sintetico-07-2007-pre-novo/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-08-2008/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-09-2009/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-10-2010/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-11-2011/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-12-2012/index.html (+1ms) 
+21:59:45   ├─ /filmes/macunaima-1969/index.html (+1ms) 
+21:59:45   ├─ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html (+1ms) 
+21:59:45   ├─ /filmes/filme-sintetico-02-2002/index.html (+1ms) 
+21:59:45   ├─ /gallery-cards.json (+2ms) 
+21:59:45   ├─ /gallery-facets.json (+2ms) 
+21:59:45   ├─ /gallery-index.json (+45ms) 
+21:59:45   ├─ /robots.txt (+1ms) 
+21:59:45   ├─ /sitemap.xml (+2ms) 
+21:59:45   ├─ /sobre/index.html (+1ms) 
+21:59:45   ├─ /index.html (+3ms) 
+21:59:45 ✓ Completed in 128ms.
+
+21:59:45 [build] ✓ Completed in 428ms.
+21:59:45 [build] 20 page(s) built in 513ms
+21:59:45 [build] Complete!
+
+ ⛅️ wrangler 4.166.0 (update available 4.169.1)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 56 files from the assets directory <checkout>/site/dist
+🌀 Starting asset upload...
+🌀 Found 6 new or modified static assets to upload. Proceeding with upload...
++ /gallery-index.json
++ /gallery-cards.json
++ /sitemap.xml
++ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html
++ /filmes/filme-sintetico-07-2007-pre-novo/index.html
++ /index.html
+Uploaded 2 of 6 assets
+Uploaded 4 of 6 assets
+Uploaded 6 of 6 assets
+✨ Success! Uploaded 6 files (28 already uploaded) (1.47 sec)
+
+Total Upload: 9.88 KiB / gzip: 3.47 KiB
+Your Worker has access to the following bindings:
+Binding                                           Resource       
+env.DERIVATIVES (cartazes-lote3-derivatives)      R2 Bucket      
+env.ASSETS                                        Assets         
+
+Uploaded cartazes-lote3-site (8.70 sec)
+Deployed cartazes-lote3-site triggers (1.87 sec)
+  https://cartazes-lote3-site.bibliotecadezines.workers.dev
+Current Version ID: 5531a0ed-257b-4e62-ab0b-8c673623b736
+From <homolog>/export
+ * branch            homolog-lote3 -> FETCH_HEAD
+To <homolog>/export.git
+   86dfc51..9326bbe  HEAD -> homolog-lote3
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.
+4 Matrizes preservadas no R2: Informe external_masters em uma pasta do HD externo sob /Volumes. (4).

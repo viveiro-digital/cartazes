@@ -1,0 +1,9 @@
+ok   login com Turnstile de teste · POST /entrar 303
+ok   busca macunaima · posição 1; 1969 · Ficção · 108 min · Joaquim Pedro de Andrade · ANCINE
+ok   busca pixote e erro de digitação · "pixote" posição 1; "pixotte a lei do mais fraco" achou
+ok   CIDADE; CAMPO igual a cidade campo · 1 resultados idênticos
+ok   cadastro com upload, EXIF/GPS e design outro + nota · 6 resultados; PUT R2 200 com CORS da origem do editor
+ok   cadastro com link · sem PUT; salvo na fila
+ok   filme já no acervo abre a ficha com CPB · CPB B0300003200000 na ficha do editor
+ok   cadastro de 12 Cartazes de preenchimento · 12 enviados
+ok   notas de design listam o outro + nota

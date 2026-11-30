@@ -1,0 +1,141 @@
+Cartazes de teste (4)
+  01M8MZ5Y3RP4J7GGPPM8M0B3BJ · /id/x1t6fzc/ · "Câncer" · "Cartaz sintético a partir de sugestão do TMDB" · De teste
+  01M8MYJNWKBZ4349JV33KDCFDH · /id/qs27rp8/ · "Deus e o Diabo na Terra do Sol" · "Cartaz sintético a partir de sugestão do TMDB" · De teste
+  01M8MY2DRXGHHZ7W3GS918Z4SR · /id/mvde2wv/ · "Filme Sintético 03" · "Cartaz sintético 03 para paginar a galeria." · De teste
+  01M8MY2HH1G047EGZX1SHE286R · /id/083kwd1/ · "Filme Sintético 04" · "Cartaz sintético 04 para paginar a galeria." · De teste
+Derivados (18)
+  p/072d9a81e6cb05c3da6702f716e422befb26b70ec648834dd1b37236fadffd70/share.jpg
+  p/1283c496f865c4917da54e1d8d02fbc6f05d888c50e70e002f0f229595840c78/640.jpg
+  p/14d0d5495f709bc9b9fa4765c7d5e2c3c3aa28f3e6029023fdc29eb6e845b398/320.jpg
+  p/1b9a21803913306a53f59bf4bdb96449b4b9a41486371cf4ebfe173dfb439040/640.avif
+  p/2c878ea771b2d74d86ded873d7b1c771109dd7caea8ac29eee121c66568fea7e/900.jpg
+  p/3f1392fb147bdbd079884bb2a48ea88b8d38d31e31362c11f5ccc7632d3c839d/320.jpg
+  p/4fad9e86050206f9b5694ec642a7023f540172087f57de886e7f0738f99cff55/640.jpg
+  p/52ef9ae6defdb6bfc58c2d25f91d99115bb6c39d04edb6f4abf418050b4db8de/480.jpg
+  p/5e9a06807ab01ba1ec1f601fee31fec14b62836c091858f6042940ba152ad8f3/900.jpg
+  p/5f8f42115e2811c6c00da69df4b3673ab65db722c1a0c8d7f0ce4a9e1d3e37a7/320.avif
+  p/64b837d1143e399189268444891c83700cdd9444403c84a2d49bbe313a4b51ad/share.jpg
+  p/6aa7c2faefe0561c7f87534b248c9d3a6655a1d3f6cb5ab1cc113dbae00cccd4/480.avif
+  p/9912e8694dbab0f0acaaa4ea9e0dd2b8af048ba0c351c6b50b9e778205466158/480.avif
+  p/9a554e769b639d8f5f4994364ce3d0147951b5dc8307d7f0f35bf4c28a345969/640.avif
+  p/c45b57b57b1fcdfdba8883cb944c9b66a36d7d960f9b992650d526e32102532f/900.avif
+  p/cc9c5ccae804cb57523ca557fca21277aa528bc87a774d05eb16316caef7873b/480.jpg
+  p/e3348ba01945edc122f291df891c7fbf9951b78273399ec26b2b0c902e607d3d/900.avif
+  p/f5aa851878fb9c4e559c8da45f72662159bc4f59e3643a7daa56d235c1f3be60/320.avif
+Objetos privados no R2 (6)
+  staging/01M8MY2EB4C22TSWCZQ2FFK2TM
+  staging/01M8MY2J1MYCQDWB37CDMY679S
+  uploads/01M8MY2FM6J856ZPD5AKPTH5WV
+  uploads/01M8MY2KC8JC3JPXMS4TK8NQC0
+  masters/b5bc9c2cd93e9d8a84df5e96db2b30c9296df8b7e31ec6cbe4abb0125ad81fa7.jpg
+  masters/da84b72c715f03eeeb26c1be01779116a75f60580905e84bfd5d6888e2ea64ff.jpg
+Coleções de teste (2)
+  01M8MYBWE5C7JNYXJ4CSD3CM5B · "Coleção Sintética Nunca Publicada"
+  01M8MZ97HZRWP7HXNSK76A1AXZ · "Coleção Sintética de Teste"
+Agentes exclusivos dos Cartazes de teste (1)
+  01M8MZ96KBJ1VFM3SERM6063SB · "Agente Sintético de Teste"
+Coleções reais que ficarão vazias e serão despublicadas (0)
+Agentes cujo slug do Pré-lançamento será liberado (0)
+Coleções cujo aviso do Pré-lançamento será removido (0)
+Cartazes reais elegíveis para Publicação: 14
+Inventário SHA-256: bbaebc3377b64a7fe70205baefe8006a48e87686990f2897203c59a336c3aeb1
+
+> @cartazes/site@0.0.0 build <checkout>/site
+> astro build
+
+21:57:43 [types] Generated 36ms
+21:57:43 [build] output: "static"
+21:57:43 [build] mode: "static"
+21:57:43 [build] directory: <checkout>/site/dist/
+21:57:43 [build] Collecting build info...
+21:57:43 [build] ✓ Completed in 55ms.
+21:57:43 [build] Building static entrypoints...
+21:57:43 [vite] ✓ built in 152ms
+21:57:43 [vite] ✓ built in 44ms
+21:57:43 [build] Rearranging server assets...
+
+ generating static routes 
+21:57:43   ├─ /404.html (+8ms) 
+21:57:43   ├─ /colecoes/colecao-sintetica-da-homologacao/index.html (+3ms) 
+21:57:43   ├─ /colecoes/index.html (+3ms) 
+21:57:43   ├─ /design/estudio-sintetico-homologacao/index.html (+2ms) 
+21:57:43   ├─ /filmes/farol-de-papel-2024/aaj4zae/index.html (+6ms) 
+21:57:43   ├─ /filmes/a-mordida-2019/index.html (+1ms) 
+21:57:43   ├─ /filmes/farol-de-papel-2024/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-01-2001/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-05-2005/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-06-2006/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-07-2007-pre/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-08-2008/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-09-2009/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-10-2010/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-11-2011/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-12-2012/index.html (+1ms) 
+21:57:43   ├─ /filmes/macunaima-1969/index.html (+1ms) 
+21:57:43   ├─ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html (+1ms) 
+21:57:43   ├─ /filmes/filme-sintetico-02-2002/index.html (+1ms) 
+21:57:43   ├─ /gallery-cards.json (+2ms) 
+21:57:43   ├─ /gallery-facets.json (+2ms) 
+21:57:43   ├─ /gallery-index.json (+42ms) 
+21:57:43   ├─ /pagina/2/index.html (+2ms) 
+21:57:43   ├─ /robots.txt (+1ms) 
+21:57:43   ├─ /sitemap.xml (+2ms) 
+21:57:43   ├─ /sobre/index.html (+1ms) 
+21:57:43   ├─ /index.html (+2ms) 
+21:57:43 ✓ Completed in 112ms.
+
+21:57:43 [build] ✓ Completed in 332ms.
+21:57:43 [build] 22 page(s) built in 398ms
+21:57:43 [build] Complete!
+
+ ⛅️ wrangler 4.166.0 (update available 4.169.1)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 60 files from the assets directory <checkout>/site/dist
+🌀 Starting asset upload...
+🌀 Found 25 new or modified static assets to upload. Proceeding with upload...
++ /robots.txt
++ /sobre/index.html
++ /design/estudio-sintetico-homologacao/index.html
++ /filmes/filme-sintetico-09-2009/index.html
++ /filmes/filme-sintetico-11-2011/index.html
++ /filmes/filme-sintetico-07-2007-pre/index.html
++ /colecoes/colecao-sintetica-da-homologacao/index.html
++ /filmes/macunaima-1969/index.html
++ /index.html
++ /gallery-facets.json
++ /gallery-index.json
++ /filmes/a-mordida-2019/index.html
++ /filmes/farol-de-papel-2024/aaj4zae/index.html
++ /filmes/farol-de-papel-2024/index.html
++ /filmes/filme-sintetico-10-2010/index.html
++ /filmes/filme-sintetico-08-2008/index.html
++ /pagina/2/index.html
++ /colecoes/index.html
++ /sitemap.xml
++ /filmes/filme-sintetico-06-2006/index.html
++ /filmes/filme-sintetico-05-2005/index.html
++ /filmes/filme-sintetico-01-2001/index.html
++ /filmes/filme-sintetico-12-2012/index.html
++ /filmes/pixote-a-lei-do-mais-fraco-1980/index.html
++ /gallery-cards.json
+Uploaded 8 of 25 assets
+Uploaded 17 of 25 assets
+Uploaded 25 of 25 assets
+✨ Success! Uploaded 25 files (11 already uploaded) (1.92 sec)
+
+Total Upload: 9.99 KiB / gzip: 3.51 KiB
+Your Worker has access to the following bindings:
+Binding                                           Resource       
+env.DERIVATIVES (cartazes-lote3-derivatives)      R2 Bucket      
+env.ASSETS                                        Assets         
+
+Uploaded cartazes-lote3-site (9.15 sec)
+Deployed cartazes-lote3-site triggers (2.05 sec)
+  https://cartazes-lote3-site.bibliotecadezines.workers.dev
+Current Version ID: af80dc16-b7ca-4398-a4c8-1e6fad616e2f
+From <homolog>/export
+ * branch            homolog-lote3 -> FETCH_HEAD
+To <homolog>/export.git
+   3f278fe..9af0690  HEAD -> homolog-lote3
+Publicação concluída · 0 imagens prontas · 0 com erro · 0 para tentar novamente.

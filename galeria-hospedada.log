@@ -1,0 +1,8 @@
+ok   nenhum JSON antes da interação · GET / sem gallery-*.json
+ok   arquivo de Recortes sob demanda · carregado ao abrir “Recortes”; JSON antes: nenhum
+ok   parâmetros dos Recortes em português · decada, letreiro
+ok   até 3 cores e Família por E · 4 ∩ 4 ∩ 6 → 1 Cartazes
+ok   link compartilhável · ?cor=1b3657,e4734b&familia=azul
+ok   remover e Voltar · remover deu 1; Voltar restaurou 1 e depois 1
+ok   Recortes com cor e busca · /?q=macunaima&cor=1b3657&decada=1960&letreiro=mao → 1
+ok   p95 hospedado (Pixel 5, CPU 4×) · frio 553.2 ms (navegação completa) · quente 34.5 ms (3ª cor)

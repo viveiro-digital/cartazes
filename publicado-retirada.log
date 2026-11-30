@@ -1,0 +1,4 @@
+ok   aviso de retirada com HTTP 200 e noindex · /filmes/filme-sintetico-02-2002/ e /id/hzpsqdv/ 301
+ok   Derivados exclusivos 404 · 9 Derivados
+ok   fora da galeria, da busca, das Coleções e do sitemap · galeria estática, JSON, busca, Coleção e sitemap
+FAIL fora do export · Expected values to be strictly equal: 1 !== 0

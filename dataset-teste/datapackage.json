@@ -1,0 +1,405 @@
+{
+  "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",
+  "name": "acervo-de-cartazes",
+  "title": "Dataset aberto do Acervo de cartazes do cinema brasileiro",
+  "description": "Filmes brasileiros cruzados entre ANCINE e Wikidata e Cartazes publicados com Metadados de design, Créditos, Fontes e declarações de direitos.",
+  "licenses": [
+    {
+      "name": "CC0-1.0",
+      "title": "CC0 1.0 Universal",
+      "path": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Agência Nacional do Cinema (ANCINE)",
+      "path": "https://www.gov.br/ancine/pt-br/acesso-a-informacao/dados-abertos"
+    },
+    {
+      "title": "Wikidata",
+      "path": "https://www.wikidata.org/"
+    },
+    {
+      "title": "Acervo de cartazes",
+      "path": "https://github.com/viveiro-digital/cartazes"
+    }
+  ],
+  "resources": [
+    {
+      "name": "films",
+      "path": "films.csv",
+      "format": "csv",
+      "type": "table",
+      "encoding": "utf-8-sig",
+      "schema": {
+        "fields": [
+          {
+            "name": "film_key",
+            "type": "string",
+            "description": "Chave do Filme no Dataset.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "public_id",
+            "type": "string",
+            "description": "Link permanente no Acervo."
+          },
+          {
+            "name": "cpb",
+            "type": "string",
+            "description": "CPB literal da ANCINE, com prefixo B e zeros."
+          },
+          {
+            "name": "qid",
+            "type": "string",
+            "description": "Item do Filme no Wikidata."
+          },
+          {
+            "name": "tmdb_id",
+            "type": "string",
+            "description": "ID TMDB publicado pelo Wikidata (P4947)."
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "description": "Título de exibição."
+          },
+          {
+            "name": "title_source",
+            "type": "string",
+            "description": "Origem da grafia: ancine, wikidata ou archive."
+          },
+          {
+            "name": "year",
+            "type": "integer",
+            "description": "Ano do registro descrito."
+          },
+          {
+            "name": "work_type",
+            "type": "string",
+            "description": "Ficção, documentário ou animação."
+          },
+          {
+            "name": "runtime_min",
+            "type": "integer",
+            "description": "Duração em minutos inteiros."
+          }
+        ],
+        "primaryKey": [
+          "film_key"
+        ]
+      }
+    },
+    {
+      "name": "posters",
+      "path": "posters.csv",
+      "format": "csv",
+      "type": "table",
+      "encoding": "utf-8-sig",
+      "schema": {
+        "fields": [
+          {
+            "name": "public_id",
+            "type": "string",
+            "description": "Link permanente no Acervo.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "film_key",
+            "type": "string",
+            "description": "Chave do Filme no Dataset."
+          },
+          {
+            "name": "film_public_id",
+            "type": "string",
+            "description": "Link permanente do Filme."
+          },
+          {
+            "name": "cpb",
+            "type": "string",
+            "description": "CPB literal da ANCINE, com prefixo B e zeros."
+          },
+          {
+            "name": "qid",
+            "type": "string",
+            "description": "Item do Filme no Wikidata."
+          },
+          {
+            "name": "is_primary",
+            "type": "integer",
+            "description": "1 para o Cartaz principal, 0 para um Cartaz adicional."
+          },
+          {
+            "name": "designation",
+            "type": "string",
+            "description": "Designação da peça."
+          },
+          {
+            "name": "territory",
+            "type": "string",
+            "description": "Território de circulação."
+          },
+          {
+            "name": "year",
+            "type": "integer",
+            "description": "Ano do registro descrito."
+          },
+          {
+            "name": "official_evidence",
+            "type": "string",
+            "description": "Evidência de que é uma peça oficial."
+          },
+          {
+            "name": "printing",
+            "type": "string",
+            "description": "Informação de impressão."
+          },
+          {
+            "name": "caption",
+            "type": "string",
+            "description": "Legenda curatorial."
+          },
+          {
+            "name": "alt_text",
+            "type": "string",
+            "description": "Descrição visual."
+          },
+          {
+            "name": "rights_statement",
+            "type": "string",
+            "description": "Código da Declaração de direitos."
+          },
+          {
+            "name": "rights_statement_uri",
+            "type": "string",
+            "description": "URI da Declaração de direitos."
+          },
+          {
+            "name": "rights_holder",
+            "type": "string",
+            "description": "Titular dos direitos conforme registro."
+          },
+          {
+            "name": "design",
+            "type": "object",
+            "description": "Metadados de design manuais no vocabulário público."
+          },
+          {
+            "name": "color",
+            "type": "object",
+            "description": "Paleta, proporções, coordenadas perceptuais e demais Metadados de design calculados."
+          },
+          {
+            "name": "physical_dimensions_cm",
+            "type": "object",
+            "description": "Dimensões físicas em centímetros."
+          },
+          {
+            "name": "reproduction_credit",
+            "type": "string",
+            "description": "Crédito da Reprodução exibida."
+          },
+          {
+            "name": "credits",
+            "type": "array",
+            "description": "Créditos com papel, grafia, certeza, Fonte de atribuição e Agente quando identificado."
+          },
+          {
+            "name": "sources",
+            "type": "array",
+            "description": "Fontes do Cartaz e da Reprodução exibida, com escopo, tipo, nome, URL, identificador, usos e data de acesso."
+          }
+        ],
+        "primaryKey": [
+          "public_id"
+        ],
+        "foreignKeys": [
+          {
+            "fields": [
+              "film_key"
+            ],
+            "reference": {
+              "resource": "films",
+              "fields": [
+                "film_key"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "directors",
+      "path": "directors.csv",
+      "format": "csv",
+      "type": "table",
+      "encoding": "utf-8-sig",
+      "schema": {
+        "fields": [
+          {
+            "name": "film_key",
+            "type": "string",
+            "description": "Chave do Filme no Dataset.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "position",
+            "type": "integer",
+            "description": "Ordem na fonte, a partir de 1.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "description": "Nome de direção conforme a fonte."
+          }
+        ],
+        "primaryKey": [
+          "film_key",
+          "position"
+        ],
+        "foreignKeys": [
+          {
+            "fields": [
+              "film_key"
+            ],
+            "reference": {
+              "resource": "films",
+              "fields": [
+                "film_key"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "countries",
+      "path": "countries.csv",
+      "format": "csv",
+      "type": "table",
+      "encoding": "utf-8-sig",
+      "schema": {
+        "fields": [
+          {
+            "name": "film_key",
+            "type": "string",
+            "description": "Chave do Filme no Dataset.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "position",
+            "type": "integer",
+            "description": "Ordem na fonte, a partir de 1.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "country",
+            "type": "string",
+            "description": "País de origem em ISO 3166-1 alfa-2."
+          }
+        ],
+        "primaryKey": [
+          "film_key",
+          "position"
+        ],
+        "foreignKeys": [
+          {
+            "fields": [
+              "film_key"
+            ],
+            "reference": {
+              "resource": "films",
+              "fields": [
+                "film_key"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "releases",
+      "path": "releases.csv",
+      "format": "csv",
+      "type": "table",
+      "encoding": "utf-8-sig",
+      "schema": {
+        "fields": [
+          {
+            "name": "film_key",
+            "type": "string",
+            "description": "Chave do Filme no Dataset.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "release_date",
+            "type": "date",
+            "description": "Data de lançamento comercial na série da ANCINE.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "distributor",
+            "type": "string",
+            "description": "Razão social da distribuidora informada pela ANCINE.",
+            "constraints": {
+              "required": true
+            }
+          }
+        ],
+        "primaryKey": [
+          "film_key",
+          "release_date",
+          "distributor"
+        ],
+        "foreignKeys": [
+          {
+            "fields": [
+              "film_key"
+            ],
+            "reference": {
+              "resource": "films",
+              "fields": [
+                "film_key"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "films-jsonl",
+      "path": "films.jsonl",
+      "mediatype": "application/x-ndjson",
+      "format": "jsonl"
+    },
+    {
+      "name": "posters-jsonl",
+      "path": "posters.jsonl",
+      "mediatype": "application/x-ndjson",
+      "format": "jsonl"
+    },
+    {
+      "name": "films-sqlite",
+      "path": "films.sqlite",
+      "format": "sqlite",
+      "mediatype": "application/vnd.sqlite3"
+    }
+  ]
+}

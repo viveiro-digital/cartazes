@@ -1,0 +1,14 @@
+README.md
+SHA256SUMS
+countries.csv
+data-dictionary.md
+datapackage.json
+directors.csv
+films.csv
+films.jsonl
+films.sqlite
+posters.csv
+posters.jsonl
+quality-report.md
+releases.csv
+snapshot.json

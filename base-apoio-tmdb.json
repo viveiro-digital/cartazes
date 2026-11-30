@@ -1,0 +1,37 @@
+[
+  {
+    "name": "grafia do Wikidata",
+    "ok": true,
+    "detail": "“Seja o que Deus Quiser!” (2002) · ANCINE + Wikidata"
+  },
+  {
+    "name": "Filme só do Wikidata na busca",
+    "ok": true,
+    "detail": "“A Mordida” (2019) · Wikidata"
+  },
+  {
+    "name": "cadastro do Filme só do Wikidata",
+    "ok": true,
+    "detail": "QID Q100979597 com imagem sintética"
+  },
+  {
+    "name": "sugestões do TMDB com o token real",
+    "ok": true,
+    "detail": "2 sugestões, 1 miniaturas carregadas; atribuição visível"
+  },
+  {
+    "name": "Fonte preenchida como fallback (#38)",
+    "ok": true,
+    "detail": "Fonte “TMDB (The Movie Database)”, URL da página de pôsteres, Cartaz de teste marcado"
+  },
+  {
+    "name": "Publicação bloqueada para Reprodução tmdb (ADR-0004)",
+    "ok": true,
+    "detail": "CLI recusou a imagem; Erro na imagem: Câncer · A origem registrada requer revisão antes da publicação. Use uma Reprodução de fonte autorizada."
+  },
+  {
+    "name": "Filme só do Wikidata publicado com sameAs",
+    "ok": true,
+    "detail": "/filmes/a-mordida-2019/"
+  }
+]

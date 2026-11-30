@@ -1,0 +1,8 @@
+ok   títulos e descrições únicos, um h1 e canonical · 19 páginas do sitemap
+ok   sitemap de imagens sem retirados · 16 imagens; 1 aviso(s) de retirada fora; 0 Derivados retirados ausentes
+ok   JSON-LD sem licença inventada e com sameAs quando há vínculo · 18 ImageObject (4 com crédito ou copyright, nenhum com license); 0 nó(s) com sameAs; 0 Filme(s) com vínculo externo
+ok   Sobre: atribuição do TMDB e Dataset · atribuição visível; Dataset desligado até a release (config/site.json), sem JSON-LD
+ok   schema.org: galeria · vocabulário schema.org (validador respondeu HTTP 405) · / · 0 erros · 
+ok   schema.org: filme · vocabulário schema.org (validador respondeu HTTP 302) · /filmes/farol-de-papel-2024/ · 0 erros · VisualArtwork, ImageObject, Movie, Person
+ok   schema.org: designer · vocabulário schema.org (validador respondeu HTTP 302) · /design/estudio-sintetico-homologacao/ · 0 erros · ProfilePage, ImageObject, Organization
+ok   schema.org: colecao · vocabulário schema.org (validador respondeu HTTP 302) · /colecoes/colecao-sintetica-da-homologacao/ · 0 erros · CollectionPage, ImageObject

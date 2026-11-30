@@ -1,0 +1,55 @@
+[
+  {
+    "step": "login com Turnstile de teste",
+    "ok": true,
+    "ms": 3769,
+    "detail": "POST /entrar 303"
+  },
+  {
+    "step": "busca macunaima",
+    "ok": true,
+    "ms": 1972,
+    "detail": "posição 1; 1969 · Ficção · 108 min · Joaquim Pedro de Andrade · ANCINE"
+  },
+  {
+    "step": "busca pixote e erro de digitação",
+    "ok": true,
+    "ms": 879,
+    "detail": "\"pixote\" posição 1; \"pixotte a lei do mais fraco\" achou"
+  },
+  {
+    "step": "CIDADE; CAMPO igual a cidade campo",
+    "ok": true,
+    "ms": 850,
+    "detail": "1 resultados idênticos"
+  },
+  {
+    "step": "cadastro com upload, EXIF/GPS e design outro + nota",
+    "ok": true,
+    "ms": 5965,
+    "detail": "6 resultados; PUT R2 200 com CORS da origem do editor"
+  },
+  {
+    "step": "cadastro com link",
+    "ok": true,
+    "ms": 3740,
+    "detail": "sem PUT; salvo na fila"
+  },
+  {
+    "step": "filme já no acervo abre a ficha com CPB",
+    "ok": true,
+    "ms": 2104,
+    "detail": "CPB B0300003200000 na ficha do editor"
+  },
+  {
+    "step": "cadastro de 12 Cartazes de preenchimento",
+    "ok": true,
+    "ms": 44935,
+    "detail": "12 enviados"
+  },
+  {
+    "step": "notas de design listam o outro + nota",
+    "ok": true,
+    "ms": 396
+  }
+]

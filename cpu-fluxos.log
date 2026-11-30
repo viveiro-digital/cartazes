@@ -1,0 +1,16 @@
+34 eventos
+{"route":"POST /entrar","requests":2,"cpu_median_ms":30,"cpu_max_ms":35,"within_limit":0,"over_limit":2,"wall_max_ms":494,"largest_body":153,"outcomes":"ok"}
+{"route":"POST /cartazes/<token>","requests":2,"cpu_median_ms":9.5,"cpu_max_ms":14,"within_limit":1,"over_limit":1,"wall_max_ms":1296,"largest_body":10038,"outcomes":"ok"}
+{"route":"GET /","requests":5,"cpu_median_ms":3,"cpu_max_ms":11,"within_limit":4,"over_limit":1,"wall_max_ms":418,"largest_body":0,"outcomes":"ok"}
+{"route":"POST /base-de-apoio/vinculos","requests":4,"cpu_median_ms":3.5,"cpu_max_ms":7,"within_limit":4,"over_limit":0,"wall_max_ms":387,"largest_body":783,"outcomes":"ok"}
+{"route":"PUT /api/lookup/REDACTED","requests":1,"cpu_median_ms":5,"cpu_max_ms":5,"within_limit":1,"over_limit":0,"wall_max_ms":1480,"largest_body":1437779,"outcomes":"ok"}
+{"route":"PUT /api/lookup/REDACTED/records","requests":1,"cpu_median_ms":4,"cpu_max_ms":4,"within_limit":1,"over_limit":0,"wall_max_ms":1782,"largest_body":8881025,"outcomes":"ok"}
+{"route":"GET /base-de-apoio","requests":1,"cpu_median_ms":3,"cpu_max_ms":3,"within_limit":1,"over_limit":0,"wall_max_ms":767,"largest_body":0,"outcomes":"ok"}
+{"route":"GET /api/publication/snapshot","requests":1,"cpu_median_ms":3,"cpu_max_ms":3,"within_limit":1,"over_limit":0,"wall_max_ms":281,"largest_body":0,"outcomes":"ok"}
+{"route":"GET /favicon.ico","requests":2,"cpu_median_ms":0.5,"cpu_max_ms":1,"within_limit":2,"over_limit":0,"wall_max_ms":135,"largest_body":0,"outcomes":"ok"}
+{"route":"GET /api/publication/status","requests":3,"cpu_median_ms":1,"cpu_max_ms":1,"within_limit":3,"over_limit":0,"wall_max_ms":305,"largest_body":0,"outcomes":"ok"}
+{"route":"POST /api/publication/images/<id>","requests":1,"cpu_median_ms":1,"cpu_max_ms":1,"within_limit":1,"over_limit":0,"wall_max_ms":163,"largest_body":141,"outcomes":"ok"}
+{"route":"GET /entrar","requests":2,"cpu_median_ms":0,"cpu_max_ms":0,"within_limit":2,"over_limit":0,"wall_max_ms":0,"largest_body":0,"outcomes":"ok"}
+{"route":"GET /teste.js","requests":3,"cpu_median_ms":0,"cpu_max_ms":0,"within_limit":3,"over_limit":0,"wall_max_ms":0,"largest_body":0,"outcomes":"ok"}
+{"route":"GET /envio.js","requests":3,"cpu_median_ms":0,"cpu_max_ms":0,"within_limit":3,"over_limit":0,"wall_max_ms":0,"largest_body":0,"outcomes":"ok"}
+{"route":"GET /busca.js","requests":3,"cpu_median_ms":0,"cpu_max_ms":0,"within_limit":3,"over_limit":0,"wall_max_ms":0,"largest_body":0,"outcomes":"ok"}

@@ -1,0 +1,14 @@
+─────────────────────────────────── Dataset ────────────────────────────────────
+                     dataset                      
+┏━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━┓
+┃ name          ┃ type  ┃ path          ┃ status ┃
+┡━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━┩
+│ films         │ table │ films.csv     │ VALID  │
+│ posters       │ table │ posters.csv   │ VALID  │
+│ directors     │ table │ directors.csv │ VALID  │
+│ countries     │ table │ countries.csv │ VALID  │
+│ releases      │ table │ releases.csv  │ VALID  │
+│ films-jsonl   │ table │ films.jsonl   │ VALID  │
+│ posters-jsonl │ table │ posters.jsonl │ VALID  │
+│ films-sqlite  │ file  │ films.sqlite  │ VALID  │
+└───────────────┴───────┴───────────────┴────────┘

@@ -1,0 +1,42 @@
+[
+  {
+    "step": "Coleção: ordem, assinatura e nenhum nome de pessoa",
+    "ok": true,
+    "detail": "4 Cartazes; 7 nomes conferidos"
+  },
+  {
+    "step": "Coleção: /id/ 301, sitemap e vínculo na ficha",
+    "ok": true,
+    "detail": "/id/4a92rd0/ → /colecoes/colecao-sintetica-da-homologacao/"
+  },
+  {
+    "step": "direitos visíveis antes da imagem",
+    "ok": false,
+    "error": "Expected values to be strictly equal: + actual - expected + '/sobre/#correcao-ou-retirada' - '/sobre/'"
+  },
+  {
+    "step": "Créditos e página do Agente",
+    "ok": true,
+    "detail": "/design/estudio-sintetico-homologacao/; /id/8w26ap4/ 301"
+  },
+  {
+    "step": "autoria desconhecida sem página",
+    "ok": true,
+    "detail": "gráfica em papel próprio; 0 Agentes de gráfica"
+  },
+  {
+    "step": "Paleta e Derivados da receita A",
+    "ok": true,
+    "detail": "14 Reproduções, 130 Derivados; 6 amostras como “menos de 0,1%”"
+  },
+  {
+    "step": "galeria: nenhum JSON antes da interação e índice no primeiro uso",
+    "ok": true,
+    "detail": "JSON depois da interação: /gallery-cards.json, /gallery-index.json"
+  },
+  {
+    "step": "galeria: cor e família em português, corte 0,10",
+    "ok": true,
+    "detail": "#041f40 a 3 Cartaz(es); ?cor=041f40&familia=azul; 308 do formato antigo"
+  }
+]

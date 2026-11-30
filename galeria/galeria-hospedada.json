@@ -1,0 +1,42 @@
+[
+  {
+    "name": "nenhum JSON antes da interação",
+    "ok": true,
+    "detail": "GET / sem gallery-*.json"
+  },
+  {
+    "name": "arquivo de Recortes sob demanda",
+    "ok": true,
+    "detail": "carregado ao abrir “Recortes”; JSON antes: nenhum"
+  },
+  {
+    "name": "parâmetros dos Recortes em português",
+    "ok": true,
+    "detail": "decada, letreiro"
+  },
+  {
+    "name": "até 3 cores e Família por E",
+    "ok": true,
+    "detail": "4 ∩ 4 ∩ 6 → 1 Cartazes"
+  },
+  {
+    "name": "link compartilhável",
+    "ok": true,
+    "detail": "?cor=1b3657,e4734b&familia=azul"
+  },
+  {
+    "name": "remover e Voltar",
+    "ok": true,
+    "detail": "remover deu 1; Voltar restaurou 1 e depois 1"
+  },
+  {
+    "name": "Recortes com cor e busca",
+    "ok": true,
+    "detail": "/?q=macunaima&cor=1b3657&decada=1960&letreiro=mao → 1"
+  },
+  {
+    "name": "p95 hospedado (Pixel 5, CPU 4×)",
+    "ok": true,
+    "detail": "frio 553.2 ms (navegação completa) · quente 34.5 ms (3ª cor)"
+  }
+]

@@ -1,0 +1,92 @@
+# Base de apoio: duas montagens iguais
+ok   montagem determinística
+# wrangler tail do editor (CPU por requisição)
+# Envio da Base e PUT de 16 MiB no limite
+Base de apoio ativa: 0ae8527caf173670ee512a0b76e5289ada297bf66833f778173aab945c4f1d04 · 27751 filmes.
+PUT registros 16 MiB HTTP 204 em 2.578452s
+PUT gzip HTTP 204 em 2.902324s
+# Editor no navegador
+Fixtures em <homolog>/fixtures: upload-exif-gps.jpg, link.png e 12 de preenchimento.
+ok   login com Turnstile de teste · POST /entrar 303
+ok   busca macunaima · posição 1; 1969 · Ficção · 108 min · Joaquim Pedro de Andrade · ANCINE
+ok   busca pixote e erro de digitação · "pixote" posição 1; "pixotte a lei do mais fraco" achou
+ok   CIDADE; CAMPO igual a cidade campo · 1 resultados idênticos
+ok   cadastro com upload, EXIF/GPS e design outro + nota · 6 resultados; PUT R2 200 com CORS da origem do editor
+ok   cadastro com link · sem PUT; salvo na fila
+ok   filme já no acervo abre a ficha com CPB · CPB B0300003200000 na ficha do editor
+ok   cadastro de 12 Cartazes de preenchimento · 12 enviados
+ok   notas de design listam o outro + nota
+# Publicação
+14 Matrizes preservadas no R2: Informe external_masters em uma pasta do HD externo sob /Volumes. (14).
+# Site publicado e HTTP
+ok   galeria paginada · 14 Cartazes em 2 páginas
+ok   página do Filme: AVIF/JPEG, Paleta, design · 6 cores; carregou 342556db15fa6353617f340977bead05cf1810608e424e171c1dfc1d9dda3722/960.avif
+ok   Derivados: tipos, Cache-Control, sem EXIF · 10 variantes
+ok   Open Graph e JSON-LD · og:image 1200×630
+ok   sitemap · 16 URLs
+ok   301 de /id/ e de HTTP · 14 links permanentes
+ok   noindex e robots
+ok   cabeçalhos de segurança do site · 5 rotas
+ok   cabeçalhos de segurança do editor · HSTS ausente no Worker
+ok   Matriz inacessível publicamente · 3 Matrizes: site 404, API 401, S3 anônimo recusado
+ok   celular
+# Curadoria: Créditos, direitos e Coleção
+ok   Crédito de design com Agente novo · Estúdio Sintético Homologação
+ok   Crédito de gráfica sem Agente · Pixote fica com autoria não identificada
+ok   direitos visíveis de Macunaíma · InC-EDU
+ok   Coleção: criar, reordenar e marcar para publicar · Macunaíma (1969) → Pixote, a Lei do Mais Fraco (1980) → Filme Sintético 01 (2001) → Filme Sintético 02 (2002)
+14 Matrizes preservadas no R2: Informe external_masters em uma pasta do HD externo sob /Volumes. (14).
+ok   Coleção: ordem, assinatura e nenhum nome de pessoa · 4 Cartazes; 7 nomes conferidos
+ok   Coleção: /id/ 301, sitemap e vínculo na ficha · /id/4a92rd0/ → /colecoes/colecao-sintetica-da-homologacao/
+FAIL direitos visíveis antes da imagem · Expected values to be strictly equal: + actual - expected + '/sobre/#correcao-ou-retirada' - '/sobre/'
+ok   Créditos e página do Agente · /design/estudio-sintetico-homologacao/; /id/8w26ap4/ 301
+ok   autoria desconhecida sem página · gráfica em papel próprio; 0 Agentes de gráfica
+ok   Paleta e Derivados da receita A · 14 Reproduções, 130 Derivados; 6 amostras como “menos de 0,1%”
+ok   galeria: nenhum JSON antes da interação e índice no primeiro uso · JSON depois da interação: /gallery-cards.json, /gallery-index.json
+ok   galeria: cor e família em português, corte 0,10 · #041f40 a 3 Cartaz(es); ?cor=041f40&familia=azul; 308 do formato antigo
+# Retirada com exclusão da Matriz cancelada
+ok   exclusão da Matriz exige confirmação · HTTP 422, motivo preservado
+ok   retirada com exclusão confirmada
+ok   cancelamento da exclusão da Matriz · Cartaz segue retirado, Matriz preservada
+14 Matrizes preservadas no R2: Informe external_masters em uma pasta do HD externo sob /Volumes. (14).
+ok   aviso de retirada com HTTP 200 e noindex · /filmes/filme-sintetico-02-2002/ e /id/hzpsqdv/ 301
+ok   Derivados exclusivos 404 · 9 Derivados
+ok   fora da galeria, da busca, das Coleções e do sitemap · galeria estática, JSON, busca, Coleção e sitemap
+FAIL fora do export · Expected values to be strictly equal: 1 !== 0
+ok   Matriz do Cartaz retirado preservada após o cancelamento
+# Despublicação e republicação de Coleção
+ok   despublicar Coleção publicada · Coleção Sintética da Homologação
+ok   Coleção despublicada antes da primeira Publicação · Coleção Sintética Nunca Publicada
+14 Matrizes preservadas no R2: Informe external_masters em uma pasta do HD externo sob /Volumes. (14).
+ok   Coleção despublicada fora da listagem, do sitemap, das fichas e do export · listagem, sitemap, 2 fichas e export
+ok   aviso da Coleção com HTTP 200, noindex e data da Publicação · 2026-11-30; /id/4a92rd0/ 301
+ok   Coleção nunca publicada sem rastro · export, /colecoes/colecao-sintetica-nunca-publicada/ 404, listagem, sitemap, /id/ 404
+ok   republicar Coleção · Coleção Sintética da Homologação
+14 Matrizes preservadas no R2: Informe external_masters em uma pasta do HD externo sob /Volumes. (14).
+ok   Coleção republicada · listagem, sitemap, fichas, export, página e /id/
+ok   Coleção nunca publicada sem rastro · export, /colecoes/colecao-sintetica-nunca-publicada/ 404, listagem, sitemap, /id/ 404
+# CLI de manutenção
+ok   CPB literal B0300003200000 · CSV Base SQLite dump CSV-export
+ok   Matriz intacta com EXIF · 569b8c05ab3d…
+ok   derivatives --all · 121 Derivados restaurados.; 121 URLs e ETags iguais
+ok   Matrizes no R2 sem o HD · entradas=13 matrizes=1 uploads/=13 masters/=1; limpeza saiu com 0
+ok   backup a partir do HD · HD: 0 Matrizes copiadas · 14 já presentes · 0 com divergência · marcador: 2026-11-30T00:42:52.343Z.
+ok   fixity · 14 Matrizes · 14 entradas conferidas no R2 privado · 0 divergências ou falhas. Relatório: <checkout>/data/reports/fixity-2026-11-30.md
+ok   fixity detecta Matriz alterada · saída 1
+ok   Matrizes fora do R2 com o HD · antes entradas=13 matrizes=1 uploads/=13 masters/=1; depois entradas=0 matrizes=0 uploads/=0 masters/=0
+ok   fixity após a limpeza · 14 Matrizes · 0 entradas conferidas no R2 privado · 0 divergências ou falhas. Relatório: <checkout>/data/reports/fixity-2026-11-30.md
+ok   lookup diff sem efeitos · Base de apoio: 0ae8527caf173670ee512a0b76e5289ada297bf66833f778173aab945c4f1d04
+ok   buckets sem acesso público · r2.dev desligado, sem domínio
+ok   Observatory cartazes-lote3-site.bibliotecadezines.workers.dev · A+ 125 0
+ok   Observatory cartazes-lote3-editor.bibliotecadezines.workers.dev · A+ 110 1
+Aviso · POST /entrar: máximo de 53 ms (limite: 10 ms) · PBKDF2 no login por senha (editor/src/auth.ts:31-35) enquanto o Access estiver desligado
+GET /: máximo de 16 ms (limite: 10 ms)
+POST /api/publication/complete: máximo de 11 ms (limite: 10 ms)
+scripts/homologacao/roteiro.sh: line 106: 43784 Terminated: 15          pnpm --filter @cartazes/editor exec wrangler tail "$EDITOR_WORKER" --format json > "$HOMOLOG_DIR/tail-editor.jsonl" 2> /dev/null
+454 eventos
+{"route":"POST /entrar","requests":5,"cpu_median_ms":27,"cpu_max_ms":53,"within_limit":0,"over_limit":5,"wall_max_ms":505,"largest_body":153,"outcomes":"ok"}
+{"route":"GET /","requests":36,"cpu_median_ms":3,"cpu_max_ms":16,"within_limit":34,"over_limit":2,"wall_max_ms":447,"largest_body":0,"outcomes":"ok"}
+{"route":"POST /api/publication/complete","requests":5,"cpu_median_ms":4,"cpu_max_ms":11,"within_limit":4,"over_limit":1,"wall_max_ms":169,"largest_body":1251,"outcomes":"ok"}
+{"route":"POST /entrar","requests":5,"cpu_median_ms":27,"cpu_max_ms":53,"within_limit":0,"over_limit":5,"wall_max_ms":505,"largest_body":153,"outcomes":"ok"}
+{"route":"GET /","requests":36,"cpu_median_ms":3,"cpu_max_ms":16,"within_limit":34,"over_limit":2,"wall_max_ms":447,"largest_body":0,"outcomes":"ok"}
+{"route":"POST /api/publication/complete","requests":5,"cpu_median_ms":4,"cpu_max_ms":11,"within_limit":4,"over_limit":1,"wall_max_ms":169,"largest_body":1251,"outcomes":"ok"}

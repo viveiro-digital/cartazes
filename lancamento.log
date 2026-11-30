@@ -1,0 +1,60 @@
+# Material de teste: Cartazes, Agente e Coleção
+ok   Agente exclusivo de Cartaz de teste · Agente Sintético de Teste
+ok   Coleção de teste marcada para publicar · Coleção Sintética de Teste
+# Dataset com Cartazes de teste publicados
+ok   duas montagens byte a byte iguais
+ok   Frictionless 5.18.1 válido
+ok   SHA256SUMS confere
+ok   CC0 com crédito à ANCINE
+ok   nenhum Cartaz de teste (2 de teste no export, 14 no pacote, 14 reais)
+ok   nenhum Cartaz retirado (1 retirado(s) antes)
+ok   pacote com os 14 Cartazes reais do export
+ok   Fontes filtradas: 32 Fonte(s); query removida, URL com token e Drive sem URL, coleção particular anonimizada, nenhuma do TMDB
+ok   antes do launch /filmes/filme-sintetico-03-2003/ · 200 
+ok   antes do launch /filmes/filme-sintetico-04-2004/ · 200 
+ok   antes do launch /design/agente-sintetico-de-teste/ · 200 
+ok   antes do launch /colecoes/colecao-sintetica-de-teste/ · 200 
+# launch em dry-run
+ok   inventário lista Agente Sintético de Teste
+ok   inventário lista Coleção Sintética de Teste
+ok   inventário lista Filme Sintético 03
+ok   inventário lista Filme Sintético 04
+ok   dry-run não grava · 0
+ok   definitiveOrigin recusa *.workers.dev
+# launch --confirm https://cartazes-lote3.example
+ok   D1 sem Cartazes de teste · 0
+ok   D1 sem Coleção de teste · 0
+ok   D1 sem Agente de teste · 0
+ok   D1 lançamento concluído · {"origin":"https://cartazes-lote3.example","cleaned":1,"completed":1}
+ok   export sem Cartazes de teste · 0
+ok   export com os reais · 14
+ok   export com a data do lançamento · https://cartazes-lote3.example
+ok   export sem mvde2wv · 0
+ok   export sem 083kwd1 · 0
+FAIL Derivado de teste no R2: p/9a554e769b639d8f5f4994364ce3d0147951b5dc8307d7f0f35bf4c28a345969/640.avif
+ok   R2 sem os 17 Derivados dos 2 Cartazes de teste
+ok   build lançado libera o robots.txt
+ok   build lançado sem noindex
+ok   workers.dev / → https://cartazes-lote3.example/
+ok   workers.dev /robots.txt → https://cartazes-lote3.example/robots.txt
+ok   workers.dev /sitemap.xml → https://cartazes-lote3.example/sitemap.xml
+ok   workers.dev /filmes/filme-sintetico-03-2003/ → https://cartazes-lote3.example/filmes/filme-sintetico-03-2003/
+ok   workers.dev /filmes/filme-sintetico-04-2004/ → https://cartazes-lote3.example/filmes/filme-sintetico-04-2004/
+ok   workers.dev /design/agente-sintetico-de-teste/ → https://cartazes-lote3.example/design/agente-sintetico-de-teste/
+ok   workers.dev /colecoes/colecao-sintetica-de-teste/ → https://cartazes-lote3.example/colecoes/colecao-sintetica-de-teste/
+# Depois do lançamento: troca de slug, fusão e gate do build
+ok   301 da troca de slug · 301 https://cartazes-lote3.example/filmes/filme-sintetico-07-2007-pre-novo/
+ok   301 da fusão · 301 https://cartazes-lote3.example/filmes/filme-sintetico-06-2006/
+ok   301 sem barra final · 301 https://cartazes-lote3.example/filmes/filme-sintetico-06-2006/
+ok   gate do build recusa URL publicada ausente
+# Reversão: Pré-lançamento de novo
+FAIL robots.txt bloqueia de novo · obtido “”, esperado “User-agent: * Disallow: / ”
+FAIL X-Robots-Tag noindex de novo · obtido “”, esperado “noindex”
+FAIL meta noindex ausente
+FAIL teste fora do site /filmes/filme-sintetico-03-2003/ · obtido “301”, esperado “404”
+FAIL teste fora do site /filmes/filme-sintetico-04-2004/ · obtido “301”, esperado “404”
+FAIL teste fora do site /design/agente-sintetico-de-teste/ · obtido “301”, esperado “404”
+FAIL teste fora do site /colecoes/colecao-sintetica-de-teste/ · obtido “301”, esperado “404”
+FAIL Derivado de teste fora do site · obtido “301”, esperado “404”
+FAIL Filme fundido sem página no Pré-lançamento · obtido “301”, esperado “200”
+exit=1
