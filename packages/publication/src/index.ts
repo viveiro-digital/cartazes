@@ -1,4 +1,4 @@
-export const schemaVersion = 6;
+export const schemaVersion = 7;
 
 const sharingHost = /(?:^|\.)(?:drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com|dropbox\.com|dropboxusercontent\.com|db\.tt|onedrive\.live\.com|1drv\.ms|sharepoint\.com|wetransfer\.com|we\.tl)\.?$/i;
 const credential = /(?:^|[-_])(?:token|key|sig|signature|authkey|credential|password|secret)(?:$|[-_])/i;
@@ -19,7 +19,7 @@ export function publicSource(source: Record<string, unknown>) {
 
 export const archiveSchema = {
   films: 'id TEXT PRIMARY KEY, public_id TEXT UNIQUE, slug TEXT, slug_history TEXT, merged_into TEXT, title TEXT, title_normalized TEXT, alt_titles TEXT, year INTEGER, year_kind TEXT, directors TEXT, countries TEXT, work_type TEXT, runtime_min INTEGER',
-  posters: 'id TEXT PRIMARY KEY, film_id TEXT, is_primary INTEGER, designation TEXT, territory TEXT, year INTEGER, official_evidence TEXT, printing TEXT, caption TEXT, alt_text TEXT, rights_statement TEXT, rights_statement_uri TEXT, rights_holder TEXT, design TEXT, editorial_status TEXT, is_test INTEGER, created_at TEXT, public_id TEXT UNIQUE',
+  posters: 'id TEXT PRIMARY KEY, film_id TEXT, is_primary INTEGER, designation TEXT, territory TEXT, year INTEGER, official_evidence TEXT, printing TEXT, caption TEXT, alt_text TEXT, rights_statement TEXT, rights_statement_uri TEXT, rights_holder TEXT, design TEXT, editorial_status TEXT, is_test INTEGER, created_at TEXT, public_id TEXT UNIQUE, updated_at TEXT',
   reproductions: 'id TEXT PRIMARY KEY, poster_id TEXT, is_displayed INTEGER, image_status TEXT, master TEXT, derivatives TEXT, physical_dimensions_cm TEXT, reproduction_credit TEXT, color TEXT',
   sources: 'id TEXT PRIMARY KEY, poster_id TEXT, reproduction_id TEXT, kind TEXT, name TEXT, url TEXT, identifier TEXT, uses TEXT, accessed_at TEXT, provenance TEXT',
   collections: 'id TEXT PRIMARY KEY, public_id TEXT UNIQUE, slug TEXT UNIQUE, title TEXT, description TEXT, poster_ids TEXT',
@@ -47,7 +47,7 @@ export interface WithdrawalNotice {
   slug: string;
   at: string;
 }
-export type Archive = Record<Table, ArchiveRow[]> & { withdrawal_notices?: WithdrawalNotice[] };
+export type Archive = Record<Table, ArchiveRow[]> & { withdrawal_notices?: WithdrawalNotice[]; launch?: { origin: string; launched_at: string }; published_paths?: string[]; merged_posters?: { public_id: string; slug: string }[] };
 export const tables = Object.keys(archiveSchema) as Table[];
 export const columns = (table: Table) => archiveSchema[table].split(', ').map(column => column.split(' ')[0]);
 export const editorialColumns = (table: Table) => columns(table).filter(column => column !== 'rights_statement_uri');
@@ -60,6 +60,7 @@ export interface PendingImage {
 }
 export interface PublicationStatus {
   masterErasuresPending?: boolean;
+  launchPending?: boolean;
   masterInputsPending?: boolean;
   lastPublishedAt: string | null;
   publishedDigest: string | null;
@@ -131,4 +132,35 @@ export interface ReproductionColor {
 
 export function testCollectionIds(collections: readonly { id: string; is_test: number }[]): string[] {
   return collections.filter(collection => collection.is_test === 1).map(collection => collection.id);
+}
+
+export function definitiveOrigin(value: unknown) {
+  if (typeof value !== 'string') return null;
+  const url = URL.parse(value);
+  if (!url || url.origin !== value || url.protocol !== 'https:' || url.port ||
+    !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(url.hostname) ||
+    url.hostname.endsWith('.workers.dev')) return null;
+  return url.origin;
+}
+
+export interface TestFlagPoster {
+  id: string;
+  public_id: string;
+  title: string;
+  caption: string | null;
+  is_test: number;
+}
+
+export interface LaunchInventory {
+  posters: TestFlagPoster[];
+  derivatives: string[];
+  uploads: string[];
+  masters: string[];
+  collections: { id: string; title: string }[];
+  agents: { id: string; name: string }[];
+  emptyCollections: { id: string; title: string }[];
+  resetAgents: { id: string; name: string }[];
+  resetCollections: { id: string; title: string }[];
+  realPublished: number;
+  cleaned: boolean;
 }

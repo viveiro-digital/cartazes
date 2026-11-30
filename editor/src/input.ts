@@ -20,6 +20,7 @@ export const altTitlesSchema = z.string().max(altTitlesLimit)
   .refine(titles => titles.every(title => title.length <= 300), 'Use até 300 caracteres por título.');
 
 const posterFields = z.object({
+  is_test: z.enum(['0', '1']).default('0').transform(Number),
   lookup_reference: z.string().max(100).default(''),
   title: z.string().trim().min(1, 'Informe o título do filme.').max(300),
   alt_titles: altTitlesSchema.prefault(''),

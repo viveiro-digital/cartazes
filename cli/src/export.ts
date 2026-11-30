@@ -41,6 +41,19 @@ export function archiveDump(archive: Archive) {
     }
   }
 
+  if (archive.merged_posters?.length) {
+    lines.push('CREATE TABLE merged_posters (public_id TEXT PRIMARY KEY, slug TEXT NOT NULL);');
+    for (const { public_id, slug } of archive.merged_posters) {
+      lines.push(`INSERT INTO merged_posters VALUES (${sqlValue(public_id)}, ${sqlValue(slug)});`);
+    }
+  }
+  if (archive.launch) {
+    lines.push('CREATE TABLE launch_state (origin TEXT NOT NULL, launched_at TEXT NOT NULL);');
+    lines.push(`INSERT INTO launch_state VALUES (${sqlValue(archive.launch.origin)}, ${sqlValue(archive.launch.launched_at)});`);
+    lines.push('CREATE TABLE published_paths (path TEXT PRIMARY KEY NOT NULL);');
+    for (const path of archive.published_paths ?? []) lines.push(`INSERT INTO published_paths VALUES (${sqlValue(path)});`);
+  }
+
   return [...lines, 'COMMIT;', ''].join('\n');
 }
 

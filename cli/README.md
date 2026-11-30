@@ -58,7 +58,7 @@ Para solicitar a exclusão da Matriz, marque o pedido e a confirmação no edito
 
 A migração registra os objetos dos manifestos existentes e preserva o histórico a partir da instalação. Se a operação tiver substituído manifestos fora da CLI antes da migração, confira o histórico privado dessas URLs e vincule os objetos aos Cartazes antes de processar pedidos. Confirme a indisponibilidade dos Derivados na URL pública após cada Retirada.
 - O site lê `data/archive.sqlite` e verifica `archive_metadata.schema_version`. O dump `data/archive.sql` é determinístico e tem um INSERT por registro. Recrie o banco com `sqlite3 novo.sqlite < data/archive.sql`. O CSV derivado tem uma linha por Cartaz. O export inclui apenas Cartazes publicados com imagem pronta e exclui os caminhos de upload, erros, credenciais e dados EXIF.
-- `/id/<public_id>/` redireciona por meio de um mapa gerado no build. Toda resposta do Worker serve `X-Robots-Tag: noindex`, inclusive redirects, erros e Derivados. `/robots.txt` bloqueia todo o site.
+- `/id/<public_id>/` redireciona por meio de um mapa gerado no build. No Pré-lançamento, toda resposta do Worker serve `X-Robots-Tag: noindex`, inclusive redirects, erros e Derivados. `/robots.txt` bloqueia todo o site.
 
 ## Comparar a Base de apoio
 
@@ -151,3 +151,53 @@ Para preservar o histórico, use o mesmo PUT para restaurar os Derivados publica
 - **04** usa `@cartazes/normalize` para a busca e o ETL. A seleção no editor continua gravando o Filme no batch de `savePoster`; `films.slug` inicia nulo e a Publicação o preenche. Use `films.metadata_origin` para a origem dos metadados e `sources.provenance` para a da fonte. Campos de origem desconhecida ficam como `unknown`. A publicação exclui conteúdo identificado como vindo da API do TMDB até haver um fluxo de autorização. Acrescente os identificadores externos permitidos à projeção explícita de `@cartazes/publication` e ao snapshot D1. Registre alterações nas tabelas novas na fila por Cartaz, caso ocorram fora do batch inicial.
 - **08** calibra larguras, qualidade e limiares de cor com os Cartazes de teste. Os presets da issue 05 e o uso de Color Thief são provisórios. A Paleta exporta o hexadecimal, a proporção e as coordenadas OKLab de cada cor.
 - **11** grava o JSON de design em `posters.design`, que já sai no SQLite/dump e CSV. O snapshot publica só os campos de `config/vocabularies.json` com valores vigentes: `manual_notes`, `other` e valores ou campos retirados do vocabulário ficam só no D1 e na lista de revisão do editor (`/notas-de-design`), e a página do Filme aplica o mesmo filtro. Salvar a tela de design preserva um valor retirado até alguém escolher outro. A publicação reexporta as edições desse campo pelo trigger de `posters`. `readFilms()` fornece o design à página do Filme.
+
+## URLs e lançamento
+
+Use o código de sete caracteres do Link permanente do Filme. Depois de registrar
+a correção, a mudança deliberada ou a fusão, rode `cartazes publish`.
+
+- `cartazes film title <public_id> "Título corrigido"` preserva a URL.
+- `cartazes film slug <public_id> <novo-slug>` muda a URL e reserva o slug anterior.
+- `cartazes film merge <public_id-duplicado> <public_id-que-fica>` mantém os
+  registros do Filme removido no editor e redireciona seus endereços para o Filme
+  que fica. Confira a seleção antes de registrar a fusão.
+
+No Pré-lançamento, a publicação hospedada preserva o bloqueio de indexação e não
+serve o histórico de slugs. Para ensaiar esses 301 no Wrangler local, rode
+`CARTAZES_REHEARSE_REDIRECTS=1 cartazes publish` com dados sintéticos.
+
+No Pré-lançamento, a caixa **Cartaz de teste** começa desmarcada. Uma Fonte da
+Reprodução identificada como TMDB marca a caixa, que pode ser desmarcada. O
+Cartaz adicional começa com a classificação do Cartaz principal.
+
+Use `cartazes test-flag --list` para revisar as marcações existentes e
+`cartazes test-flag --set <id-cartaz>` ou `cartazes test-flag --unset <id-cartaz>`
+para simular a mudança. Acrescente `--apply` para gravar.
+
+`cartazes launch` simula por padrão. Ele lista Cartazes, Coleções, Agentes,
+Derivados e objetos privados no R2 que serão removidos, além das Coleções que
+ficarão vazias e serão despublicadas, dos Agentes que liberarão o slug de
+Pré-lançamento e das Coleções que perderão o aviso desse período. Confira o inventário. Encerre as sessões de trabalho no editor e valide a cópia de
+segurança, o domínio, as rotas, DNS/TLS, Access e o checklist de manutenção e
+direitos. O comando efetivo exige a autorização da Luma e a origem HTTPS
+definitiva configurada em `site_url`:
+
+```sh
+cartazes launch --confirm https://dominio-definitivo.example --inventory <sha256>
+```
+
+O export de operação conserva linhas com os endereços de Filmes fundidos ou
+retirados para que o site sirva os 301 ou avisos. O Dataset aberto lê os
+Cartazes reais elegíveis e ignora essas linhas de endereço.
+
+A limpeza remove os Cartazes e as Coleções de teste do D1 e os objetos
+exclusivos deles dos buckets. Matrizes arquivadas no Mac e no HD seguem a
+política de cópias do Acervo. O histórico de endereços anterior à abertura não
+entra no registro público. A partir da abertura, o export registra a data do
+lançamento e as URLs publicadas. O build exige que os caminhos registrados
+continuem resolvendo para páginas do Acervo, inclusive Links permanentes,
+redirecionamentos e páginas com avisos de Retirada. Uma falha entre a limpeza e
+o fim da Publicação pode ser retomada pelo mesmo comando com a mesma
+confirmação de domínio. Se parar depois da limpeza, rode `cartazes launch`
+de novo, confira o inventário vazio e use o novo SHA-256.

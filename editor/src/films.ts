@@ -17,7 +17,7 @@ export async function editFilm(request: Request, env: Env, session: string, film
   const film = await readFilm();
   if (!film) return respond('Filme não encontrado.', 404);
 
-  const { results: posters } = await env.DB.prepare(`SELECT id, caption, is_primary, withdrawn_at FROM posters
+  const { results: posters } = await env.DB.prepare(`SELECT id, caption, is_primary, is_test, withdrawn_at FROM posters
     WHERE film_id = ? ORDER BY is_primary DESC, id`).bind(filmId).all<Parameters<typeof filmPage>[1][number]>();
 
   const scope = `film-titles:${session}:${filmId}`;

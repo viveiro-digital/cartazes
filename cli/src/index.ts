@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ReadableStream } from 'node:stream/web';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
+import { definitiveOrigin } from '@cartazes/publication';
+import type { ArchiveRow, Derivative, LaunchInventory, TestFlagPoster, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
 import { backup } from './backup.ts';
 import { cleanupMasterInputs, fixity, masterFilename, readOptional, removeMasterCopies } from './masters.ts';
 import { loadConfig } from './config.ts';
@@ -27,16 +28,34 @@ async function main() {
     if (args[1] === 'diff') return diffLookup(args.slice(2));
     return uploadLookup(args.slice(1));
   }
+  const launchCommand = args[0] === 'launch';
+  const simulateLaunch = launchCommand && (args.length === 1 || (args.length === 2 && args[1] === '--dry-run'));
+  const launch = launchCommand && args[1] === '--confirm' && args[3] === '--inventory' &&
+    /^[a-f0-9]{64}$/.test(args[4] ?? '') && (args.length === 5 || (args.length === 6 && args[5] === '--allow-empty'));
+  const testFlag = args[0] === 'test-flag';
+  const filmCommand = args[0] === 'film' && args.length === 4 && ['title', 'slug', 'merge'].includes(args[1]) &&
+    /^[0-9a-hjkmnp-tv-z]{7}$/.test(args[2]);
   const dryRun = args.includes('--dry-run');
   const restore = args.length === 2 && args[0] === 'derivatives' && args[1] === '--all';
   const maintenance = args.length === 1 && (args[0] === 'backup' || args[0] === 'fixity') ? args[0] : null;
   const positionals = args.filter(arg => arg !== '--dry-run');
-  if (!restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
+  if (!launchCommand && !testFlag && !filmCommand && !restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
       !['publish', 'status', 'cleanup-masters'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
     throw new Error('Uso: cartazes [publish [--dry-run] | status | cleanup-masters [--dry-run] | backup | fixity | derivatives --all | lookup build <diretório ANCINE> | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
   }
 
+  if (launchCommand && !launch && !simulateLaunch) {
+    throw new Error('Uso: cartazes launch [--dry-run] | cartazes launch --confirm https://dominio-definitivo --inventory <sha256> [--allow-empty]');
+  }
+  if (testFlag && !((args[1] === '--list' && (args.length === 2 || (args.length === 3 && dryRun))) ||
+      (['--set', '--unset'].includes(args[1]) && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(args[2] ?? '') &&
+       (args.length === 3 || (args.length === 4 && ['--dry-run', '--apply'].includes(args[3])))))) {
+    throw new Error('Uso: cartazes test-flag --list | cartazes test-flag --set|--unset <id-cartaz> [--apply]');
+  }
   const config = await loadConfig();
+  if (launch && (config.local || !config.siteUrl || definitiveOrigin(args[2]) !== new URL(config.siteUrl).origin)) {
+    throw new Error('Confirme a origem HTTPS definitiva configurada em site_url. O lançamento local está desativado.');
+  }
   const api = async (path: string, method = 'GET', body?: BodyInit, contentType = 'application/json', headers?: Record<string, string>) => {
     const response = await fetch(`${config.origin}/api/publication/${path}`, {
       method, body, redirect: 'error', signal: AbortSignal.timeout(60_000),
@@ -68,6 +87,60 @@ async function main() {
     return response.ok;
   };
 
+  if (filmCommand) {
+    await post(`films/${args[2]}/${args[1]}`, args[3]);
+    console.log('Alteração registrada. Rode cartazes publish para publicar.');
+    return;
+  }
+  const displayPoster = ({ id, public_id, title, caption, is_test }: TestFlagPoster) =>
+    `${id} · /id/${public_id}/ · ${JSON.stringify(title)}${caption ? ' · ' + JSON.stringify(caption) : ''} · ${is_test ? 'De teste' : 'Real'}`;
+  const list = (label: string, items: string[]) => {
+    console.log(`${label} (${items.length})`);
+    for (const item of items) console.log('  ' + item);
+  };
+  if (testFlag) {
+    const path = args[1] === '--list' ? 'test-flag' : `test-flag/${args[2]}`;
+    const items = await json<TestFlagPoster[]>(path);
+    list('Cartazes', items.map(displayPoster));
+    if (args[1] !== '--list') {
+      if (!items.length) throw new Error('Cartaz não encontrado.');
+      const marked = args[1] === '--set';
+      const apply = args[3] === '--apply';
+      if (apply) await post(path, marked);
+      console.log(`${apply ? 'Classificação gravada' : 'Simulação'} · ${marked ? 'De teste' : 'Real'}`);
+    }
+    return;
+  }
+  let checkedRouting = false;
+  function checkSiteRouting() {
+    if (config.local || checkedRouting) return;
+    execFileSync('pnpm', ['--filter', '@cartazes/site', 'exec', 'node', '--input-type=module', '-e', `
+      import { unstable_readConfig } from 'wrangler';
+      if (unstable_readConfig({ config: process.argv[1] }).assets?.run_worker_first !== true) {
+        throw new Error('Configure assets.run_worker_first: true para publicar o site.');
+      }
+    `, config.siteWranglerConfig!], { cwd: config.repo, stdio: 'inherit' });
+    checkedRouting = true;
+  }
+  async function printLaunchInventory() {
+    const plan = await json<LaunchInventory>('launch');
+    list('Cartazes de teste', plan.posters.map(displayPoster));
+    list('Derivados', plan.derivatives);
+    list('Objetos privados no R2', [...plan.uploads, ...plan.masters.map(name => `masters/${name}`)]);
+    list('Coleções de teste', plan.collections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
+    list('Agentes exclusivos dos Cartazes de teste', plan.agents.map(row => `${row.id} · ${JSON.stringify(row.name)}`));
+    list('Coleções reais que ficarão vazias e serão despublicadas', plan.emptyCollections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
+    list('Agentes cujo slug do Pré-lançamento será liberado', plan.resetAgents.map(row => `${row.id} · ${JSON.stringify(row.name)}`));
+    list('Coleções cujo aviso do Pré-lançamento será removido', plan.resetCollections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
+    const hash = sha256(JSON.stringify(plan));
+    console.log(`Cartazes reais elegíveis para Publicação: ${plan.realPublished}
+Inventário SHA-256: ${hash}`);
+    return { plan, hash };
+  }
+  if (simulateLaunch) {
+    await printLaunchInventory();
+    return;
+  }
   if (restore) {
     const { archive } = await json<Snapshot>('snapshot');
     let restored = 0;
@@ -115,7 +188,8 @@ async function main() {
     return;
   }
   const journal = join(dataDir, 'archive.sqlite.deployed');
-  const status = await json<PublicationStatus>('status');
+  const statusPath = launch ? 'status?launch' : 'status';
+  const status = await json<PublicationStatus>(statusPath);
   const recovery = await readOptional(journal, 1024);
   if (positionals[0] === 'status' || dryRun) {
     console.log(`Última publicação: ${status.lastPublishedAt ?? 'nenhuma'} · ${status.awaiting} aguardando`);
@@ -130,7 +204,8 @@ async function main() {
     }
     return;
   }
-  if (!status.pending.length && !status.readyChanges && !recovery && !status.masterErasuresPending && !status.masterInputsPending) {
+  if (status.launchPending && !launch) throw new Error('Retome o lançamento com a confirmação do domínio.');
+  if (!launch && !status.pending.length && !status.readyChanges && !recovery && !status.masterErasuresPending && !status.masterInputsPending) {
     console.log('Nenhuma alteração aguardando publicação.');
     return;
   }
@@ -139,11 +214,23 @@ async function main() {
   const lock = new DatabaseSync(join(dataDir, 'archive.sqlite.lock'), { timeout: 0 });
   try {
     lock.exec('BEGIN IMMEDIATE');
-    const current = await json<PublicationStatus>('status');
+    if (launch) {
+      if (recovery && !status.launchPending) throw new Error('Conclua a Publicação interrompida antes de lançar.');
+      const { plan, hash } = await printLaunchInventory();
+      if (hash !== args[4]) throw new Error('O inventário mudou. Confira novamente a simulação.');
+      const allowEmpty = args[5] === '--allow-empty';
+      if (!plan.cleaned && !plan.realPublished && !allowEmpty) {
+        throw new Error('Nenhum Cartaz real elegível. Revise as marcações ou confirme um lançamento vazio com --allow-empty.');
+      }
+      checkSiteRouting();
+      await post('launch', { origin: args[2], inventory: hash, allowEmpty });
+    }
+    const current = await json<PublicationStatus>(statusPath);
+    if (current.launchPending && !launch) throw new Error('Retome o lançamento com a confirmação do domínio.');
     let ready = 0;
     let rejected = 0;
     let deferred = 0;
-    for (const item of current.pending) {
+    for (const item of launch ? [] : current.pending) {
       const result = await processImage(item);
       if (result === 'ready') ready++;
       else if (result === 'error') rejected++;
@@ -154,9 +241,9 @@ async function main() {
     const journalEntry = /^(intent|confirmed) ([a-f0-9]{64})(?: (\d{4}-\d{2}-\d{2}))?$/.exec(recorded ?? '');
     const snapshotPath = journalEntry?.[3] ? `snapshot?withdrawalDate=${journalEntry[3]}` : 'snapshot';
     let snapshot = await json<Snapshot>(snapshotPath);
-    if (!recorded && !snapshot.ready.length) {
-      if (current.masterErasuresPending) await eraseMasters();
-      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
+    if (!recorded && !current.launchPending && !snapshot.ready.length) {
+      if (!launch && current.masterErasuresPending) await eraseMasters();
+      if (!launch && (current.masterInputsPending || ready)) await cleanupMasterInputs(config, api, remove);
       console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
       return;
     }
@@ -171,28 +258,46 @@ async function main() {
     const { archive, ready: revisions, withdrawalIds, withdrawalDate, collectionPublications } = snapshot;
     const confirmedDigest = journalEntry?.[1] === 'confirmed' ? journalEntry[2]
       : recorded && /^[a-f0-9]{64}$/.test(recorded) ? recorded : null;
-    if (!recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
+    if (!archive.launch && !recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
         !archive.withdrawal_notices?.length && !withdrawalIds?.length) {
       await post('complete', { digest, ready: revisions, deployed: false });
-      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
+      if (!launch && (current.masterInputsPending || ready)) await cleanupMasterInputs(config, api, remove);
       return;
     }
 
+    if (archive.launch && (!config.siteUrl || new URL(config.siteUrl).origin !== archive.launch.origin)) {
+      throw new Error('Use o domínio registrado no lançamento para publicar.');
+    }
     const deploy = recorded ? confirmedDigest !== digest : digest !== current.publishedDigest;
+    let publishedPaths: string[] | undefined;
     if (deploy || recorded) {
       await exportArchive(config.repo, archive, dump);
       const run = (command: string, parameters: string[]) => execFileSync(command, parameters, {
         cwd: config.repo, stdio: 'inherit', env: {
           ...process.env, ASTRO_TELEMETRY_DISABLED: '1', CARTAZES_SITE_URL: config.siteUrl ?? '',
           CARTAZES_ARCHIVE_SQLITE: join(dataDir, 'archive.sqlite'),
+          // Rehearsal redirects never enter a hosted Pré-lançamento build.
+          CARTAZES_REHEARSE_REDIRECTS: config.local ? process.env.CARTAZES_REHEARSE_REDIRECTS : undefined,
         },
       });
+      if (deploy || archive.launch) run('pnpm', ['--filter', '@cartazes/site', 'build']);
+      if (archive.launch) {
+        publishedPaths = JSON.parse(await readFile(join(config.repo, 'site/.astro/published-paths.json'), 'utf8')) as string[];
+        archive.published_paths = publishedPaths;
+        const withPaths = archiveDump(archive);
+        if (withPaths !== dump) {
+          dump = withPaths;
+          digest = sha256(dump);
+          await exportArchive(config.repo, archive, dump);
+        }
+      }
       if (deploy) {
-        run('pnpm', ['--filter', '@cartazes/site', 'build']);
         if (!config.local) {
           // A lost deploy response is ambiguous. Replay the desired snapshot until Wrangler confirms it.
+          checkSiteRouting();
           const entry = withdrawalDate ? `${digest} ${withdrawalDate}` : digest;
           await writeAtomic(journal, `intent ${entry}`);
+          if (publishedPaths) await post('published-paths', publishedPaths);
           run('pnpm', ['--filter', '@cartazes/site', 'exec', 'wrangler', 'deploy', '--config', config.siteWranglerConfig!]);
           await writeAtomic(journal, `confirmed ${entry}`);
         }
@@ -200,11 +305,11 @@ async function main() {
     }
     if (withdrawalIds?.length) await post('withdrawals', { withdrawalIds });
     if ((deploy || recorded) && !config.local) pushExport(config.repo, config.gitRemote, config.gitBranch);
-    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded), withdrawalIds, withdrawalDate, collectionPublications });
+    await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded), withdrawalIds, withdrawalDate, collectionPublications, publishedPaths });
     await rm(journal, { force: true });
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
-    if (withdrawalIds?.length || current.masterErasuresPending) await eraseMasters();
-    if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
+    if (!launch && (withdrawalIds?.length || current.masterErasuresPending)) await eraseMasters();
+    if (!launch && (current.masterInputsPending || ready)) await cleanupMasterInputs(config, api, remove);
   } finally {
     lock.close();
   }

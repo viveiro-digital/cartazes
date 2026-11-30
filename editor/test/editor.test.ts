@@ -259,7 +259,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     ORDER BY f.title
   `).all<{ upload_key: string | null; input_url: string | null; is_test: number; is_displayed: number }>();
   assert.equal(queue.results.length, 2);
-  assert.deepEqual(queue.results.map(row => [row.is_test, row.is_displayed]), [[1, 1], [1, 1]]);
+  assert.deepEqual(queue.results.map(row => [row.is_test, row.is_displayed]), [[0, 1], [0, 1]]);
   const stored = await env.MASTERS.get(queue.results[0].upload_key!);
   assert.ok(stored);
   assert.deepEqual(Buffer.from(await stored.arrayBuffer()), image);
@@ -1365,7 +1365,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
       caption: 'Principal de teste', alt_text: 'Descrição original', image_url: '',
     };
     const primary = newForm({ ...fields, title: 'Espelho de Papel', year: '2024', directors: 'Direção sintética',
-      image_source_name: 'Digitalização sintética' });
+      image_source_name: 'Digitalização sintética', is_test: '1' });
     primary.set('image_file', new File([image], 'principal.png'));
     assert.equal((await post(await action(), primary)).status, 303);
     const film = await env.DB.prepare("SELECT * FROM films WHERE title = 'Espelho de Papel'").first<{ id: string; public_id: string }>();
@@ -1376,7 +1376,10 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.ok(poster);
     const editPath = `/cartazes/editar/${poster.id}`;
     const additionalPath = filmPath + '/novo-cartaz';
+    assert.match(await (await getPage(additionalPath)).text(), /id="poster-test" name="is_test" value="1" checked/);
+    assert.match(await (await getPage('/')).text(), /class="meta">De teste/);
     const ficha = await (await getPage(filmPath)).text();
+    assert.match(ficha, /class="meta">De teste/);
     assert.ok(ficha.includes(editPath) && ficha.includes(additionalPath) && ficha.includes(fields.caption));
     const pending = async () => (await (await api('status')).json() as { pending: { id: string; title: string }[] }).pending;
     const initial = (await pending()).find(item => item.title === 'Espelho de Papel')!;
@@ -1397,6 +1400,7 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
     assert.equal((await complete(deployed)).status, 200);
     const revisedSnapshot = await snapshotNow();
     assert.ok(revisedSnapshot.ready.some(item => item.id === poster.id));
+    assert.equal(revisedSnapshot.archive.posters.find(item => item.id === poster.id)?.is_test, 0);
     assert.equal(revisedSnapshot.archive.posters.find(item => item.id === poster.id)?.caption, revised.caption);
     assert.equal(revisedSnapshot.archive.posters.find(item => item.id === poster.id)?.alt_text, revised.alt_text);
     assert.deepEqual(revisedSnapshot.archive.sources.filter(item => item.poster_id === poster.id).map(item => item.url), [revised.source_url]);

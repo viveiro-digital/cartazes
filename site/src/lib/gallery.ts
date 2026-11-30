@@ -4,6 +4,7 @@ import limits from '../../../config/color.json' with { type: 'json' };
 
 export const galleryPageSize = 12;
 export const galleryBatchSize = 48;
+export const isGalleryPagination = (path: string) => /^\/pagina\/[1-9]\d*\/?$/.test(path);
 export const galleryPathPattern = /^\/(?:pagina\/[1-9]\d*\/?)?$/;
 export const galleryTitle = (page: number) => page === 1 ? 'Galeria de cartazes' : `Galeria de cartazes — Página ${page}`;
 export const galleryPath = (page: number) => page === 1 ? '/' : `/pagina/${page}/`;

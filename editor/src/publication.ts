@@ -1,6 +1,6 @@
 import type { D1Database, R2Bucket, R2ObjectBody } from '@cloudflare/workers-types';
 import { normalizeTitle } from '@cartazes/normalize';
-import { colorFamilies, editorialColumns, derivativeFilename, derivativePath, publicSource, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
+import { colorFamilies, definitiveOrigin, editorialColumns, derivativeFilename, derivativePath, publicSource, responsiveWidths, shareDimensions, tables, zoomWidth } from '@cartazes/publication';
 import { publicDesign } from '@cartazes/publication/design';
 import { rightsStatement } from '@cartazes/publication/rights';
 import type { Archive, ArchiveRow, PendingImage, PublicationStatus, Snapshot, Table } from '@cartazes/publication';
@@ -11,6 +11,8 @@ import { boundedBytes, imageType, maxImageBytes } from './input.ts';
 import { fixedUpload } from './fixed-upload.ts';
 import { checksumError, storeVerified, verifyStored } from './r2.ts';
 import { deleteWithdrawnDerivatives, masterErasePlan, masterErasures, finishMasterErase, pendingMasterErase } from './withdrawal.ts';
+import { cleanLaunch, launchInventory, testFlags } from './launch.ts';
+import { changeFilmSlug, changeFilmTitle, mergeFilms, publicIdPattern, slugPattern } from './film-urls.ts';
 
 const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')), 'tmdb') > 0
   OR instr(lower(coalesce(${column}, '')), 'themoviedb') > 0
@@ -23,7 +25,7 @@ const hasFilmMetadata = 'f.year IS NOT NULL AND json_array_length(f.directors) >
 const publishable = `SELECT p.id FROM posters p
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
   JOIN films f ON p.film_id = f.id
-  WHERE NOT ${restricted} AND ${hasFilmMetadata}
+  WHERE f.merged_into IS NULL AND NOT ${restricted} AND ${hasFilmMetadata}
   AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status = 'ready'`;
 export const collectionPosters = `${publishable} AND p.is_primary = 1`;
 const actionableQueue = `FROM publication_queue q WHERE EXISTS (SELECT 1 FROM reproductions r WHERE r.poster_id = q.poster_id AND r.is_displayed = 1 AND r.image_status = 'ready')
@@ -33,7 +35,7 @@ const changedCollections = 'FROM collections WHERE revision IS NOT published_rev
 const waiting = `FROM publication_queue q JOIN posters p ON p.id = q.poster_id
   JOIN films f ON p.film_id = f.id
   JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
-  WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status IN ('pending', 'ready')`;
+  WHERE f.merged_into IS NULL AND ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL AND r.image_status IN ('pending', 'ready')`;
 
 export async function editorPublicationStatus(db: D1Database) {
   const [state, queue] = await db.batch<ArchiveRow>([
@@ -56,10 +58,10 @@ export async function cleanupDiscardedUploads(db: D1Database, masters: R2Bucket,
     WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(results.map(row => row.id))).run();
 }
 
-async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
+async function status({ DB: db, MASTERS }: Env, forLaunch: boolean): Promise<PublicationStatus> {
   const [state, queue, ready, pending, errors] = await db.batch<ArchiveRow>([
     db.prepare('SELECT published_at, digest FROM publication_state WHERE id = 1'),
-    db.prepare(`SELECT (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting,
+    db.prepare(`SELECT EXISTS (SELECT 1 FROM launch_state WHERE completed = 0) AS launch_pending, (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting,
       EXISTS (SELECT 1 FROM posters WHERE ${pendingMasterErase}) AS master_erasures_pending,
       EXISTS (SELECT 1 FROM reproductions WHERE discarded = 1 AND master IS NULL AND upload_key IS NOT NULL
         AND upload_cleared_at IS NULL) AS discarded_uploads_pending,
@@ -68,12 +70,12 @@ async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
       WHERE p.id = q.poster_id) AS title ${actionableQueue}
       UNION ALL SELECT id, title ${changedCollections} ORDER BY title, id`),
     db.prepare(`SELECT r.id, f.title, r.input_url, ${restricted} AS restricted FROM reproductions r JOIN posters p ON p.id = r.poster_id
-      JOIN films f ON f.id = p.film_id WHERE ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL
+      JOIN films f ON f.id = p.film_id WHERE f.merged_into IS NULL AND ${hasFilmMetadata} AND p.editorial_status = 'published' AND p.withdrawn_at IS NULL
       AND (r.is_displayed = 1 OR r.replacement = 1) AND r.image_status = 'pending' ORDER BY r.id`),
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
-      JOIN films f ON f.id = p.film_id WHERE (r.is_displayed = 1 OR r.replacement = 1) AND p.withdrawn_at IS NULL AND r.image_status = 'error' ORDER BY r.id`),
+      JOIN films f ON f.id = p.film_id WHERE f.merged_into IS NULL AND (r.is_displayed = 1 OR r.replacement = 1) AND p.withdrawn_at IS NULL AND r.image_status = 'error' ORDER BY r.id`),
   ]);
-  if (queue.results[0].discarded_uploads_pending) await cleanupDiscardedUploads(db, MASTERS);
+  if (!forLaunch && queue.results[0].discarded_uploads_pending) await cleanupDiscardedUploads(db, MASTERS);
   const masterInputsPending = queue.results[0].master_inputs_pending ||
     (await MASTERS.list({ prefix: 'masters/', limit: 1 })).objects.length > 0;
   return {
@@ -84,6 +86,7 @@ async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
     readyItems: ready.results as PublicationStatus['readyItems'],
     pending: pending.results as unknown as PendingImage[],
     errors: errors.results as PublicationStatus['errors'],
+    ...(queue.results[0].launch_pending ? { launchPending: true } : {}),
     ...(masterInputsPending ? { masterInputsPending: true } : {}),
     ...(queue.results[0].master_erasures_pending ? { masterErasuresPending: true } : {}),
   };
@@ -118,13 +121,21 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
             WHERE value IN (${collectionPosters})) AS poster_ids
           FROM collections WHERE unpublished_at IS NULL ORDER BY id`);
       }
+      if (table === 'films') {
+        const fields = editorialColumns(table);
+        const addressFields = new Set(['id', 'public_id', 'slug', 'slug_history', 'merged_into']);
+        return db.prepare(`SELECT ${fields.join(', ')} FROM films WHERE ${scopes.films}
+          UNION ALL SELECT ${fields.map(field => addressFields.has(field) ? field : 'NULL').join(', ')} FROM films
+          WHERE slug IS NOT NULL AND NOT (${scopes.films}) AND (merged_into IS NOT NULL OR EXISTS
+            (SELECT 1 FROM posters WHERE film_id = films.id AND withdrawn_at IS NOT NULL)) ORDER BY id`);
+      }
       return db.prepare(`SELECT ${editorialColumns(table).join(', ')} FROM ${table} WHERE ${scopes[table]} ORDER BY id`);
     }),
     db.prepare(`SELECT q.poster_id AS id, q.revision ${actionableQueue}
       UNION ALL SELECT id, revision ${changedCollections} ORDER BY id`),
     db.prepare(`SELECT f.public_id, 'poster' AS kind, f.slug, coalesce(p.withdrawal_published_at, ?) AS at
       FROM posters p JOIN films f ON f.id = p.film_id
-      WHERE p.is_primary = 1 AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
+      WHERE p.is_primary = 1 AND f.merged_into IS NULL AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
       UNION ALL SELECT p.public_id, 'additional_poster', f.slug, coalesce(p.withdrawal_published_at, ?)
       FROM posters p JOIN films f ON f.id = p.film_id
       WHERE p.is_primary = 0 AND p.public_id IS NOT NULL AND p.withdrawn_at IS NOT NULL AND f.slug IS NOT NULL
@@ -140,6 +151,12 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
       WHERE (unpublished_at IS NULL AND (ever_published = 0 OR unpublish_published_at IS NOT NULL))
         OR (unpublished_at IS NOT NULL AND ever_published = 1 AND unpublish_published_at IS NULL)
       ORDER BY id`).bind(withdrawalDate),
+    db.prepare('SELECT origin, launched_at, cleaned FROM launch_state WHERE id = 1'),
+    db.prepare('SELECT path FROM published_paths ORDER BY path'),
+    db.prepare(`SELECT p.public_id, f.slug FROM posters p JOIN films f ON p.film_id = f.id
+      WHERE f.merged_into IS NOT NULL AND f.slug IS NOT NULL AND p.public_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM reproductions r WHERE r.poster_id = p.id AND r.image_status = 'ready')
+      ORDER BY p.public_id`),
   ]);
   const archive: Archive = Object.fromEntries(tables.map((table, index) => [table, results[index].results])) as Record<Table, ArchiveRow[]>;
   const notices = results[tables.length + 1].results as unknown as NonNullable<Archive['withdrawal_notices']>;
@@ -153,6 +170,14 @@ async function snapshot(db: D1Database, withdrawalDate: string): Promise<Snapsho
   archive.sources = archive.sources.map(source => ({ ...source, ...publicSource(source) }));
   const withdrawalIds = results[tables.length + 2].results.map(row => String(row.id));
   const collectionPublications = results[tables.length + 3].results as Snapshot['collectionPublications'];
+  const launch = results[tables.length + 4].results[0];
+  if (launch) {
+    if (!launch.cleaned) throw new Error('Conclua a limpeza do lançamento antes de exportar.');
+    archive.launch = { origin: String(launch.origin), launched_at: String(launch.launched_at) };
+    archive.published_paths = results[tables.length + 5].results.map(row => String(row.path));
+  }
+  const mergedPosters = results[tables.length + 6].results as unknown as NonNullable<Archive['merged_posters']>;
+  if (mergedPosters.length) archive.merged_posters = mergedPosters;
   return { archive, ready: results[tables.length].results as Snapshot['ready'],
     ...(withdrawalIds.length ? { withdrawalIds } : {}),
     ...(collectionPublications?.length ? { collectionPublications } : {}),
@@ -240,9 +265,13 @@ function validDerivatives({ master, derivatives, color }: Extract<z.infer<typeof
   });
 }
 const day = z.iso.date();
+const publishedPaths = z.array(z.string().max(400).regex(/^\/(?:[a-z0-9-]+\/)*$/));
+const recordPublishedPaths = (db: D1Database, paths: string[]) => db.prepare(`INSERT OR IGNORE INTO published_paths
+  SELECT value FROM json_each(?) WHERE EXISTS (SELECT 1 FROM launch_state WHERE cleaned = 1)`).bind(JSON.stringify(paths));
 const publicationResult = z.object({
   digest: sha256,
   deployed: z.boolean(),
+  publishedPaths: publishedPaths.optional(),
   ready: z.array(z.object({ id: z.string().regex(idPattern), revision: z.string().regex(/^[a-f0-9]{32}$/) })),
   withdrawalDate: day.optional(),
   withdrawalIds: z.array(z.string().regex(idPattern)).optional(),
@@ -251,10 +280,11 @@ const publicationResult = z.object({
 const withdrawalRequest = publicationResult.pick({ withdrawalIds: true }).required();
 
 async function chooseSlug(db: D1Database, film: { id: string; title_normalized: string; year: number | null; directors: string }) {
-  const base = [film.title_normalized.replaceAll(' ', '-') || 'filme', film.year].filter(Boolean).join('-');
+  const slugWords = (text: string) => text.match(/[a-z0-9]+/g)?.join('-');
+  const base = [slugWords(film.title_normalized) || 'filme', film.year].filter(Boolean).join('-');
   const directors: string[] = JSON.parse(film.directors);
-  const surname = normalizeTitle(directors[0]?.trim().split(/\s+/).at(-1) ?? '');
-  const isUsed = (slug: string) => db.prepare('SELECT id FROM films WHERE slug = ?').bind(slug).first();
+  const surname = slugWords(normalizeTitle(directors[0]?.trim().split(/\s+/).at(-1) ?? ''));
+  const isUsed = (slug: string) => db.prepare('SELECT id FROM films WHERE slug = ? OR ? IN (SELECT value FROM json_each(slug_history))').bind(slug, slug).first();
   if (!await isUsed(base)) return base;
   const variant = surname ? `${base}-${surname}` : base;
   if (surname && !await isUsed(variant)) return variant;
@@ -284,7 +314,61 @@ export async function publicationApi(request: Request, env: Env, path: string) {
 
   const db = env.DB;
   const { method } = request;
-  if (method === 'GET' && path === '/status') return respond(await status(env));
+  if (method === 'GET' && path === '/launch') {
+    return respond(await launchInventory(env, publishable));
+  }
+  if (method === 'POST' && path === '/launch') {
+    const body = await jsonBody(request, 1024) as { origin?: unknown; inventory?: unknown; allowEmpty?: unknown } | null;
+    const origin = definitiveOrigin(body?.origin);
+    if (!origin) return respond({ error: 'Confirme a origem HTTPS definitiva.' }, 400);
+    const inventory = await launchInventory(env, publishable);
+    if (body?.inventory !== await contentHash(new TextEncoder().encode(JSON.stringify(inventory)))) {
+      return respond({ error: 'O inventário mudou. Confira novamente a simulação.' }, 409);
+    }
+    if (!inventory.cleaned && !inventory.realPublished && body.allowEmpty !== true) {
+      return respond({ error: 'Nenhum Cartaz real publicado. Confirme o lançamento vazio explicitamente.' }, 409);
+    }
+    await db.prepare(`INSERT INTO launch_state (id, origin, launched_at) VALUES (1, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET origin = excluded.origin WHERE launch_state.cleaned = 0`)
+      .bind(origin, new Date().toISOString()).run();
+    const launch = await db.prepare('SELECT origin, cleaned FROM launch_state WHERE id = 1')
+      .first<{ origin: string; cleaned: number }>();
+    if (launch?.origin !== origin) return respond({ error: 'O domínio do lançamento já foi registrado.' }, 409);
+    if (!launch.cleaned) await cleanLaunch(env, inventory, publishable);
+    return respond({ ok: true });
+  }
+  const testFlag = /^\/test-flag(?:\/([^/]+))?$/.exec(path);
+  if (testFlag && (!testFlag[1] || idPattern.test(testFlag[1]))) {
+    if (method === 'GET') return respond(await testFlags(db, testFlag[1]));
+    if (method === 'POST' && testFlag[1]) {
+      const value = await jsonBody(request, 16);
+      if (typeof value !== 'boolean') return respond({ error: 'Classificação inválida.' }, 400);
+      const changed = await db.prepare(`UPDATE posters SET is_test = ?
+        WHERE id = ? AND NOT EXISTS (SELECT 1 FROM launch_state) RETURNING id`).bind(Number(value), testFlag[1]).first();
+      return changed ? respond({ ok: true }) : respond({ error: 'Cartaz indisponível para classificação.' }, 409);
+    }
+  }
+  const film = /^\/films\/([^/]+)\/(title|slug|merge)$/.exec(path);
+  if (method === 'POST' && film && publicIdPattern.test(film[1])) {
+    const value = await jsonBody(request, 4096);
+    if (typeof value !== 'string' || !value.trim() || value.length > 200) return respond({ error: 'Valor inválido.' }, 400);
+    const [, id, operation] = film;
+    let changed;
+    if (operation === 'title') changed = await changeFilmTitle(db, id, value.trim());
+    else if (operation === 'slug' && slugPattern.test(value)) changed = await changeFilmSlug(db, id, value);
+    else if (operation === 'merge' && value !== id && publicIdPattern.test(value)) changed = await mergeFilms(db, id, value, publishable);
+    else return respond({ error: 'Endereço ou Filme inválido.' }, 400);
+    return changed ? respond({ ok: true }) : respond({ error: 'Filme indisponível ou slug reservado.' }, 409);
+  }
+  if (method === 'POST' && path === '/published-paths') {
+    const paths = publishedPaths.safeParse(await jsonBody(request, 4 * 1024 * 1024));
+    if (!paths.success) return respond({ error: 'Inventário de URLs inválido.' }, 400);
+    await recordPublishedPaths(db, paths.data).run();
+    return respond({ ok: true });
+  }
+  if (method === 'GET' && path === '/status') {
+    return respond(await status(env, new URL(request.url).searchParams.has('launch')));
+  }
   if (method === 'GET' && path === '/snapshot') {
     const previousDay = day.safeParse(new URL(request.url).searchParams.get('withdrawalDate'));
     return respond(await snapshot(db, previousDay.success ? previousDay.data : new Date().toISOString().slice(0, 10)));
@@ -360,6 +444,10 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const revisions = JSON.stringify(result.data.ready);
     const now = new Date().toISOString();
     await db.batch([
+      ...(result.data.deployed && result.data.publishedPaths ? [
+        recordPublishedPaths(db, result.data.publishedPaths),
+        db.prepare('UPDATE launch_state SET completed = 1 WHERE cleaned = 1'),
+      ] : []),
       ...(result.data.deployed ? [db.prepare(`INSERT INTO publication_state VALUES (1, ?, ?) ON CONFLICT (id) DO
         UPDATE SET published_at = excluded.published_at, digest = excluded.digest
         WHERE publication_state.digest <> excluded.digest`).bind(now, result.data.digest)] : []),
@@ -427,12 +515,12 @@ export async function publicationApi(request: Request, env: Env, path: string) {
         if (!validDerivatives(data)) return respond({ error: 'Conjunto de derivados inválido.' }, 400);
         const film = await db.prepare(`SELECT f.id, f.slug, f.title_normalized, f.year, f.directors, r.upload_key
           FROM films f JOIN posters p ON p.film_id = f.id JOIN reproductions r ON r.poster_id = p.id
-          WHERE NOT ${restricted} AND r.id = ? AND r.image_status = 'pending'`).bind(id)
+          WHERE f.merged_into IS NULL AND NOT ${restricted} AND r.id = ? AND r.image_status = 'pending'`).bind(id)
           .first<{ id: string; slug: string | null; title_normalized: string; year: number | null; directors: string; upload_key: string | null }>();
         if (!film) {
           const row = await db.prepare(`SELECT r.master, r.derivatives FROM reproductions r
             JOIN posters p ON p.id = r.poster_id JOIN films f ON f.id = p.film_id
-            WHERE NOT ${restricted} AND r.id = ? AND r.image_status = 'ready'`).bind(id)
+            WHERE f.merged_into IS NULL AND NOT ${restricted} AND r.id = ? AND r.image_status = 'ready'`).bind(id)
             .first<{ master: string; derivatives: string }>();
           if (row?.master !== JSON.stringify(data.master) || row?.derivatives !== JSON.stringify(data.derivatives)) {
             return respond({ error: 'Reprodução indisponível para publicação.' }, 409);

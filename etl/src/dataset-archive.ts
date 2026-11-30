@@ -53,7 +53,7 @@ export function readPublishedArchive(path: string, records: LookupRecord[], conf
     const all = (sql: string) => db.prepare(sql).all() as Row[];
     const hasMetadata = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'archive_metadata'").get();
     const version = hasMetadata && db.prepare('SELECT schema_version FROM archive_metadata').get()?.schema_version;
-    if (version !== schemaVersion) {
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 6 || version > schemaVersion) {
       throw new Error(`Versão incompatível do archive.sqlite. Gere um novo export da Publicação com schema_version ${schemaVersion}.`);
     }
     const hasNotices = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'withdrawal_notices'").get();

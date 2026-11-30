@@ -12,6 +12,7 @@ import { authorizePosterUpload, showEditor, submitColorFamilies, submitPoster } 
 import { editRights } from './rights.ts';
 import { publicationApi } from './publication.ts';
 import { login, logout, readSession, showLogin } from './session.ts';
+import { posterTestScript } from './poster-test-client.ts';
 import { directUploadScript } from './upload-client.ts';
 
 export type { Env } from './env.ts';
@@ -34,6 +35,8 @@ async function handle(request: Request, env: Env) {
         return respond('User-agent: *\nDisallow: /\n', 200, { 'Content-Type': 'text/plain; charset=utf-8' });
       case '/entrar':
         return access ? redirect('/') : showLogin(env);
+      case '/teste.js':
+        return respond(posterTestScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
       case '/envio.js':
         return respond(directUploadScript, 200, { 'Content-Type': 'text/javascript; charset=utf-8' });
       case '/busca.js':

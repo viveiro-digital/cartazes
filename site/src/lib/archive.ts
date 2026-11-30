@@ -13,6 +13,7 @@ export const permanentPath = (id: string) => `/id/${id}/`;
 interface FilmRow {
   film_id: string;
   poster_id: string;
+  updated_at: string | null;
   poster_public_id: string | null;
   is_primary: number;
   slug: string;
@@ -95,6 +96,7 @@ function readFilmLinks(db: DatabaseSync) {
 
 interface CreditRow {
   poster_id: string;
+  updated_at: string | null;
   agent_id: string | null;
   name_as_recorded: string;
   role: keyof typeof creditRoles;
@@ -145,11 +147,12 @@ export function readFilms(includeAdditional = false) {
   try {
     const rows = db.prepare(`SELECT p.id AS poster_id, f.id AS film_id, ${version >= 6 ? 'p.public_id' : 'NULL'} AS poster_public_id,
         p.is_primary, f.slug, f.public_id, f.title, f.alt_titles, f.year, f.directors, f.runtime_min, f.work_type, f.countries,
+        ${version >= 7 ? 'p.updated_at' : 'NULL'} AS updated_at,
         p.caption, p.year AS poster_year, p.alt_text, p.rights_statement, p.rights_statement_uri, p.rights_holder, p.design,
         r.reproduction_credit, r.derivatives, r.color
       FROM films f JOIN posters p ON p.film_id = f.id
       JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
-      WHERE (${includeAdditional ? '1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
+      WHERE f.merged_into IS NULL AND (${includeAdditional ? '1' : 'p.is_primary = 1'}) AND p.editorial_status = 'published' AND r.image_status = 'ready'
       ORDER BY f.title_normalized, f.id, p.id`).all() as unknown as FilmRow[];
     const credits = readCredits(db, version);
     const sources = readSources(db);
@@ -166,7 +169,8 @@ export function readFilms(includeAdditional = false) {
       }
       const share = derivatives.find(item => item.kind === 'share') ?? poster;
       return {
-        ...row, sameAs: links.get(film_id), directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
+        ...row, lastmod: row.updated_at && Number.isFinite(Date.parse(row.updated_at))
+          ? new Date(row.updated_at).toISOString() : undefined, sameAs: links.get(film_id), directors: JSON.parse(row.directors) as string[], countries: JSON.parse(row.countries) as string[],
         credits: credits.get(row.poster_id) ?? [],
         sources: sources.get(row.poster_id) ?? [],
         altTitles: JSON.parse(row.alt_titles ?? '[]') as string[],
@@ -246,4 +250,88 @@ export function permanentLinks() {
     ...readDesigners(posters).map(agent => [agent.public_id, agentPath(agent.slug)]),
     ...readCollections().map(collection => [collection.public_id, collectionPath(collection.slug)]),
   ]);
+}
+
+export function launchState() {
+  const { db } = openArchive();
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'launch_state'").get()) return;
+    return db.prepare('SELECT origin, launched_at FROM launch_state').get() as
+      { origin: string; launched_at: string } | undefined;
+  } finally {
+    db.close();
+  }
+}
+
+export function publishedPaths() {
+  const { db } = openArchive();
+  try {
+    const rows = db.prepare('SELECT path FROM published_paths ORDER BY path').all() as { path: string }[];
+    return rows.map(row => row.path);
+  } finally {
+    db.close();
+  }
+}
+
+export function addressHistory(permanentLinks: Record<string, string>) {
+  const links = { ...permanentLinks };
+  const { db } = openArchive();
+  try {
+    const films = db.prepare('SELECT id, slug, slug_history, public_id, merged_into FROM films').all() as {
+      id: string; slug: string; slug_history: string | null; public_id: string; merged_into: string | null;
+    }[];
+    const byId = new Map(films.map(film => [film.id, film]));
+    const redirects: Record<string, string> = {};
+    const postersBySlug = new Map<string, [string, string][]>();
+    for (const [id, path] of Object.entries(links)) {
+      const slug = /^\/filmes\/([^/]+)\/[^/]+\/$/.exec(path)?.[1];
+      if (!slug) continue;
+      const posters = postersBySlug.get(slug) ?? [];
+      posters.push([id, path]);
+      postersBySlug.set(slug, posters);
+    }
+    for (const film of films) {
+      validateAddress(film.slug, film.public_id);
+      let target = film;
+      const visited = new Set([film.id]);
+      while (target.merged_into) {
+        const next = byId.get(target.merged_into);
+        if (!next || visited.has(next.id)) throw new Error(`Fusão sem destino válido: ${film.slug}.`);
+        visited.add(next.id);
+        target = next;
+      }
+      const destination = links[target.public_id];
+      if (!destination) continue;
+      if (film.merged_into) {
+        links[film.public_id] = destination;
+        redirects[filmPath(film.slug)] = destination;
+      }
+      const posters = postersBySlug.get(film.slug) ?? [];
+      for (const slug of JSON.parse(film.slug_history ?? '[]') as string[]) {
+        validateAddress(slug, film.public_id);
+        redirects[filmPath(slug)] = destination;
+        for (const [id, path] of posters) redirects[posterPath({ slug, poster_public_id: id })] = path;
+      }
+    }
+    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'merged_posters'").get()) {
+      const posters = db.prepare('SELECT public_id, slug FROM merged_posters').all() as { public_id: string; slug: string }[];
+      const bySlug = new Map(films.map(film => [film.slug, film]));
+      for (const { public_id, slug } of posters) {
+        const film = bySlug.get(slug);
+        if (!film || !links[film.public_id]) continue;
+        validateAddress(slug, public_id);
+        // A previously withdrawn Cartaz keeps its existing notice.
+        if (links[public_id]) continue;
+        links[public_id] = links[film.public_id];
+        const slugs = [slug, ...JSON.parse(film.slug_history ?? '[]') as string[]];
+        for (const previous of slugs) {
+          validateAddress(previous, public_id);
+          redirects[posterPath({ slug: previous, poster_public_id: public_id })] = links[public_id];
+        }
+      }
+    }
+    return { redirects, links };
+  } finally {
+    db.close();
+  }
 }
