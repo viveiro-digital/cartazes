@@ -196,6 +196,9 @@ export async function editCollection(request: Request, env: Env, session: string
     return render(422, 'Escolha pelo menos um Cartaz publicado e remova os que estão indisponíveis.');
   }
 
+  if (isTest && await db.prepare('SELECT 1 FROM launch_state').first()) {
+    return render(422, 'Desmarque Coleção de teste para publicar no Acervo lançado.');
+  }
   const validPosters = `NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value NOT IN (${collectionPosters}))`;
   if (stored) {
     const result = await db.prepare(`UPDATE collections SET title = ?, description = ?, poster_ids = ?, is_test = ?, revision = ?

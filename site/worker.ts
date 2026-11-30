@@ -8,7 +8,6 @@ interface Env {
 }
 
 const headers = {
-  'X-Robots-Tag': 'noindex',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -31,7 +30,8 @@ function galleryRedirect(url: URL) {
   }
 }
 
-export function siteWorker(permanentLinks: Record<string, string>) {
+export function siteWorker(permanentLinks: Record<string, string>, pages: string[] = [], publicOrigin?: string) {
+  const pagePaths = new Set(pages);
   return {
     async fetch(request: Request, env: Env) {
       const url = new URL(request.url);
@@ -42,8 +42,15 @@ export function siteWorker(permanentLinks: Record<string, string>) {
         const secure = new URL(url);
         secure.protocol = 'https:';
         response = new Response(null, { status: 301, headers: { Location: secure.href } });
+      } else if (publicOrigin && url.origin !== publicOrigin && !loopback.has(url.hostname)) {
+        const canonical = new URL(publicOrigin);
+        canonical.pathname = path;
+        canonical.search = url.search;
+        response = Response.redirect(canonical, 301);
       } else if (id && Object.hasOwn(permanentLinks, id)) {
         response = new Response(null, { status: 301, headers: { Location: permanentLinks[id] } });
+      } else if (!path.endsWith('/') && pagePaths.has(path + '/')) {
+        response = new Response(null, { status: 301, headers: { Location: path + '/' + url.search } });
       } else if (derivativePath.test(path.slice(1)) && env.DERIVATIVES && ['GET', 'HEAD'].includes(request.method)) {
         const object = request.method === 'HEAD'
           ? await env.DERIVATIVES.head(path.slice(1))
@@ -71,6 +78,7 @@ export function siteWorker(permanentLinks: Record<string, string>) {
         result.headers.set('Content-Security-Policy', `${headers['Content-Security-Policy']}; script-src 'self'; connect-src 'self'`);
       }
       if (path === '/gallery-index.json' || path === '/gallery-cards.json' || path === '/gallery-facets.json') result.headers.set('Cache-Control', 'public, no-cache');
+      if (!publicOrigin || result.status >= 400) result.headers.set('X-Robots-Tag', 'noindex');
       if (url.protocol === 'https:') result.headers.set('Strict-Transport-Security', 'max-age=31536000');
       return result;
     },

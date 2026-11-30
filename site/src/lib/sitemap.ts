@@ -1,7 +1,6 @@
 import { agentPath, collectionPath, posterPath } from './archive.ts';
 import { galleryPageSize, galleryPath } from './gallery.ts';
 
-// The export has no change date yet (ticket 15). Films gain `lastmod` there without changing this module.
 export interface SitemapFilm {
   slug: string;
   poster_public_id?: string | null;
@@ -9,9 +8,7 @@ export interface SitemapFilm {
   poster?: { path: string };
 }
 
-const latest = (films: SitemapFilm[]) => films.every(film => film.lastmod)
-  ? films.map(film => film.lastmod!).sort().at(-1)
-  : undefined;
+const latest = (films: SitemapFilm[]) => films.flatMap(film => film.lastmod ? [film.lastmod] : []).sort().at(-1);
 
 interface SitemapAgent {
   slug: string;

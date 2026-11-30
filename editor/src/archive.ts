@@ -150,7 +150,7 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
           AND (name IS NOT ? OR url IS NOT ?) AND ${active}`).bind(posterId, input.source_name, sourceUrl, posterId),
       ] : [
         db.prepare(`INSERT INTO posters (id, film_id, is_primary, public_id, caption, alt_text, design, editorial_status, rights_statement, is_test)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM launch_state))`)
           .bind(posterId, filmId, target ? 0 : 1, target ? newPublicId() : null, input.caption, input.alt_text, design,
             draft ? 'in_review' : 'published', defaultRightsStatement),
       ]),
