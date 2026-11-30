@@ -1,0 +1,3 @@
+/ layout estável, CSP, busca por teclado, recuperação e navegação sem JS ou com falha no módulo
+/pagina/2/ layout estável, CSP, busca por teclado, recuperação e navegação sem JS ou com falha no módulo
+Paginação disponível com ambos os scripts bloqueados
