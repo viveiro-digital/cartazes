@@ -132,7 +132,7 @@ try {
       const text = await rights.innerText();
       assert.ok(text.includes(vocabularies.rights_statements.labels[curadoria.rights.statement]), 'rótulo da declaração');
       assert.ok(text.includes(curadoria.rights.holder) && text.includes(curadoria.rights.credit));
-      assert.equal(await rights.getByRole('link', { name: 'Pedir correção ou retirada' }).getAttribute('href'), '/sobre/');
+      assert.equal(await rights.getByRole('link', { name: 'Pedir correção ou retirada' }).getAttribute('href'), '/sobre/#correcao-ou-retirada');
       assert.match(await rights.locator('dd a').getAttribute('href'), new RegExp(`^https://rightsstatements\\.org/.*${curadoria.rights.statement}/`));
       assert.ok(await page.evaluate(() => Boolean(document.querySelector('.rights')
         .compareDocumentPosition(document.querySelector('figure')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'direitos antes da imagem');
@@ -445,7 +445,12 @@ try {
     });
 
     await step('fora do export', async () => {
-      assert.equal(db.prepare('SELECT count(*) AS total FROM films WHERE public_id = ?').get(withdrawn.public_id).total, 0);
+      // Desde o 15, o export conserva só o endereço do Filme retirado (id, public_id, slug) para servir o aviso.
+      const address = db.prepare('SELECT * FROM films WHERE public_id = ?').get(withdrawn.public_id);
+      if (address) {
+        const filled = Object.entries(address).filter(([key, value]) => value !== null && !['id', 'public_id', 'slug', 'slug_history'].includes(key));
+        assert.deepEqual(filled, [], 'linha de endereço sem metadados do Filme');
+      }
       const notice = db.prepare('SELECT * FROM withdrawal_notices WHERE public_id = ?').get(withdrawn.public_id);
       assert.equal(notice?.kind, 'poster');
       assert.deepEqual(Object.keys(notice).toSorted(), ['at', 'kind', 'public_id', 'slug'], 'aviso só com identificador, tipo, slug e data');

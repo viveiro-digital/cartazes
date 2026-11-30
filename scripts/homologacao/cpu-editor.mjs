@@ -350,10 +350,11 @@ async function exerciseLocal() {
   }
 }
 
+// exercise() lê estes valores; eles ficam no módulo, fora do bloco da medição hospedada.
+let limit, limitGzip, image, prepared, lookupRows;
 if (local) await exerciseLocal();
 else {
-  let limit, limitGzip, image, prepared;
-  const lookupRows = Array.from({ length: 19999 }, (_, index) => JSON.stringify(lookupRecord(index))).join(',');
+  lookupRows = Array.from({ length: 19999 }, (_, index) => JSON.stringify(lookupRecord(index))).join(',');
   try {
     const limitFile = join(dir, `cpu-lookup-${run}.json.gz`);
     limit = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./lookup-16mib.mjs', import.meta.url)), limitFile], { encoding: 'utf8' }));
