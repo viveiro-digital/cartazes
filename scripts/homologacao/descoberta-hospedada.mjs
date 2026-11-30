@@ -30,7 +30,9 @@ const text = async url => {
   assert.equal(response.status, 200, `${url} HTTP ${response.status}`);
   return response.text();
 };
-const decode = value => value.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+// Uma passada só: &amp;lt; vira &lt;, sem ser decodificado de novo.
+const entities = { '&amp;': '&', '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>' };
+const decode = value => value.replace(/&(?:amp|quot|#39|lt|gt);/g, entity => entities[entity]);
 const pick = (html, pattern) => { const match = pattern.exec(html); return match ? decode(match[1]) : null; };
 const jsonLd = html => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
 const walk = function* (node) {

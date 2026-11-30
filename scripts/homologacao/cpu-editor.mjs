@@ -18,7 +18,7 @@ const local = process.env.CPU_EDITOR_URL;
 const dir = process.env.HOMOLOG_DIR;
 assert.ok(dir && (local || process.env.CLOUDFLARE_API_TOKEN), 'Defina HOMOLOG_DIR e o ambiente de medição.');
 const read = name => readFileSync(join(dir, name), 'utf8').trim();
-const config = local ? { vars: { EDITOR_EMAIL: 'giu@example.test' } } : JSON.parse(read('editor.json'));
+const config = local ? { vars: { EDITOR_EMAIL: 'homologacao@example.test' } } : JSON.parse(read('editor.json'));
 const origin = local || read('cli.toml').match(/^editor_url = "(https:\/\/[^"]+)"$/m)?.[1];
 if (local) {
   assert.equal(new URL(origin).hostname, '127.0.0.1');

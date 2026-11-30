@@ -77,13 +77,13 @@ const digest = response => response.body().then(bytes => Buffer.from(bytes));
 
 try {
   await page.goto(EDITOR_URL);
-  await page.getByLabel('E-mail').fill(HOMOLOG_EMAIL ?? 'giu@example.test');
+  await page.getByLabel('E-mail').fill(HOMOLOG_EMAIL ?? 'homologacao@example.test');
   await page.getByLabel('Senha').fill((await readFile(HOMOLOG_PASSWORD_FILE, 'utf8')).trim());
   await page.waitForFunction(() => Boolean(document.querySelector('[name=cf-turnstile-response]')?.value), null, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Entrar', exact: true }).press('Enter');
   await page.getByRole('heading', { name: 'Cadastrar cartaz' }).waitFor();
   if (await page.locator('#lookup-manual').isVisible()) await page.locator('#lookup-manual').press('Enter');
-  await fields({ title: film, year: '2024', directors: 'Bia de Teste', image_source_name: 'Digitalização sintética',
+  await fields({ title: film, year: '2024', directors: 'Direção Sintética', image_source_name: 'Digitalização sintética',
     source_name: 'Arquivo sintético', source_url: source, caption: principal, alt_text: 'Círculo branco em fundo cinza.' });
   await file('#333333');
   await save('Marcar para publicar');

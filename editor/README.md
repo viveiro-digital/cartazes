@@ -6,7 +6,7 @@ Use o Node indicado em `.node-version`. A partir da raiz do workspace, crie a co
 pnpm install --frozen-lockfile
 umask 077
 {
-  printf 'EDITOR_EMAIL=giu@example.test\nEDITOR_PASSWORD_HASH='
+  printf 'EDITOR_EMAIL=homologacao@example.test\nEDITOR_PASSWORD_HASH='
   printf '%s' 'Cartaz Local 2026! teste' | node editor/scripts/hash-password.ts
   printf 'SESSION_SECRET='
   openssl rand -hex 32
@@ -18,7 +18,7 @@ pnpm --filter @cartazes/editor exec wrangler d1 migrations apply DB --local
 pnpm --filter @cartazes/editor exec wrangler dev --local --ip localhost
 ```
 
-Abra `http://localhost:8787` e entre como `giu@example.test` com a senha sintética acima. Use um arquivo JPEG, PNG, TIFF ou WebP de até 10 MiB ou um link HTTPS, por exemplo `https://example.test/cartaz.png`. Informe a fonte, a legenda e a descrição visual. **Marcar para publicar** salva o registro na fila local.
+Abra `http://localhost:8787` e entre como `homologacao@example.test` com a senha sintética acima. Use um arquivo JPEG, PNG, TIFF ou WebP de até 10 MiB ou um link HTTPS, por exemplo `https://example.test/cartaz.png`. Informe a fonte, a legenda e a descrição visual. **Marcar para publicar** salva o registro na fila local.
 
 D1 e R2 persistem em `editor/.wrangler/state`. O Turnstile usa os endpoints públicos de widget e Siteverify com chaves de teste. Com as variáveis S3 ausentes, o formulário local envia a imagem pelo Worker, que confere o tamanho e os bytes iniciais antes de gravar o arquivo intacto via binding privado. Para arquivo, informe também a procedência da imagem. O editor registra links sem acessá-los.
 
