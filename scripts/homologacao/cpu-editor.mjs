@@ -18,7 +18,7 @@ const local = process.env.CPU_EDITOR_URL;
 const dir = process.env.HOMOLOG_DIR;
 assert.ok(dir && (local || process.env.CLOUDFLARE_API_TOKEN), 'Defina HOMOLOG_DIR e o ambiente de medição.');
 const read = name => readFileSync(join(dir, name), 'utf8').trim();
-const config = local ? { vars: { EDITOR_EMAIL: 'giu@example.test' } } : JSON.parse(read('editor.json'));
+const config = local ? { vars: { EDITOR_EMAIL: 'homologacao@example.test' } } : JSON.parse(read('editor.json'));
 const origin = local || read('cli.toml').match(/^editor_url = "(https:\/\/[^"]+)"$/m)?.[1];
 if (local) {
   assert.equal(new URL(origin).hostname, '127.0.0.1');
@@ -350,10 +350,11 @@ async function exerciseLocal() {
   }
 }
 
+// exercise() lê estes valores; eles ficam no módulo, fora do bloco da medição hospedada.
+let limit, limitGzip, image, prepared, lookupRows;
 if (local) await exerciseLocal();
 else {
-  let limit, limitGzip, image, prepared;
-  const lookupRows = Array.from({ length: 19999 }, (_, index) => JSON.stringify(lookupRecord(index))).join(',');
+  lookupRows = Array.from({ length: 19999 }, (_, index) => JSON.stringify(lookupRecord(index))).join(',');
   try {
     const limitFile = join(dir, `cpu-lookup-${run}.json.gz`);
     limit = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./lookup-16mib.mjs', import.meta.url)), limitFile], { encoding: 'utf8' }));

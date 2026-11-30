@@ -1,4 +1,5 @@
-// Use o editor local com D1 e R2 vazios e configuração sintética de Publicação.
+// Use o editor local com D1 e R2 vazios e configuração sintética de Publicação, ou o ambiente hospedado
+// do roteiro (sem PERSIST_TO): então a CLI publica no Worker do lote e o site não é reiniciado.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -6,9 +7,10 @@ import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const { EDITOR_URL, SITE_URL, OUT, PERSIST_TO, PLAYWRIGHT_CORE, CHROME, HOMOLOG_PASSWORD_FILE, CARTAZES_CONFIG } = process.env;
-assert.ok(EDITOR_URL && SITE_URL && OUT && PERSIST_TO && HOMOLOG_PASSWORD_FILE && CARTAZES_CONFIG);
-for (const url of [EDITOR_URL, SITE_URL]) assert.equal(new URL(url).hostname, '127.0.0.1');
+const { EDITOR_URL, SITE_URL, OUT, PERSIST_TO, PLAYWRIGHT_CORE, CHROME, HOMOLOG_PASSWORD_FILE, CARTAZES_CONFIG, HOMOLOG_EMAIL } = process.env;
+assert.ok(EDITOR_URL && SITE_URL && OUT && HOMOLOG_PASSWORD_FILE && CARTAZES_CONFIG);
+const hosted = !PERSIST_TO;
+if (!hosted) for (const url of [EDITOR_URL, SITE_URL]) assert.equal(new URL(url).hostname, '127.0.0.1');
 const cwd = fileURLToPath(new URL('../../', import.meta.url));
 const { default: sharp } = await import('../../cli/node_modules/sharp/dist/index.mjs');
 const { chromium, devices } = await import(PLAYWRIGHT_CORE ? pathToFileURL(join(PLAYWRIGHT_CORE, 'index.mjs')).href : 'playwright-core');
@@ -38,9 +40,17 @@ async function file(background) {
   await input('image_file').setInputFiles({ name: 'sintetico.jpg', mimeType: 'image/jpeg', buffer });
 }
 async function save(name, expected = 303) {
-  const response = page.waitForResponse(response => response.request().method() === 'POST' && response.status() === expected);
-  await page.getByRole('button', { name, exact: true }).press('Enter');
-  await response;
+  const action = new URL(await page.locator('#poster-form').getAttribute('action'), page.url()).pathname;
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === action,
+      { timeout: 60_000 }),
+    page.getByRole('button', { name, exact: true }).press('Enter'),
+  ]);
+  if (response.status() !== expected) {
+    await page.waitForLoadState();
+    const errors = await page.locator('[id$="-error"], .error, [role=alert]').allInnerTexts().catch(() => []);
+    assert.fail(`POST ${action}: HTTP ${response.status()}, esperado ${expected}. ${errors.join(' | ')}`);
+  }
   if (expected === 303) await page.waitForURL(/\?salvo=1$/);
 }
 let site;
@@ -53,6 +63,7 @@ async function stopSite() {
 async function publish() {
   await stopSite();
   execFileSync(process.execPath, ['cli/src/index.ts'], { cwd, stdio: 'inherit' });
+  if (hosted) return;
   site = spawn('pnpm', ['--filter', '@cartazes/site', 'exec', 'wrangler', 'dev', '--local', '--ip', '127.0.0.1',
     '--port', new URL(SITE_URL).port, '--inspector-port', '8839', '--persist-to', PERSIST_TO],
   { cwd, stdio: 'inherit', detached: true });
@@ -66,13 +77,13 @@ const digest = response => response.body().then(bytes => Buffer.from(bytes));
 
 try {
   await page.goto(EDITOR_URL);
-  await page.getByLabel('E-mail').fill('giu@example.test');
+  await page.getByLabel('E-mail').fill(HOMOLOG_EMAIL ?? 'homologacao@example.test');
   await page.getByLabel('Senha').fill((await readFile(HOMOLOG_PASSWORD_FILE, 'utf8')).trim());
   await page.waitForFunction(() => Boolean(document.querySelector('[name=cf-turnstile-response]')?.value), null, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Entrar', exact: true }).press('Enter');
   await page.getByRole('heading', { name: 'Cadastrar cartaz' }).waitFor();
   if (await page.locator('#lookup-manual').isVisible()) await page.locator('#lookup-manual').press('Enter');
-  await fields({ title: film, year: '2024', directors: 'Bia de Teste', image_source_name: 'Digitalização sintética',
+  await fields({ title: film, year: '2024', directors: 'Direção Sintética', image_source_name: 'Digitalização sintética',
     source_name: 'Arquivo sintético', source_url: source, caption: principal, alt_text: 'Círculo branco em fundo cinza.' });
   await file('#333333');
   await save('Marcar para publicar');
@@ -81,6 +92,7 @@ try {
   const filmUrl = new URL('/filmes/farol-de-papel-2024/', SITE_URL).href;
   const filmPage = await context.newPage();
   await filmPage.goto(filmUrl);
+  const filmTitle = await filmPage.title();
   await filmPage.getByText(principal, { exact: false }).waitFor();
   const mainPermanent = await filmPage.getByRole('link', { name: /^\/id\// }).getAttribute('href');
   const previousZoom = await filmPage.getByRole('link', { name: 'Ampliar cartaz' }).getAttribute('href');
@@ -149,6 +161,13 @@ try {
   await page.locator('figure img').evaluate(image => image.decode());
   const canonical = await page.locator('link[rel=canonical]').getAttribute('href');
   assert.equal(canonical, page.url());
+  const additionalTitle = await page.title();
+  assert.notEqual(additionalTitle, filmTitle);
+  assert.match(additionalTitle, /Cartaz adicional/);
+  const description = await page.locator('meta[name=description]').getAttribute('content');
+  assert.notEqual(description, await filmPage.locator('meta[name=description]').getAttribute('content'));
+  // O Cartaz adicional foi cadastrado sem Crédito e mesmo assim tem página própria.
+  await page.getByText('autoria não identificada', { exact: true }).waitFor();
   const additionalPermanent = await page.getByRole('link', { name: /^\/id\// }).getAttribute('href');
   assert.notEqual(additionalPermanent, mainPermanent);
   for (const [permanent, expected] of [[mainPermanent, filmUrl], [additionalPermanent, canonical]]) {
@@ -161,9 +180,12 @@ try {
   await shot('06-cartaz-adicional-publicado');
 
   await page.goto(SITE_URL);
-  assert.equal(await page.locator('.gallery > li').count(), 1);
+  if (!hosted) assert.equal(await page.locator('.gallery > li').count(), 1);
   assert.equal(await page.getByRole('link', { name: film, exact: false }).getAttribute('href'), new URL(filmUrl).pathname);
-  console.log('Passou: edição e recuperação por teclado no celular, troca de imagem com Derivado anterior acessível, aviso de Fonte repetida, dois Cartazes, galeria, sitemap e os dois 301.');
+  console.log('Passou: edição e recuperação por teclado no celular, troca de imagem com Derivado anterior acessível, aviso de Fonte repetida, dois Cartazes, galeria, sitemap, os dois 301 e o título próprio do Cartaz adicional sem Crédito.');
+} catch (error) {
+  await page.screenshot({ path: join(OUT, 'falha.png'), fullPage: true }).catch(() => {});
+  throw error;
 } finally {
   await stopSite();
   await browser.close();

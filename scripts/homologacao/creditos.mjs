@@ -52,7 +52,7 @@ async function save() {
 
 try {
   await page.goto(EDITOR_URL);
-  await page.getByLabel('E-mail').fill(process.env.HOMOLOG_EMAIL ?? 'giu@example.test');
+  await page.getByLabel('E-mail').fill(process.env.HOMOLOG_EMAIL ?? 'homologacao@example.test');
   await page.getByLabel('Senha').fill((await readFile(HOMOLOG_PASSWORD_FILE, 'utf8')).trim());
   await page.waitForFunction(() => Boolean(document.querySelector('[name=cf-turnstile-response]')?.value), null, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Entrar' }).click();

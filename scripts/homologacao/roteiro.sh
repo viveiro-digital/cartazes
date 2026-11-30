@@ -102,8 +102,17 @@ CHECKOUT=$checkout SITE_URL=$SITE_URL EDITOR_URL=$EDITOR_URL MASTERS=$HOMOLOG_DI
   ANCINE_DIR=$ANCINE_DIR BUCKET_PREFIX=$BUCKET_PREFIX OBSERVATORY=${OBSERVATORY:-0} \
   bash "$here/cli.sh" || status=1
 
+echo '# Fluxos do Lote 3 em diante'
+OUT=$out bash "$here/fluxos.sh" || status=1
+
 kill $tail_pid 2>/dev/null
 node "$here/cpu.mjs" "$HOMOLOG_DIR/tail-editor.jsonl" "$HOMOLOG_DIR/editor.json" > "$out/cpu-editor.log" || status=1
 head -4 "$out/cpu-editor.log"
 grep -E '"over_limit":[1-9]' "$out/cpu-editor.log"
+
+# O lançamento apaga os testes e muda o estado do D1: só com LAUNCH=1, num ambiente descartável.
+if [[ ${LAUNCH:-0} == 1 ]]; then
+  echo '# URLs e lançamento'
+  OUT=$out bash "$here/lancamento.sh" | tee "$out/lancamento.log" || status=1
+fi
 exit $status
