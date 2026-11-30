@@ -156,8 +156,8 @@ search.addEventListener('submit', async event => {
             status.textContent = 'Remova o arquivo selecionado para usar uma sugestão do TMDB.';
             return;
           }
-          if (path && image_url.value && image_url.value !== selectedImage &&
-              image_url.value !== '${tmdbOriginal}' + path) {
+          if (path && form.elements.image_url.value && form.elements.image_url.value !== selectedImage &&
+              form.elements.image_url.value !== '${tmdbOriginal}' + path) {
             status.textContent = 'Limpe o link da imagem para usar uma sugestão do TMDB.';
             return;
           }
@@ -169,10 +169,10 @@ search.addEventListener('submit', async event => {
           }
           clearSelectedImage();
           if (path) {
-            selectedImage = '${tmdbOriginal}' + path;
-            image_url.value = selectedImage;
             fillSource(source_name, 'TMDB (The Movie Database)');
             fillSource(source_url, row.ids.tmdb ? 'https://www.themoviedb.org/movie/' + row.ids.tmdb + '/images/posters' : '');
+            selectedImage = '${tmdbOriginal}' + path;
+            form.elements.image_url.value = selectedImage;
           }
           const encoder = new TextEncoder();
           reference.value = [version, encoder.encode(text.slice(0, start)).length, encoder.encode(serialized).length].join(':');
@@ -189,7 +189,7 @@ search.addEventListener('submit', async event => {
           results.replaceChildren();
           attribution.hidden = true;
           openFields();
-          if (path) image_url.focus();
+          if (path) form.elements.image_url.focus();
         }
         action.addEventListener('click', () => select());
         for (const [suggestion, path] of row.poster_suggestions.entries()) {

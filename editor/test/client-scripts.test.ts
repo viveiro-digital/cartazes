@@ -15,13 +15,6 @@ function anything(): unknown {
   });
 }
 
-test('the upload and lookup scripts share one page without redeclaring globals', () => {
-  // O editor hospedado carrega envio.js e busca.js como scripts clássicos na mesma página.
-  const page = createContext({ document: anything() });
-  runInContext(directUploadScript, page);
-  assert.doesNotThrow(() => runInContext(lookupScript, page));
-});
-
 class Element {
   value = '';
   textContent = '';
@@ -33,6 +26,9 @@ class Element {
   }
   async trigger(type: string) {
     await this.listeners.get(type)?.({ preventDefault() {} });
+  }
+  dispatchEvent(event: Event) {
+    this.listeners.get(event.type)?.(event);
   }
   replaceChildren(...children: Element[]) { this.children = children; }
   append(child: Element) { this.children.push(child); }
@@ -67,7 +63,7 @@ test('TMDB suggestions update only automatic Source values', async () => {
   runInContext(lookupScript, createContext({
     document: { querySelector: (id: string) => nodes.get(id) ?? new Element(), createElement: () => new Element() },
     fetch: async (url: string) => new Response(url.endsWith('/vinculos') ? '[null]' : JSON.stringify(records)),
-    TextEncoder, URLSearchParams,
+    Event, TextEncoder, URLSearchParams,
   }));
   async function select(title: string) {
     query.value = title;
@@ -103,4 +99,11 @@ test('TMDB suggestions update only automatic Source values', async () => {
   assert.equal(image_url.value, '');
   assert.equal(source_name.value, 'Acervo de teste');
   assert.equal(source_url.value, 'https://example.test/cartaz');
+});
+
+test('the upload and lookup scripts share one page without redeclaring globals', () => {
+  // O editor hospedado carrega envio.js e busca.js como scripts clássicos na mesma página.
+  const page = createContext({ document: anything() });
+  runInContext(directUploadScript, page);
+  assert.doesNotThrow(() => runInContext(lookupScript, page));
 });
