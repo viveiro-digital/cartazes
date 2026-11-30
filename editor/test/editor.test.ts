@@ -882,6 +882,8 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   wikiForm.set('year', String(wiki.year));
   wikiForm.set('directors', 'Ana da Luz');
   wikiForm.set('image_url', 'https://media.themoviedb.org/t/p/original/sintetico.jpg');
+  wikiForm.set('source_name', 'TMDB (The Movie Database)');
+  wikiForm.set('source_url', 'https://www.themoviedb.org/movie/70001/images/posters');
   assert.equal((await post(await action(), wikiForm, lookupEnv)).status, 303);
   const wikiLink = await env.DB.prepare("SELECT film_id, snapshot FROM external_ids WHERE source = 'wikidata' AND external_id = 'Q9001'")
     .first<{ film_id: string; snapshot: string }>();
@@ -890,6 +892,10 @@ test('editor queues uploads and links with local D1 and R2 bindings', async t =>
   assert.deepEqual(JSON.parse(wikiLink.snapshot), { ...snapshotWiki, poster_suggestions: [] });
   assert.deepEqual((await env.DB.prepare("SELECT name, provenance FROM sources WHERE name = 'tmdb'").all()).results,
     [{ name: 'tmdb', provenance: 'tmdb_api' }]);
+  assert.deepEqual(await env.DB.prepare(`SELECT s.name, s.url FROM sources s JOIN posters p ON p.id = s.poster_id
+    WHERE p.film_id = ?`).bind(wikiLink.film_id).first(), {
+    name: wikiForm.get('source_name'), url: wikiForm.get('source_url'),
+  });
   assert.equal((await (await api('status')).json() as { pending: { title: string; restricted: number }[] })
     .pending.find(item => item.title === wiki.title)?.restricted, 1);
   const matchWiki = await worker.fetch(new Request(origin + '/base-de-apoio/vinculos', {
