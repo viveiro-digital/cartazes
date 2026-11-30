@@ -167,16 +167,23 @@ No Pré-lançamento, a publicação hospedada preserva o bloqueio de indexação
 serve o histórico de slugs. Para ensaiar esses 301 no Wrangler local, rode
 `CARTAZES_REHEARSE_REDIRECTS=1 cartazes publish` com dados sintéticos.
 
-`cartazes launch --dry-run` informa quantos Cartazes, Coleções e objetos
-exclusivamente de teste serão removidos. Antes do lançamento, confira o
-inventário. O cadastro do Pré-lançamento marca os Cartazes novos como testes.
-Encerre as sessões de trabalho no editor e valide a cópia de
+No Pré-lançamento, a caixa **Cartaz de teste** começa desmarcada. Uma Fonte da
+Reprodução identificada como TMDB marca a caixa, que pode ser desmarcada. O
+Cartaz adicional começa com a classificação do Cartaz principal.
+
+Use `cartazes test-flag --list` para revisar as marcações existentes e
+`cartazes test-flag --set <id-cartaz>` ou `cartazes test-flag --unset <id-cartaz>`
+para corrigi-las. Acrescente `--dry-run` para simular a mudança.
+
+`cartazes launch` simula por padrão. Ele lista Cartazes, Coleções, Agentes,
+Derivados e objetos privados no R2 que serão removidos, além das Coleções que
+ficarão vazias e serão despublicadas. Confira o inventário. Encerre as sessões de trabalho no editor e valide a cópia de
 segurança, o domínio, as rotas, DNS/TLS, Access e o checklist de manutenção e
 direitos. O comando efetivo exige a autorização da Luma e a origem HTTPS
 definitiva configurada em `site_url`:
 
 ```sh
-cartazes launch --confirm-domain https://dominio-definitivo.example
+cartazes launch --confirm https://dominio-definitivo.example --inventory <sha256>
 ```
 
 A limpeza remove os Cartazes e as Coleções de teste do D1 e os objetos

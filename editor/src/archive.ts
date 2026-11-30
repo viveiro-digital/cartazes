@@ -16,6 +16,7 @@ export interface PosterRow {
   film_id: string;
   caption: string | null;
   is_primary: number;
+  is_test: number;
   replacement_status: string | null;
   replacement_error: string | null;
   reproduction_id: string;
@@ -34,7 +35,7 @@ export interface PosterRow {
 
 export async function listPosters(db: D1Database) {
   const result = await db.prepare(`
-    SELECT p.id, p.film_id, p.caption, p.is_primary, next.image_status AS replacement_status,
+    SELECT p.id, p.film_id, p.caption, p.is_primary, p.is_test, next.image_status AS replacement_status,
            next.image_error AS replacement_error, r.id AS reproduction_id, r.color, f.title, f.year, (json_array_length(f.directors) > 0) AS has_directors,
            p.editorial_status, p.withdrawn_at, r.image_status, r.image_error,
            (q.poster_id IS NOT NULL) AS awaiting, ${restricted} AS publication_blocked,
@@ -56,19 +57,19 @@ const currentSource = `superseded_at IS NULL AND uses = '["identification"]'`;
 export async function readPosterTarget(db: D1Database, target: PosterTarget) {
   const film = 'f.id AS film_id, f.title, f.year, f.directors';
   if (target.mode === 'additional') {
-    const row = await db.prepare(`SELECT ${film} FROM films f WHERE f.id = ? AND f.merged_into IS NULL
-      AND EXISTS (SELECT 1 FROM posters WHERE film_id = f.id AND is_primary = 1)`)
-      .bind(target.id).first<{ film_id: string; title: string; year: number | null; directors: string }>();
+    const row = await db.prepare(`SELECT ${film}, p.is_test FROM films f JOIN posters p ON p.film_id = f.id AND p.is_primary = 1
+      WHERE f.id = ? AND f.merged_into IS NULL`)
+      .bind(target.id).first<{ film_id: string; title: string; year: number | null; directors: string; is_test: number }>();
     return row && { ...row, caption: '', alt_text: '', source_name: '', source_url: '', withdrawn_at: null, reproduction_credit: null, image_source_url: null };
   }
-  return db.prepare(`SELECT ${film}, p.caption, p.alt_text, p.withdrawn_at,
+  return db.prepare(`SELECT ${film}, p.caption, p.alt_text, p.withdrawn_at, p.is_test,
       s.name AS source_name, s.url AS source_url, r.reproduction_credit,
       coalesce(r.input_url, (SELECT url FROM sources WHERE reproduction_id = r.id AND url IS NOT NULL ORDER BY id DESC LIMIT 1)) AS image_source_url
     FROM posters p JOIN films f ON f.id = p.film_id
     LEFT JOIN reproductions r ON r.poster_id = p.id AND r.is_displayed = 1
     LEFT JOIN sources s ON s.id = (SELECT id FROM sources WHERE poster_id = p.id AND ${currentSource} ORDER BY id DESC LIMIT 1)
     WHERE p.id = ?`).bind(target.id).first<{
-    film_id: string; title: string; year: number | null; directors: string;
+    film_id: string; title: string; year: number | null; directors: string; is_test: number;
     caption: string | null; alt_text: string | null; source_name: string | null; source_url: string | null; withdrawn_at: string | null;
     reproduction_credit: string | null; image_source_url: string | null;
   }>();
@@ -144,15 +145,15 @@ export async function savePoster(db: D1Database, masters: R2Bucket, id: string,
         }),
       ] : []),
       ...(editing ? [
-        db.prepare('UPDATE posters SET caption = ?, alt_text = ? WHERE id = ? AND withdrawn_at IS NULL')
-          .bind(input.caption, input.alt_text, posterId),
+        db.prepare('UPDATE posters SET caption = ?, alt_text = ?, is_test = ? WHERE id = ? AND withdrawn_at IS NULL')
+          .bind(input.caption, input.alt_text, input.is_test, posterId),
         db.prepare(`UPDATE sources SET superseded_at = CURRENT_TIMESTAMP WHERE poster_id = ? AND ${currentSource}
           AND (name IS NOT ? OR url IS NOT ?) AND ${active}`).bind(posterId, input.source_name, sourceUrl, posterId),
       ] : [
         db.prepare(`INSERT INTO posters (id, film_id, is_primary, public_id, caption, alt_text, design, editorial_status, rights_statement, is_test)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM launch_state))`)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .bind(posterId, filmId, target ? 0 : 1, target ? newPublicId() : null, input.caption, input.alt_text, design,
-            draft ? 'in_review' : 'published', defaultRightsStatement),
+            draft ? 'in_review' : 'published', defaultRightsStatement, input.is_test),
       ]),
       db.prepare(`INSERT INTO sources (id, poster_id, kind, name, url, uses)
         SELECT ?, ?, 'other', ?, ?, '["identification"]' WHERE ${active}

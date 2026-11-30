@@ -110,8 +110,14 @@ try {
   for (const path of derivatives) wrangler('editor', 'r2', 'object', 'put', 'cartazes-derivatives-local/' + path, '--file', pixel, '--content-type', 'image/jpeg');
   await serve('editor', 8830, '--var', 'PUBLICATION_TOKEN:' + token);
 
-  assert.match(cli('launch', '--dry-run'), /1 Cartazes de teste · 1 Coleções de teste · 1 Derivados/);
-  assert.equal((await api('launch')).posters, 1);
+  const simulation = cli('launch');
+  assert.match(simulation, /Cartazes de teste \(1\)[\s\S]*Filme de Teste[\s\S]*Derivados \(1\)/);
+  assert.match(cli('test-flag', '--list'), /Filme de Teste.*De teste/);
+  assert.match(cli('test-flag', '--unset', ids[2], '--dry-run'), /Simulação · Real/);
+  assert.equal((await api('launch')).posters.length, 1);
+  cli('test-flag', '--unset', ids[2]);
+  assert.equal((await api('launch')).posters.length, 0);
+  cli('test-flag', '--set', ids[2]);
   console.log('Simulação da CLI confirmou o inventário sem alterar os Cartazes de teste.');
   cli('publish');
   let worker = await serve('site', 8831);
@@ -155,7 +161,8 @@ try {
   await stop(worker);
 
   // A API é chamada apenas no Worker local, com D1/R2 descartáveis e domínio reservado.
-  await api('launch', { origin: definitive, confirmation: definitive });
+  const inventory = cli('launch').match(/Inventário SHA-256: ([a-f0-9]{64})/)[1];
+  await api('launch', { origin: definitive, inventory });
   const cleaned = (await api('snapshot')).archive;
   assert.equal(cleaned.posters.some(poster => poster.is_test), false);
   assert.equal(cleaned.collections.length, 0);

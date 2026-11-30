@@ -234,9 +234,10 @@ interface EditorPageModel {
   existingFilm?: string;
   directUpload: boolean;
   lookupEnabled: boolean;
+  testFlagEnabled?: boolean;
 }
 
-export function editorPage({ posters, publication, action, target, duplicate, form, errors, saved, message, existingFilm, directUpload, lookupEnabled }: EditorPageModel) {
+export function editorPage({ posters, publication, action, target, duplicate, form, errors, saved, message, existingFilm, directUpload, lookupEnabled, testFlagEnabled }: EditorPageModel) {
   const firstError = Object.keys(errors).find(name => errors[name]?.length);
   const editing = target?.mode === 'edit';
   const keptReceipt = directUpload && duplicate ? form.upload_receipt : '';
@@ -330,9 +331,11 @@ ${editing ? '' : `<details class="design"${designFields.some(({ key }) => form[k
 <summary>Metadados de design (opcional)</summary>
 ${designControls(field)}
 </details>`}
+${testFlagEnabled ? `<div class="checks"><label for="poster-test"><input type="checkbox" id="poster-test" name="is_test" value="1"${form.is_test === '1' ? ' checked' : ''}> Cartaz de teste</label></div>` : ''}
 <button type="submit">${editing ? 'Salvar alterações' : 'Marcar para publicar'}</button>
 ${directUpload ? '<p id="upload-status" role="status"></p>' : ''}
 </form>
+${testFlagEnabled ? '<script src="/teste.js" defer></script>' : ''}
 ${directUpload ? '<script src="/envio.js" defer></script>' : ''}
 ${lookupEnabled ? '<script src="/busca.js" defer></script>' : ''}
 </div>
@@ -345,6 +348,7 @@ ${posters.length ? `<ul class="posters" role="list">${posters.map(poster => {
 <strong dir="auto">${escape(poster.title)}</strong>
 <span class="meta">${poster.year ? `${escape(poster.year)} · ` : ''}${poster.image_kind === 'file' ? 'Arquivo enviado' : 'Link registrado'}</span>
 <span class="meta">${posterStatus(poster)}</span>
+${poster.is_test ? '<span class="meta">De teste</span>' : ''}
 ${poster.replacement_status === 'pending' ? '<span class="meta">Nova imagem aguardando processamento</span>' : ''}
 ${poster.replacement_error ? `<span class="error">Erro na nova imagem. ${escape(poster.replacement_error)}</span>` : ''}
 <p>${escape(poster.caption)}</p>
@@ -370,7 +374,7 @@ ${Object.entries(colorFamilies).map(([key, label]) =>
 }
 
 export function filmPage(film: { id: string; title: string; alt_titles: string; year: number | null; directors: string; cpb: string | null },
-  posters: { id: string; is_primary: number; caption: string | null; withdrawn_at: string | null }[],
+  posters: { id: string; is_primary: number; is_test: number; caption: string | null; withdrawn_at: string | null }[],
   token: string, value: string, errors: FormErrors = {}, saved = false, message = '', draft = '') {
   const directors: string[] = JSON.parse(film.directors);
   return page(`<p><a href="/">Voltar ao editor</a></p>
@@ -380,6 +384,7 @@ ${film.cpb ? `<p>CPB (ANCINE) <code>${escape(film.cpb)}</code></p>` : ''}
 ${posters.some(poster => poster.is_primary) ? `<p><a class="queue-link" href="/filmes/${escape(film.id)}/novo-cartaz">Cadastrar outro Cartaz</a></p>` : ''}
 <ul class="posters" role="list">${posters.map(poster => `<li>
 <strong>Cartaz ${poster.is_primary ? 'principal' : 'adicional'}${poster.withdrawn_at ? ' · Retirado' : ''}</strong>
+${poster.is_test ? '<span class="meta">De teste</span>' : ''}
 <p>${escape(poster.caption)}</p>
 ${poster.withdrawn_at ? '' : `<a href="/cartazes/editar/${escape(poster.id)}">Editar Cartaz</a>`}
 <a href="/creditos/${escape(poster.id)}">Créditos do Cartaz</a>

@@ -151,6 +151,7 @@ search.addEventListener('submit', async event => {
           if (path) {
             selectedImage = '${tmdbOriginal}' + path;
             form.elements.image_url.value = selectedImage;
+            form.elements.image_url.dispatchEvent(new Event('change', { bubbles: true }));
           }
           const encoder = new TextEncoder();
           reference.value = [version, encoder.encode(text.slice(0, start)).length, encoder.encode(serialized).length].join(':');

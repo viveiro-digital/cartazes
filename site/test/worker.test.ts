@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { siteWorker } from '../worker.ts';
 
 test('apenas o HTML da galeria permite scripts e conexões da própria origem', async () => {
-  const worker = siteWorker({});
+  const worker = siteWorker({}, ['/', '/pagina/2/']);
   const env = { ASSETS: { fetch: async () => new Response('asset') } };
   for (const path of ['/', '/pagina/2/', '/?cor=ff0000']) {
     const response = await worker.fetch(new Request(`https://site.test${path}`), env);
@@ -65,4 +65,20 @@ test('URLs preservam cores e Famílias e normalizam grafias legadas até o limit
   );
   assert.equal(response.status, 308);
   assert.equal(response.headers.get('Location'), 'https://site.test/?cor=e63b2e,1f1f1f&familia=preto&q=um%2Cdois');
+});
+
+test('o Worker resolve host, Link permanente, histórico e barra em um salto', async () => {
+  const origin = 'https://acervo.example';
+  const film = '/filmes/filme/';
+  const worker = siteWorker({ abc1234: film }, [film, '/'], origin, { '/filmes/antigo/': film });
+  const env = { ASSETS: { fetch: async () => new Response('asset') } };
+  for (const path of ['/filmes/antigo', '/filmes/filme', '/id/abc1234']) {
+    const response = await worker.fetch(new Request('http://preview.example' + path), env);
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('Location'), origin + film);
+  }
+  const oldPage = await worker.fetch(new Request(origin + '/pagina/2/?q=filme'), env);
+  assert.equal(oldPage.status, 301);
+  assert.equal(oldPage.headers.get('Location'), '/?q=filme');
+  assert.equal((await worker.fetch(new Request(origin + film), env)).headers.get('X-Robots-Tag'), null);
 });

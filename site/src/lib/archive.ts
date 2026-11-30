@@ -255,7 +255,8 @@ export function publishedPaths() {
   }
 }
 
-export function addressHistory(links: Record<string, string>) {
+export function addressHistory(permanentLinks: Record<string, string>) {
+  const links = { ...permanentLinks };
   const { db } = openArchive();
   try {
     const films = db.prepare('SELECT id, slug, slug_history, public_id, merged_into FROM films').all() as {
@@ -311,7 +312,7 @@ export function addressHistory(links: Record<string, string>) {
         }
       }
     }
-    return redirects;
+    return { redirects, links };
   } finally {
     db.close();
   }

@@ -125,3 +125,23 @@ export function definitiveOrigin(value: unknown) {
     url.hostname.endsWith('.workers.dev')) return null;
   return url.origin;
 }
+
+export interface TestFlagPoster {
+  id: string;
+  public_id: string;
+  title: string;
+  caption: string | null;
+  is_test: number;
+}
+
+export interface LaunchInventory {
+  posters: TestFlagPoster[];
+  derivatives: string[];
+  uploads: string[];
+  masters: string[];
+  collections: { id: string; title: string }[];
+  agents: { id: string; name: string }[];
+  emptyCollections: { id: string; title: string }[];
+  realPublished: number;
+  cleaned: boolean;
+}

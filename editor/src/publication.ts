@@ -11,7 +11,7 @@ import { boundedBytes, imageType, maxImageBytes } from './input.ts';
 import { fixedUpload } from './fixed-upload.ts';
 import { checksumError, storeVerified, verifyStored } from './r2.ts';
 import { deleteWithdrawnDerivatives, masterErasePlan, masterErasures, finishMasterErase, pendingMasterErase } from './withdrawal.ts';
-import { cleanLaunch, launchInventory } from './launch.ts';
+import { cleanLaunch, launchInventory, testFlags } from './launch.ts';
 import { changeFilmSlug, changeFilmTitle, mergeFilms, publicIdPattern, slugPattern } from './film-urls.ts';
 
 const mentionsTmdb = (column: string) => `(instr(lower(coalesce(${column}, '')), 'tmdb') > 0
@@ -322,19 +322,38 @@ export async function publicationApi(request: Request, env: Env, path: string) {
   const db = env.DB;
   const { method } = request;
   if (method === 'GET' && path === '/launch') {
-    return respond(await launchInventory(env));
+    return respond(await launchInventory(env, publishable));
   }
   if (method === 'POST' && path === '/launch') {
-    const body = await jsonBody(request, 1024) as { origin?: unknown; confirmation?: unknown } | null;
+    const body = await jsonBody(request, 1024) as { origin?: unknown; inventory?: unknown; allowEmpty?: unknown } | null;
     const origin = definitiveOrigin(body?.origin);
-    if (!origin || body?.confirmation !== origin) return respond({ error: 'Confirme a origem HTTPS definitiva.' }, 400);
-    await db.prepare('INSERT OR IGNORE INTO launch_state (id, origin, launched_at) VALUES (1, ?, ?)')
+    if (!origin) return respond({ error: 'Confirme a origem HTTPS definitiva.' }, 400);
+    const inventory = await launchInventory(env, publishable);
+    if (body?.inventory !== await contentHash(new TextEncoder().encode(JSON.stringify(inventory)))) {
+      return respond({ error: 'O inventário mudou. Confira novamente a simulação.' }, 409);
+    }
+    if (!inventory.cleaned && !inventory.realPublished && body.allowEmpty !== true) {
+      return respond({ error: 'Nenhum Cartaz real publicado. Confirme o lançamento vazio explicitamente.' }, 409);
+    }
+    await db.prepare(`INSERT INTO launch_state (id, origin, launched_at) VALUES (1, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET origin = excluded.origin WHERE launch_state.cleaned = 0`)
       .bind(origin, new Date().toISOString()).run();
     const launch = await db.prepare('SELECT origin, cleaned FROM launch_state WHERE id = 1')
       .first<{ origin: string; cleaned: number }>();
     if (launch?.origin !== origin) return respond({ error: 'O domínio do lançamento já foi registrado.' }, 409);
-    if (!launch.cleaned) await cleanLaunch(env);
+    if (!launch.cleaned) await cleanLaunch(env, inventory);
     return respond({ ok: true });
+  }
+  const testFlag = /^\/test-flag(?:\/([^/]+))?$/.exec(path);
+  if (testFlag && (!testFlag[1] || idPattern.test(testFlag[1]))) {
+    if (method === 'GET') return respond(await testFlags(db, testFlag[1]));
+    if (method === 'POST' && testFlag[1]) {
+      const value = await jsonBody(request, 16);
+      if (typeof value !== 'boolean') return respond({ error: 'Classificação inválida.' }, 400);
+      const changed = await db.prepare(`UPDATE posters SET is_test = ?
+        WHERE id = ? AND NOT EXISTS (SELECT 1 FROM launch_state) RETURNING id`).bind(Number(value), testFlag[1]).first();
+      return changed ? respond({ ok: true }) : respond({ error: 'Cartaz indisponível para classificação.' }, 409);
+    }
   }
   const film = /^\/films\/([^/]+)\/(title|slug|merge)$/.exec(path);
   if (method === 'POST' && film && publicIdPattern.test(film[1])) {

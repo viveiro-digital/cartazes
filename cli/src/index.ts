@@ -6,7 +6,7 @@ import type { ReadableStream } from 'node:stream/web';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { definitiveOrigin } from '@cartazes/publication';
-import type { ArchiveRow, Derivative, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
+import type { ArchiveRow, Derivative, LaunchInventory, TestFlagPoster, PendingImage, PublicationStatus, Snapshot, WithdrawalCleanup } from '@cartazes/publication';
 import { backup } from './backup.ts';
 import { cleanupMasterInputs, fixity, masterFilename, readOptional, removeMasterCopies } from './masters.ts';
 import { loadConfig } from './config.ts';
@@ -28,23 +28,32 @@ async function main() {
     if (args[1] === 'diff') return diffLookup(args.slice(2));
     return uploadLookup(args.slice(1));
   }
-  const launch = args[0] === 'launch';
+  const launchCommand = args[0] === 'launch';
+  const simulateLaunch = launchCommand && (args.length === 1 || (args.length === 2 && args[1] === '--dry-run'));
+  const launch = launchCommand && args[1] === '--confirm' && args[3] === '--inventory' &&
+    /^[a-f0-9]{64}$/.test(args[4] ?? '') && (args.length === 5 || (args.length === 6 && args[5] === '--allow-empty'));
+  const testFlag = args[0] === 'test-flag';
   const filmCommand = args[0] === 'film' && args.length === 4 && ['title', 'slug', 'merge'].includes(args[1]) &&
     /^[0-9a-hjkmnp-tv-z]{7}$/.test(args[2]);
   const dryRun = args.includes('--dry-run');
   const restore = args.length === 2 && args[0] === 'derivatives' && args[1] === '--all';
   const maintenance = args.length === 1 && (args[0] === 'backup' || args[0] === 'fixity') ? args[0] : null;
   const positionals = args.filter(arg => arg !== '--dry-run');
-  if (!launch && !filmCommand && !restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
+  if (!launchCommand && !testFlag && !filmCommand && !restore && !maintenance && (positionals.length > 1 || args.length - positionals.length > 1 ||
       !['publish', 'status', 'cleanup-masters'].includes(positionals[0] ?? 'publish') || (positionals[0] === 'status' && dryRun))) {
     throw new Error('Uso: cartazes [publish [--dry-run] | status | cleanup-masters [--dry-run] | backup | fixity | derivatives --all | lookup build <diretório ANCINE> | lookup upload <origem> <arquivo.gz> | lookup diff <arquivo.gz>]');
   }
 
-  if (launch && !(args.length === 2 && dryRun) && !(args.length === 3 && args[1] === '--confirm-domain' && !dryRun)) {
-    throw new Error('Uso: cartazes launch --dry-run | cartazes launch --confirm-domain https://dominio-definitivo');
+  if (launchCommand && !launch && !simulateLaunch) {
+    throw new Error('Uso: cartazes launch [--dry-run] | cartazes launch --confirm https://dominio-definitivo --inventory <sha256> [--allow-empty]');
+  }
+  if (testFlag && !((args[1] === '--list' && (args.length === 2 || (args.length === 3 && dryRun))) ||
+      (['--set', '--unset'].includes(args[1]) && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(args[2] ?? '') &&
+       (args.length === 3 || (args.length === 4 && args[3] === '--dry-run'))))) {
+    throw new Error('Uso: cartazes test-flag --list | cartazes test-flag --set|--unset <id-cartaz> [--dry-run]');
   }
   const config = await loadConfig();
-  if (launch && !dryRun && (config.local || !config.siteUrl || definitiveOrigin(args[2]) !== new URL(config.siteUrl).origin)) {
+  if (launch && (config.local || !config.siteUrl || definitiveOrigin(args[2]) !== new URL(config.siteUrl).origin)) {
     throw new Error('Confirme a origem HTTPS definitiva configurada em site_url. O lançamento local está desativado.');
   }
   const api = async (path: string, method = 'GET', body?: BodyInit, contentType = 'application/json', headers?: Record<string, string>) => {
@@ -83,9 +92,50 @@ async function main() {
     console.log('Alteração registrada. Rode cartazes publish para publicar.');
     return;
   }
-  if (launch && dryRun) {
-    const plan = await json<{ posters: number; collections: string[]; derivatives: string[]; uploads: string[]; masters: string[] }>('launch');
-    console.log(`Simulação do lançamento · ${plan.posters} Cartazes de teste · ${plan.collections.length} Coleções de teste · ${plan.derivatives.length} Derivados · ${plan.uploads.length + plan.masters.length} objetos privados no R2.`);
+  const displayPoster = ({ id, public_id, title, caption, is_test }: TestFlagPoster) =>
+    `${id} · /id/${public_id}/ · ${JSON.stringify(title)}${caption ? ' · ' + JSON.stringify(caption) : ''} · ${is_test ? 'De teste' : 'Real'}`;
+  const list = (label: string, items: string[]) => {
+    console.log(`${label} (${items.length})`);
+    for (const item of items) console.log('  ' + item);
+  };
+  if (testFlag) {
+    const path = args[1] === '--list' ? 'test-flag' : `test-flag/${args[2]}`;
+    const items = await json<TestFlagPoster[]>(path);
+    list('Cartazes', items.map(displayPoster));
+    if (args[1] !== '--list') {
+      if (!items.length) throw new Error('Cartaz não encontrado.');
+      const marked = args[1] === '--set';
+      if (!dryRun) await post(path, marked);
+      console.log(`${dryRun ? 'Simulação' : 'Classificação gravada'} · ${marked ? 'De teste' : 'Real'}`);
+    }
+    return;
+  }
+  let checkedRouting = false;
+  function checkSiteRouting() {
+    if (config.local || checkedRouting) return;
+    execFileSync('pnpm', ['--filter', '@cartazes/site', 'exec', 'node', '--input-type=module', '-e', `
+      import { unstable_readConfig } from 'wrangler';
+      if (unstable_readConfig({ config: process.argv[1] }).assets?.run_worker_first !== true) {
+        throw new Error('Configure assets.run_worker_first: true para publicar o site.');
+      }
+    `, config.siteWranglerConfig!], { cwd: config.repo, stdio: 'inherit' });
+    checkedRouting = true;
+  }
+  async function printLaunchInventory() {
+    const plan = await json<LaunchInventory>('launch');
+    list('Cartazes de teste', plan.posters.map(displayPoster));
+    list('Derivados', plan.derivatives);
+    list('Objetos privados no R2', [...plan.uploads, ...plan.masters.map(name => `masters/${name}`)]);
+    list('Coleções de teste', plan.collections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
+    list('Agentes exclusivos dos Cartazes de teste', plan.agents.map(row => `${row.id} · ${JSON.stringify(row.name)}`));
+    list('Coleções reais que ficarão vazias e serão despublicadas', plan.emptyCollections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
+    const hash = sha256(JSON.stringify(plan));
+    console.log(`Cartazes reais elegíveis para Publicação: ${plan.realPublished}
+Inventário SHA-256: ${hash}`);
+    return { plan, hash };
+  }
+  if (simulateLaunch) {
+    await printLaunchInventory();
     return;
   }
   if (restore) {
@@ -162,7 +212,14 @@ async function main() {
     lock.exec('BEGIN IMMEDIATE');
     if (launch) {
       if (recovery && !status.launchPending) throw new Error('Conclua a Publicação interrompida antes de lançar.');
-      await post('launch', { origin: args[2], confirmation: args[2] });
+      const { plan, hash } = await printLaunchInventory();
+      if (hash !== args[4]) throw new Error('O inventário mudou. Confira novamente a simulação.');
+      const allowEmpty = args[5] === '--allow-empty';
+      if (!plan.cleaned && !plan.realPublished && !allowEmpty) {
+        throw new Error('Nenhum Cartaz real elegível. Revise as marcações ou confirme um lançamento vazio com --allow-empty.');
+      }
+      checkSiteRouting();
+      await post('launch', { origin: args[2], inventory: hash, allowEmpty });
     }
     const current = await json<PublicationStatus>('status');
     if (current.launchPending && !launch) throw new Error('Retome o lançamento com a confirmação do domínio.');
@@ -233,6 +290,7 @@ async function main() {
       if (deploy) {
         if (!config.local) {
           // A lost deploy response is ambiguous. Replay the desired snapshot until Wrangler confirms it.
+          checkSiteRouting();
           const entry = withdrawalDate ? `${digest} ${withdrawalDate}` : digest;
           await writeAtomic(journal, `intent ${entry}`);
           if (publishedPaths) await post('published-paths', publishedPaths);

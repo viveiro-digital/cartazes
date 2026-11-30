@@ -9,3 +9,17 @@ A partir do lançamento público, o `public_id` é fixo e nunca é reutilizado. 
 ## Consequences
 
 - O `_redirects` do Cloudflare aceita só 2.000 regras estáticas, então `/id/*` é atendido por código do Worker (`run_worker_first`), e o `_redirects` fica para slugs antigos e fusões.
+
+## Execução no Worker do site
+
+O Worker do site usa `run_worker_first: true`. Ele resolve em um único 301 a
+origem canônica, Links permanentes, slugs anteriores e a barra final. Isso
+também mantém os cabeçalhos de segurança e o controle de acesso aos Derivados
+num único ponto. O build de Pré-lançamento gera `_headers` com
+`X-Robots-Tag: noindex` para os assets. O mapa de Links permanentes continua
+fora do limite de regras de `_redirects`, e o build mantém nesse arquivo o
+histórico de slugs e fusões.
+
+A paginação da galeria depende da quantidade de Cartazes. As páginas
+`/pagina/N/` ficam fora do registro permanente. Quando uma página some, o
+Worker redireciona seu caminho para a galeria.
