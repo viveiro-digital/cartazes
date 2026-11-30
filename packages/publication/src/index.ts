@@ -159,6 +159,8 @@ export interface LaunchInventory {
   collections: { id: string; title: string }[];
   agents: { id: string; name: string }[];
   emptyCollections: { id: string; title: string }[];
+  resetAgents: { id: string; name: string }[];
+  resetCollections: { id: string; title: string }[];
   realPublished: number;
   cleaned: boolean;
 }

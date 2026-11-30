@@ -334,7 +334,7 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     const launch = await db.prepare('SELECT origin, cleaned FROM launch_state WHERE id = 1')
       .first<{ origin: string; cleaned: number }>();
     if (launch?.origin !== origin) return respond({ error: 'O domínio do lançamento já foi registrado.' }, 409);
-    if (!launch.cleaned) await cleanLaunch(env, inventory);
+    if (!launch.cleaned) await cleanLaunch(env, inventory, publishable);
     return respond({ ok: true });
   }
   const testFlag = /^\/test-flag(?:\/([^/]+))?$/.exec(path);

@@ -113,11 +113,11 @@ try {
   const simulation = cli('launch');
   assert.match(simulation, /Cartazes de teste \(1\)[\s\S]*Filme de Teste[\s\S]*Derivados \(1\)/);
   assert.match(cli('test-flag', '--list'), /Filme de Teste.*De teste/);
-  assert.match(cli('test-flag', '--unset', ids[2], '--dry-run'), /Simulação · Real/);
+  assert.match(cli('test-flag', '--unset', ids[2]), /Simulação · Real/);
   assert.equal((await api('launch')).posters.length, 1);
-  cli('test-flag', '--unset', ids[2]);
+  cli('test-flag', '--unset', ids[2], '--apply');
   assert.equal((await api('launch')).posters.length, 0);
-  cli('test-flag', '--set', ids[2]);
+  cli('test-flag', '--set', ids[2], '--apply');
   console.log('Simulação da CLI confirmou o inventário sem alterar os Cartazes de teste.');
   cli('publish');
   let worker = await serve('site', 8831);

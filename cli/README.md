@@ -173,11 +173,12 @@ Cartaz adicional começa com a classificação do Cartaz principal.
 
 Use `cartazes test-flag --list` para revisar as marcações existentes e
 `cartazes test-flag --set <id-cartaz>` ou `cartazes test-flag --unset <id-cartaz>`
-para corrigi-las. Acrescente `--dry-run` para simular a mudança.
+para simular a mudança. Acrescente `--apply` para gravar.
 
 `cartazes launch` simula por padrão. Ele lista Cartazes, Coleções, Agentes,
 Derivados e objetos privados no R2 que serão removidos, além das Coleções que
-ficarão vazias e serão despublicadas. Confira o inventário. Encerre as sessões de trabalho no editor e valide a cópia de
+ficarão vazias e serão despublicadas, dos Agentes que liberarão o slug de
+Pré-lançamento e das Coleções que perderão o aviso desse período. Confira o inventário. Encerre as sessões de trabalho no editor e valide a cópia de
 segurança, o domínio, as rotas, DNS/TLS, Access e o checklist de manutenção e
 direitos. O comando efetivo exige a autorização da Luma e a origem HTTPS
 definitiva configurada em `site_url`:
@@ -198,4 +199,5 @@ lançamento e as URLs publicadas. O build exige que os caminhos registrados
 continuem resolvendo para páginas do Acervo, inclusive Links permanentes,
 redirecionamentos e páginas com avisos de Retirada. Uma falha entre a limpeza e
 o fim da Publicação pode ser retomada pelo mesmo comando com a mesma
-confirmação de domínio.
+confirmação de domínio. Se parar depois da limpeza, rode `cartazes launch`
+de novo, confira o inventário vazio e use o novo SHA-256.

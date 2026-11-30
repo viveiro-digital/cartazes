@@ -1,6 +1,6 @@
 ---
 import '../styles/tokens.css';
-import { launchState } from '../lib/archive.ts';
+import { launched } from '../lib/launch-indexing.ts';
 import type { Derivative } from '@cartazes/publication';
 
 interface Props {
@@ -22,7 +22,7 @@ const json = structuredData && JSON.stringify(structuredData).replaceAll('<', '\
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {(!indexable || !launchState()) && <meta name="robots" content="noindex" />}
+    {(!indexable || !launched) && <meta name="robots" content="noindex" />}
     <title>{fullTitle}</title>
     {description && <meta name="description" content={description} />}
     {canonical && <>

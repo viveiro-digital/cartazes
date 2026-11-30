@@ -49,8 +49,8 @@ async function main() {
   }
   if (testFlag && !((args[1] === '--list' && (args.length === 2 || (args.length === 3 && dryRun))) ||
       (['--set', '--unset'].includes(args[1]) && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(args[2] ?? '') &&
-       (args.length === 3 || (args.length === 4 && args[3] === '--dry-run'))))) {
-    throw new Error('Uso: cartazes test-flag --list | cartazes test-flag --set|--unset <id-cartaz> [--dry-run]');
+       (args.length === 3 || (args.length === 4 && ['--dry-run', '--apply'].includes(args[3])))))) {
+    throw new Error('Uso: cartazes test-flag --list | cartazes test-flag --set|--unset <id-cartaz> [--apply]');
   }
   const config = await loadConfig();
   if (launch && (config.local || !config.siteUrl || definitiveOrigin(args[2]) !== new URL(config.siteUrl).origin)) {
@@ -105,8 +105,9 @@ async function main() {
     if (args[1] !== '--list') {
       if (!items.length) throw new Error('Cartaz não encontrado.');
       const marked = args[1] === '--set';
-      if (!dryRun) await post(path, marked);
-      console.log(`${dryRun ? 'Simulação' : 'Classificação gravada'} · ${marked ? 'De teste' : 'Real'}`);
+      const apply = args[3] === '--apply';
+      if (apply) await post(path, marked);
+      console.log(`${apply ? 'Classificação gravada' : 'Simulação'} · ${marked ? 'De teste' : 'Real'}`);
     }
     return;
   }
@@ -129,6 +130,8 @@ async function main() {
     list('Coleções de teste', plan.collections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
     list('Agentes exclusivos dos Cartazes de teste', plan.agents.map(row => `${row.id} · ${JSON.stringify(row.name)}`));
     list('Coleções reais que ficarão vazias e serão despublicadas', plan.emptyCollections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
+    list('Agentes cujo slug do Pré-lançamento será liberado', plan.resetAgents.map(row => `${row.id} · ${JSON.stringify(row.name)}`));
+    list('Coleções cujo aviso do Pré-lançamento será removido', plan.resetCollections.map(row => `${row.id} · ${JSON.stringify(row.title)}`));
     const hash = sha256(JSON.stringify(plan));
     console.log(`Cartazes reais elegíveis para Publicação: ${plan.realPublished}
 Inventário SHA-256: ${hash}`);

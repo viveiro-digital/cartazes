@@ -39,7 +39,7 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
       ('c', '0000003', 'filme-c', 'Filme C', 'filme c', 2003, '["Diretora"]');
     INSERT INTO posters (id, film_id, caption, alt_text, editorial_status, is_test) VALUES
       ('p1', 'a', 'Legenda', 'Descrição', 'published', 0),
-      ('p2', 'b', 'Legenda', 'Descrição', 'published', 0),
+      ('p2', 'b', 'Legenda', 'Descrição', 'in_review', 0),
       ('00000000000000000000000003', 'c', 'Legenda', 'Descrição', 'published', 1);
     INSERT INTO reproductions (id, poster_id, image_status, derivatives, upload_key) VALUES
       ('r1', 'p1', 'ready', '${manifest(shared)}', NULL),
@@ -52,14 +52,20 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
     INSERT INTO collections (id, public_id, slug, title, description, poster_ids, revision, is_test) VALUES
       ('c1', '0000004', 'teste', 'Teste', 'Texto', '["00000000000000000000000003"]', 'a', 1),
       ('c2', '0000005', 'real', 'Real', 'Texto', '["00000000000000000000000003","p1"]', 'a', 0),
-      ('c3', '0000006', 'real-vazia', 'Real vazia', 'Texto', '["00000000000000000000000003"]', 'b', 0);
+      ('c3', '0000006', 'real-vazia', 'Real vazia', 'Texto', '["00000000000000000000000003"]', 'b', 0),
+      ('c4', '0000009', 'despublicada', 'Despublicada', 'Texto', '["p1"]', 'c', 0);
     INSERT INTO agents (id, public_id, slug, name, kind) VALUES
       ('exclusive', '0000007', 'exclusivo', 'Exclusivo', 'person'),
-      ('shared', '0000008', 'compartilhado', 'Compartilhado', 'person');
+      ('shared', '0000008', 'compartilhado', 'Compartilhado', 'person'),
+      ('draft', '0000010', 'rascunho', 'Rascunho', 'person'),
+      ('uncredited', '0000011', 'sem-credito', 'Sem crédito', 'person');
     INSERT INTO credits (id, poster_id, agent_id, name_as_recorded, role, attribution_source, certainty) VALUES
       ('one', '00000000000000000000000003', 'exclusive', 'Exclusivo', 'design', 'Fonte', 'recorded'),
       ('two', '00000000000000000000000003', 'shared', 'Compartilhado', 'design', 'Fonte', 'recorded'),
-      ('three', 'p1', 'shared', 'Compartilhado', 'design', 'Fonte', 'recorded');
+      ('three', 'p1', 'shared', 'Compartilhado', 'design', 'Fonte', 'recorded'),
+      ('four', 'p2', 'draft', 'Rascunho', 'design', 'Fonte', 'recorded'),
+      ('five', '00000000000000000000000003', 'draft', 'Rascunho', 'design', 'Fonte', 'recorded');
+    UPDATE collections SET ever_published = 1, unpublished_at = '2026-11-01', unpublish_published_at = '2026-11-02' WHERE id = 'c4';
     UPDATE collections SET ever_published = 1 WHERE id = 'c3';
     UPDATE posters SET updated_at = '2026-11-01T12:00:00.000Z';
   `);
@@ -86,7 +92,9 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
 
   const flag = 'test-flag/00000000000000000000000003';
   assert.equal((await (await call(flag)).json())[0].is_test, 1);
+  await DB.prepare("DELETE FROM publication_queue WHERE poster_id = '00000000000000000000000003'").run();
   assert.equal((await call(flag, false)).status, 200);
+  assert.ok(await DB.prepare("SELECT revision FROM publication_queue WHERE poster_id = '00000000000000000000000003'").first());
   assert.equal((await (await call(flag)).json())[0].is_test, 0);
   assert.equal((await call(flag, true)).status, 200);
   const origin = 'https://acervo.example';
@@ -95,6 +103,8 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
   assert.equal((await call('launch', { origin: 'https://preview.workers.dev' })).status, 400);
   const plan = await (await call('launch')).json();
   assert.deepEqual(plan.collections, [{ id: 'c1', title: 'Teste' }]);
+  assert.deepEqual(plan.resetAgents, [{ id: 'draft', name: 'Rascunho' }, { id: 'uncredited', name: 'Sem crédito' }]);
+  assert.deepEqual(plan.resetCollections, [{ id: 'c4', title: 'Despublicada' }]);
   assert.deepEqual(plan.agents, [{ id: 'exclusive', name: 'Exclusivo' }]);
   assert.deepEqual(plan.emptyCollections, [{ id: 'c3', title: 'Real vazia' }]);
   assert.deepEqual(plan.derivatives, [exclusive]);
@@ -124,7 +134,12 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
   assert.equal((await DB.prepare('SELECT count(*) AS count FROM posters WHERE is_test = 1').first())?.count, 0);
   assert.equal((await DB.prepare('SELECT count(*) AS count FROM collections WHERE is_test = 1').first())?.count, 0);
   assert.deepEqual(archive.agents.map(agent => agent.id), ['shared']);
-  assert.ok(!archive.withdrawal_notices?.some(notice => ['0000007', '0000006'].includes(notice.public_id)));
+  assert.ok(!archive.withdrawal_notices?.some(notice =>
+    ['0000006', '0000007', '0000009', '0000010', '0000011'].includes(notice.public_id)));
+  const inactiveAgents = await DB.prepare("SELECT id, slug FROM agents WHERE id IN ('draft', 'uncredited') ORDER BY id").all();
+  assert.deepEqual(inactiveAgents.results, [{ id: 'draft', slug: null }, { id: 'uncredited', slug: null }]);
+  assert.deepEqual(await DB.prepare("SELECT ever_published, unpublish_published_at FROM collections WHERE id = 'c4'").first(),
+    { ever_published: 0, unpublish_published_at: null });
   assert.equal(archive.collections.length, 1);
   assert.equal(archive.collections[0].poster_ids, '["p1"]');
   assert.equal(await DERIVATIVES!.head(exclusive), null);
