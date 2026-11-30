@@ -197,8 +197,8 @@ test('the static site paginates ready posters and gives each film a way back to 
     const film = output('filmes/filme-13/index.html');
     assert.match(film, /Fontes do Cartaz/);
     assert.match(film, /Coleção particular/);
-    assert.match(film, /href="https:\/\/example.test\/acervo"[^>]*>Arquivo Público/);
-    assert.doesNotMatch(film, /NOME_PRIVADO|LINK_PRIVADO|PATH_PRIVADO|drive.google.com/);
+    assert.match(film, /href="https:\/\/example\.test\/acervo"[^>]*>Arquivo Público/);
+    assert.doesNotMatch(film, /NOME_PRIVADO|LINK_PRIVADO|PATH_PRIVADO|drive\.google\.com/);
     assert.match(film, /vocab\/CNE\/1.0\/[\s\S]*href="\/sobre\/#correcao-ou-retirada"[\s\S]*<picture/);
     assert.match(film, /href="\/pagina\/2\/#cartaz-0000013"/);
     assert.match(film, /Letreiramento desenhado à mão/);
