@@ -314,6 +314,7 @@ function enhance(gallery: HTMLElement) {
   restoreInputs();
   if (facets && Object.keys(readFilters().facets ?? {}).length) facets.open = true;
   form.hidden = false;
+  form.inert = false;
   if (location.search || history.state?.galleryShown) void render(true, true);
   else syncColorControls(readFilters());
 }
