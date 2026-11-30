@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import type { Snapshot } from '@cartazes/publication';
-import worker from '../src/index.ts';
+import worker, { type Env } from '../src/index.ts';
 import { localEditor } from './local-r2.ts';
 
 test('API de Publicação corrige títulos, reserva slugs antigos e limpa os testes de forma retomável', async t => {
@@ -18,7 +18,7 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
   const run = (sql: string) => DB.batch(unstable_splitSqlQuery(sql).map(statement => DB.prepare(statement)));
   for (const migration of (await readdir(migrations)).sort()) await run(await readFile(new URL(migration, migrations), 'utf8'));
 
-  const call = (path: string, body?: unknown, authorized = true, bindings = env) => worker.fetch(
+  const call = (path: string, body?: unknown, authorized = true, bindings: Env = env) => worker.fetch(
     new Request('http://localhost/api/publication/' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: authorized ? { Authorization: 'Bearer ' + env.PUBLICATION_TOKEN } : {},
