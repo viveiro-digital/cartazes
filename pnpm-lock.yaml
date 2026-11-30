@@ -79,6 +79,9 @@ importers:
       '@cartazes/normalize':
         specifier: workspace:*
         version: link:../packages/normalize
+      '@cartazes/publication':
+        specifier: workspace:*
+        version: link:../packages/publication
       csv-parse:
         specifier: 6.1.0
         version: 6.1.0
