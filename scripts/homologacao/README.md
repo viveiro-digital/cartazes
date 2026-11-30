@@ -66,6 +66,8 @@ pnpx lighthouse@13.6.0 "$SITE_URL/caminho/" --only-categories=seo,accessibility,
 
 Para repetir a evidência local, gere um export sintético com `galeria-fixture.mjs` (100 Cartazes), passe o caminho ao `descoberta-fixture.mjs` e guarde o caminho de Derivado retirado que ele imprime. Faça o build Astro com `CARTAZES_ARCHIVE_SQLITE` apontando para o export e `CARTAZES_SITE_URL` para o Worker local. No ensaio local, sirva os Derivados sintéticos como assets estáticos. Com o Worker rodando, execute `descoberta.mjs` com `SITE_URL`, `OUT`, `REMOVED_IMAGE` e `PLAYWRIGHT_CORE`. O roteiro verifica a navegação e a busca móvel, simula uma falha de rede e salva as capturas.
 
+No ensaio de layout móvel com a fixture de 100 Cartazes, rode `node scripts/homologacao/galeria-layout.mjs` com `SITE_URL`, `OUT` e `PLAYWRIGHT_CORE`. O roteiro verifica a posição da galeria durante a montagem, o fallback quando o módulo falha e a paginação sem JavaScript.
+
 ## Execução
 
 Use o Node de `.node-version`, `sqlite3`, `unzip` e o Chrome do sistema. Passe o token Cloudflare só no comando:

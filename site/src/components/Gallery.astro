@@ -30,7 +30,7 @@ const structuredData = images.length ? {
 <Page {title} {description} share={films[0]?.share} {structuredData}>
   <cartazes-gallery>
     <h1>{title}</h1>
-    <form hidden role="search" aria-label="Buscar e filtrar cartazes">
+    <form hidden inert role="search" aria-label="Buscar e filtrar cartazes">
       <div class="search-controls">
         <label>Filme, direção ou Crédito <input type="search" name="q" maxlength="200" /></label>
         <button type="submit">Buscar</button>
@@ -121,6 +121,7 @@ const structuredData = images.length ? {
       </li>
     </template>
   </cartazes-gallery>
+  <script is:inline async src="/gallery-startup.js"></script>
 </Page>
 
 <script>
@@ -130,6 +131,19 @@ const structuredData = images.length ? {
 <style>
   cartazes-gallery { display: block; }
   form { margin-block-end: var(--space); }
+  @media (scripting: enabled) {
+    /* Paint the form in place while the gallery script wires up the controls. */
+    form[hidden][inert] {
+      display: block;
+      opacity: .55;
+      /* Fall back to pagination even if both scripts are unavailable. */
+      animation: gallery-startup-timeout 4s forwards;
+    }
+  }
+  @keyframes gallery-startup-timeout {
+    from { display: block; }
+    to { display: none; }
+  }
   .search-controls { display: flex; align-items: end; gap: var(--caption-gap); }
   .search-controls label { display: grid; gap: var(--caption-gap); min-inline-size: 0; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--caption-gap); }
