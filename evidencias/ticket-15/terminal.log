@@ -1,0 +1,5 @@
+Simulação da CLI confirmou o inventário sem alterar os Cartazes de teste.
+Editor recusou a operação (POST films/0000002/slug, HTTP 409).
+Teclado, celular, página 404 e recuperação verificados. Slug, fusão, barra final e Links permanentes retornaram 301.
+URLs publicadas desapareceram: /filmes/papel-2000/, /filmes/papel-final/, /id/0000001/.
+Build sintético confirmou a limpeza e lastmod. A remoção artificial de URLs registradas fez o build falhar, como esperado.
