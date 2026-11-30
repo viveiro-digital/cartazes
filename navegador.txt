@@ -1,0 +1,2 @@
+/ layout estável, CSP, busca por teclado, recuperação e navegação sem JS
+/pagina/2/ layout estável, CSP, busca por teclado, recuperação e navegação sem JS

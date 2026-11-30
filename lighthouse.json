@@ -1,0 +1,342 @@
+{
+  "version": "13.6.0",
+  "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "profile": {
+    "mobile": true,
+    "width": 412,
+    "height": 823,
+    "deviceScaleFactor": 1.75,
+    "disabled": false
+  },
+  "throttling": {
+    "rttMs": 150,
+    "throughputKbps": 1638.4,
+    "requestLatencyMs": 562.5,
+    "downloadThroughputKbps": 1474.5600000000002,
+    "uploadThroughputKbps": 675,
+    "cpuSlowdownMultiplier": 4
+  },
+  "method": "simulate",
+  "runs": [
+    {
+      "sample": "facet-after-filtered-home-1",
+      "url": "http://127.0.0.1:8821/?familia=vermelho&decada=2020",
+      "cls": 0.0724738219672025,
+      "lcp_ms": 940.6549,
+      "observed_lcp_ms": 98,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-after-filtered-home-2",
+      "url": "http://127.0.0.1:8821/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 930.1805999999999,
+      "observed_lcp_ms": 95,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-after-filtered-home-3",
+      "url": "http://127.0.0.1:8821/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 924.5413000000001,
+      "observed_lcp_ms": 73,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-after-filtered-pag2-1",
+      "url": "http://127.0.0.1:8821/pagina/2/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 1862.92805,
+      "observed_lcp_ms": 96,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-after-filtered-pag2-2",
+      "url": "http://127.0.0.1:8821/pagina/2/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 919.643,
+      "observed_lcp_ms": 71,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-after-filtered-pag2-3",
+      "url": "http://127.0.0.1:8821/pagina/2/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 919.4195,
+      "observed_lcp_ms": 81,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-before-filtered-home-1",
+      "url": "http://127.0.0.1:8820/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 929.7461000000001,
+      "observed_lcp_ms": 98,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-before-filtered-home-2",
+      "url": "http://127.0.0.1:8820/?familia=vermelho&decada=2020",
+      "cls": 0.6724419643401702,
+      "lcp_ms": 942.8616999999999,
+      "observed_lcp_ms": 97,
+      "lcp_element": "cartazes-gallery > ul.gallery > li > p.caption"
+    },
+    {
+      "sample": "facet-before-filtered-home-3",
+      "url": "http://127.0.0.1:8820/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 923.5595000000001,
+      "observed_lcp_ms": 93,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-before-filtered-pag2-1",
+      "url": "http://127.0.0.1:8820/pagina/2/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 924.0717999999999,
+      "observed_lcp_ms": 70,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-before-filtered-pag2-2",
+      "url": "http://127.0.0.1:8820/pagina/2/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 923.4603,
+      "observed_lcp_ms": 67,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "facet-before-filtered-pag2-3",
+      "url": "http://127.0.0.1:8820/pagina/2/?familia=vermelho&decada=2020",
+      "cls": 0,
+      "lcp_ms": 917.1895,
+      "observed_lcp_ms": 77,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "final-after-filtered-home-1",
+      "url": "http://127.0.0.1:8821/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1839.15225,
+      "observed_lcp_ms": 78,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-after-filtered-home-2",
+      "url": "http://127.0.0.1:8821/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1848.79735,
+      "observed_lcp_ms": 97,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-after-filtered-home-3",
+      "url": "http://127.0.0.1:8821/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1856.09845,
+      "observed_lcp_ms": 88,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-after-filtered-pag2-1",
+      "url": "http://127.0.0.1:8821/pagina/2/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0.06587927247699835,
+      "lcp_ms": 1836.60545,
+      "observed_lcp_ms": 110,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-after-filtered-pag2-2",
+      "url": "http://127.0.0.1:8821/pagina/2/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0.06587927247699835,
+      "lcp_ms": 1835.6789,
+      "observed_lcp_ms": 101,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-after-filtered-pag2-3",
+      "url": "http://127.0.0.1:8821/pagina/2/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1853.06935,
+      "observed_lcp_ms": 96,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-after-home-1",
+      "url": "http://127.0.0.1:8821/",
+      "cls": 0,
+      "lcp_ms": 920.5144,
+      "observed_lcp_ms": 72,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "final-after-home-2",
+      "url": "http://127.0.0.1:8821/",
+      "cls": 0,
+      "lcp_ms": 919.5930000000001,
+      "observed_lcp_ms": 89,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "final-after-home-3",
+      "url": "http://127.0.0.1:8821/",
+      "cls": 0,
+      "lcp_ms": 921.5671,
+      "observed_lcp_ms": 75,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "final-after-pag2-1",
+      "url": "http://127.0.0.1:8821/pagina/2/",
+      "cls": 0,
+      "lcp_ms": 1216.4157,
+      "observed_lcp_ms": 71,
+      "lcp_element": "li > a#cartaz-0000013 > picture > img"
+    },
+    {
+      "sample": "final-after-pag2-2",
+      "url": "http://127.0.0.1:8821/pagina/2/",
+      "cls": 0,
+      "lcp_ms": 1220.7775,
+      "observed_lcp_ms": 97,
+      "lcp_element": "li > a#cartaz-0000013 > picture > img"
+    },
+    {
+      "sample": "final-after-pag2-3",
+      "url": "http://127.0.0.1:8821/pagina/2/",
+      "cls": 0,
+      "lcp_ms": 1220.0891,
+      "observed_lcp_ms": 88,
+      "lcp_element": "li > a#cartaz-0000013 > picture > img"
+    },
+    {
+      "sample": "final-before-filtered-home-1",
+      "url": "http://127.0.0.1:8820/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1852.0869,
+      "observed_lcp_ms": 98,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-before-filtered-home-2",
+      "url": "http://127.0.0.1:8820/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1844.04405,
+      "observed_lcp_ms": 100,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-before-filtered-home-3",
+      "url": "http://127.0.0.1:8820/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1845.25095,
+      "observed_lcp_ms": 94,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-before-filtered-pag2-1",
+      "url": "http://127.0.0.1:8820/pagina/2/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0.5433629887168383,
+      "lcp_ms": 1847.2365,
+      "observed_lcp_ms": 140,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-before-filtered-pag2-2",
+      "url": "http://127.0.0.1:8820/pagina/2/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1862.4300500000002,
+      "observed_lcp_ms": 117,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-before-filtered-pag2-3",
+      "url": "http://127.0.0.1:8820/pagina/2/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0.5433629887168383,
+      "lcp_ms": 1846.29845,
+      "observed_lcp_ms": 105,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "final-before-home-1",
+      "url": "http://127.0.0.1:8820/",
+      "cls": 0,
+      "lcp_ms": 919.5975000000001,
+      "observed_lcp_ms": 73,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "final-before-home-2",
+      "url": "http://127.0.0.1:8820/",
+      "cls": 0,
+      "lcp_ms": 925.5671,
+      "observed_lcp_ms": 76,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "final-before-home-3",
+      "url": "http://127.0.0.1:8820/",
+      "cls": 0,
+      "lcp_ms": 1220.2698,
+      "observed_lcp_ms": 110,
+      "lcp_element": "main#conteudo > cartazes-gallery > form > p#gallery-color-help"
+    },
+    {
+      "sample": "final-before-pag2-1",
+      "url": "http://127.0.0.1:8820/pagina/2/",
+      "cls": 0,
+      "lcp_ms": 1211.6139,
+      "observed_lcp_ms": 59,
+      "lcp_element": "li > a#cartaz-0000013 > picture > img"
+    },
+    {
+      "sample": "final-before-pag2-2",
+      "url": "http://127.0.0.1:8820/pagina/2/",
+      "cls": 0,
+      "lcp_ms": 1216.2839,
+      "observed_lcp_ms": 72,
+      "lcp_element": "li > a#cartaz-0000013 > picture > img"
+    },
+    {
+      "sample": "final-before-pag2-3",
+      "url": "http://127.0.0.1:8820/pagina/2/",
+      "cls": 0,
+      "lcp_ms": 1226.906,
+      "observed_lcp_ms": 104,
+      "lcp_element": "li > a#cartaz-0000013 > picture > img"
+    },
+    {
+      "sample": "before-filtered-home-1",
+      "url": "http://127.0.0.1:8820/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1849.9021,
+      "observed_lcp_ms": 68,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "before-filtered-pag2-1",
+      "url": "http://127.0.0.1:8820/pagina/2/?q=can%C3%A7%C3%A3o&familia=vermelho",
+      "cls": 0,
+      "lcp_ms": 1849.9003500000001,
+      "observed_lcp_ms": 106,
+      "lcp_element": "li > a#cartaz-0000001 > picture > img"
+    },
+    {
+      "sample": "before-home-1",
+      "url": "http://127.0.0.1:8820/",
+      "cls": 0.5015628801383998,
+      "lcp_ms": 918.9303,
+      "observed_lcp_ms": 69,
+      "lcp_element": "cartazes-gallery > ul.gallery > li > p.caption"
+    },
+    {
+      "sample": "before-pag2-1",
+      "url": "http://127.0.0.1:8820/pagina/2/",
+      "cls": 0.4803130082069437,
+      "lcp_ms": 916.5719999999999,
+      "observed_lcp_ms": 99,
+      "lcp_element": "cartazes-gallery > ul.gallery > li > p.caption"
+    }
+  ]
+}
