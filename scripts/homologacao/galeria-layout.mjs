@@ -71,6 +71,21 @@ try {
     await screenshot('filtros-na-url');
     await context.close();
 
+    const failedModule = await browser.newContext(devices['Pixel 5']);
+    const failedPage = await failedModule.newPage();
+    await failedPage.route('**/_astro/*.js', route => path === '/'
+      ? route.abort()
+      : route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("Falha na montagem");' }));
+    await failedPage.goto(new URL(path + filters, SITE_URL).href);
+    const failedForm = failedPage.locator('form[role=search]');
+    await failedForm.waitFor({ state: 'hidden', timeout: 5_000 });
+    assert.equal(await failedForm.getAttribute('inert'), null);
+    const fallbackNext = failedPage.getByRole('link', { name: 'Próxima página' });
+    await failedPage.screenshot({ path: join(OUT, `${name}-modulo-indisponivel.png`) });
+    await fallbackNext.press('Enter');
+    assert.equal(new URL(failedPage.url()).pathname, path === '/' ? '/pagina/2/' : '/pagina/3/');
+    await failedModule.close();
+
     const fallback = await browser.newContext({ ...devices['Pixel 5'], javaScriptEnabled: false });
     const staticPage = await fallback.newPage();
     const staticJson = [];
@@ -89,8 +104,17 @@ try {
     }
     assert.deepEqual(staticJson, []);
     await fallback.close();
-    console.log(`${path} layout estável, CSP, busca por teclado, recuperação e navegação sem JS`);
+    console.log(`${path} layout estável, CSP, busca por teclado, recuperação e navegação sem JS ou com falha no módulo`);
   }
+
+  const offline = await browser.newPage(devices['Pixel 5']);
+  await offline.route(/\.js$/, route => route.abort());
+  await offline.goto(SITE_URL);
+  await offline.locator('form[role=search]').waitFor({ state: 'hidden', timeout: 7_000 });
+  await offline.getByRole('link', { name: 'Próxima página' }).press('Enter');
+  assert.equal(new URL(offline.url()).pathname, '/pagina/2/');
+  await offline.close();
+  console.log('Paginação disponível com ambos os scripts bloqueados');
 } finally {
   await browser.close();
 }
