@@ -185,7 +185,8 @@ Inventário SHA-256: ${hash}`);
     return;
   }
   const journal = join(dataDir, 'archive.sqlite.deployed');
-  const status = await json<PublicationStatus>('status');
+  const statusPath = launch ? 'status?launch' : 'status';
+  const status = await json<PublicationStatus>(statusPath);
   const recovery = await readOptional(journal, 1024);
   if (positionals[0] === 'status' || dryRun) {
     console.log(`Última publicação: ${status.lastPublishedAt ?? 'nenhuma'} · ${status.awaiting} aguardando`);
@@ -221,12 +222,12 @@ Inventário SHA-256: ${hash}`);
       checkSiteRouting();
       await post('launch', { origin: args[2], inventory: hash, allowEmpty });
     }
-    const current = await json<PublicationStatus>('status');
+    const current = await json<PublicationStatus>(statusPath);
     if (current.launchPending && !launch) throw new Error('Retome o lançamento com a confirmação do domínio.');
     let ready = 0;
     let rejected = 0;
     let deferred = 0;
-    for (const item of current.pending) {
+    for (const item of launch ? [] : current.pending) {
       const result = await processImage(item);
       if (result === 'ready') ready++;
       else if (result === 'error') rejected++;
@@ -238,8 +239,8 @@ Inventário SHA-256: ${hash}`);
     const snapshotPath = journalEntry?.[3] ? `snapshot?withdrawalDate=${journalEntry[3]}` : 'snapshot';
     let snapshot = await json<Snapshot>(snapshotPath);
     if (!recorded && !current.launchPending && !snapshot.ready.length) {
-      if (current.masterErasuresPending) await eraseMasters();
-      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
+      if (!launch && current.masterErasuresPending) await eraseMasters();
+      if (!launch && (current.masterInputsPending || ready)) await cleanupMasterInputs(config, api, remove);
       console.log(`Nenhum Filme publicado · ${rejected} imagens com erro · ${deferred} para tentar novamente.`);
       return;
     }
@@ -257,7 +258,7 @@ Inventário SHA-256: ${hash}`);
     if (!archive.launch && !recorded && !current.publishedDigest && !archive.posters.length && !archive.collections?.length &&
         !archive.withdrawal_notices?.length && !withdrawalIds?.length) {
       await post('complete', { digest, ready: revisions, deployed: false });
-      if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
+      if (!launch && (current.masterInputsPending || ready)) await cleanupMasterInputs(config, api, remove);
       return;
     }
 
@@ -304,8 +305,8 @@ Inventário SHA-256: ${hash}`);
     await post('complete', { digest, ready: revisions, deployed: deploy || Boolean(recorded), withdrawalIds, withdrawalDate, collectionPublications, publishedPaths });
     await rm(journal, { force: true });
     console.log(`Publicação concluída · ${ready} ${ready === 1 ? 'imagem pronta' : 'imagens prontas'} · ${rejected} com erro · ${deferred} para tentar novamente.`);
-    if (withdrawalIds?.length || current.masterErasuresPending) await eraseMasters();
-    if (current.masterInputsPending || ready) await cleanupMasterInputs(config, api, remove);
+    if (!launch && (withdrawalIds?.length || current.masterErasuresPending)) await eraseMasters();
+    if (!launch && (current.masterInputsPending || ready)) await cleanupMasterInputs(config, api, remove);
   } finally {
     lock.close();
   }

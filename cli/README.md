@@ -186,6 +186,10 @@ definitiva configurada em `site_url`:
 cartazes launch --confirm https://dominio-definitivo.example --inventory <sha256>
 ```
 
+O export de operação conserva linhas com os endereços de Filmes fundidos ou
+retirados para que o site sirva os 301 ou avisos. O Dataset aberto lê os
+Cartazes reais elegíveis e ignora essas linhas de endereço.
+
 A limpeza remove os Cartazes e as Coleções de teste do D1 e os objetos
 exclusivos deles dos buckets. Matrizes arquivadas no Mac e no HD seguem a
 política de cópias do Acervo. O histórico de endereços anterior à abertura não

@@ -58,7 +58,7 @@ export async function cleanupDiscardedUploads(db: D1Database, masters: R2Bucket,
     WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(results.map(row => row.id))).run();
 }
 
-async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
+async function status({ DB: db, MASTERS }: Env, forLaunch: boolean): Promise<PublicationStatus> {
   const [state, queue, ready, pending, errors] = await db.batch<ArchiveRow>([
     db.prepare('SELECT published_at, digest FROM publication_state WHERE id = 1'),
     db.prepare(`SELECT EXISTS (SELECT 1 FROM launch_state WHERE completed = 0) AS launch_pending, (SELECT count(*) ${waiting}) + (SELECT count(*) ${changedCollections}) AS awaiting,
@@ -75,7 +75,7 @@ async function status({ DB: db, MASTERS }: Env): Promise<PublicationStatus> {
     db.prepare(`SELECT f.title, r.image_error FROM reproductions r JOIN posters p ON p.id = r.poster_id
       JOIN films f ON f.id = p.film_id WHERE f.merged_into IS NULL AND (r.is_displayed = 1 OR r.replacement = 1) AND p.withdrawn_at IS NULL AND r.image_status = 'error' ORDER BY r.id`),
   ]);
-  if (queue.results[0].discarded_uploads_pending) await cleanupDiscardedUploads(db, MASTERS);
+  if (!forLaunch && queue.results[0].discarded_uploads_pending) await cleanupDiscardedUploads(db, MASTERS);
   const masterInputsPending = queue.results[0].master_inputs_pending ||
     (await MASTERS.list({ prefix: 'masters/', limit: 1 })).objects.length > 0;
   return {
@@ -366,7 +366,9 @@ export async function publicationApi(request: Request, env: Env, path: string) {
     await recordPublishedPaths(db, paths.data).run();
     return respond({ ok: true });
   }
-  if (method === 'GET' && path === '/status') return respond(await status(env));
+  if (method === 'GET' && path === '/status') {
+    return respond(await status(env, new URL(request.url).searchParams.has('launch')));
+  }
   if (method === 'GET' && path === '/snapshot') {
     const previousDay = day.safeParse(new URL(request.url).searchParams.get('withdrawalDate'));
     return respond(await snapshot(db, previousDay.success ? previousDay.data : new Date().toISOString().slice(0, 10)));

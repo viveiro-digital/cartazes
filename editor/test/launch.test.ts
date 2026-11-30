@@ -29,6 +29,7 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
   const snapshot = async () => (await (await call('snapshot')).json() as Snapshot).archive;
   const shared = 'p/abcdef123456/320.jpg';
   const exclusive = 'p/abcdef123457/320.jpg';
+  const sharedMaster = 'a'.repeat(64) + '.jpg';
   const upload = 'uploads/00000000000000000000000003';
   const manifest = (path: string) => JSON.stringify([{ path, width: 320, height: 480, format: 'jpeg' }]);
   await run(`
@@ -44,7 +45,10 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
       ('r1', 'p1', 'ready', '${manifest(shared)}', NULL),
       ('r2', 'p2', 'ready', '${manifest(shared)}', NULL),
       ('r3', '00000000000000000000000003', 'ready', '${manifest(exclusive)}', '${upload}');
-    INSERT INTO reproduction_objects VALUES ('00000000000000000000000003', 'derivative', '${shared}');
+    INSERT INTO reproduction_objects VALUES
+      ('00000000000000000000000003', 'derivative', '${shared}'),
+      ('00000000000000000000000003', 'master', '${sharedMaster}'),
+      ('p1', 'master', '${sharedMaster}');
     INSERT INTO collections (id, public_id, slug, title, description, poster_ids, revision, is_test) VALUES
       ('c1', '0000004', 'teste', 'Teste', 'Texto', '["00000000000000000000000003"]', 'a', 1),
       ('c2', '0000005', 'real', 'Real', 'Texto', '["00000000000000000000000003","p1"]', 'a', 0),
@@ -62,14 +66,18 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
   await DERIVATIVES!.put(shared, 'shared');
   await DERIVATIVES!.put(exclusive, 'exclusive');
   await MASTERS.put(upload, 'temporary');
+  await MASTERS.put('masters/' + sharedMaster, 'retained');
   assert.equal((await call('films/0000001/title', 'Filme Á')).status, 200);
   let archive = await snapshot();
   assert.equal(archive.films[0].slug, 'filme-a');
   assert.equal(archive.films[0].title, 'Filme Á');
-  assert.ok(String(archive.posters[0].updated_at) > '2026-11-01T12:00:00.000Z');
+  assert.ok(String(archive.posters.find(poster => poster.id === 'p1')?.updated_at) > '2026-11-01T12:00:00.000Z');
 
   assert.equal((await call('films/0000001/slug', 'novo-a')).status, 200);
   assert.equal((await call('films/0000002/slug', 'filme-a')).status, 409);
+  assert.equal((await call('films/0000001/slug', 'filme-a')).status, 200);
+  assert.equal((await snapshot()).films[0].slug_history, '["novo-a"]');
+  assert.equal((await call('films/0000001/slug', 'novo-a')).status, 200);
   assert.equal((await call('films/0000002/merge', '0000001')).status, 200);
   archive = await snapshot();
   assert.equal(archive.films[0].slug_history, '["filme-a"]');
@@ -95,6 +103,12 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
   assert.equal(plan.posters.length, 1);
   const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   assert.equal((await snapshot()).posters.some(poster => poster.is_test === 1), true);
+  await DB.prepare("UPDATE posters SET is_test = 1 WHERE id = 'p1'").run();
+  const emptyPlan = await (await call('launch')).json();
+  assert.equal(emptyPlan.realPublished, 0);
+  assert.equal((await call('launch', { origin, inventory: hash(emptyPlan) })).status, 409);
+  assert.equal((await DB.prepare('SELECT count(*) AS count FROM launch_state').first())?.count, 0);
+  await DB.prepare("UPDATE posters SET is_test = 0 WHERE id = 'p1'").run();
 
   // A missing bucket leaves D1 intact and the origin can still be corrected.
   const preflight = { origin: 'https://corrigir.example', inventory: hash(plan) };
@@ -116,6 +130,7 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
   assert.equal(await DERIVATIVES!.head(exclusive), null);
   assert.equal(await MASTERS.head(upload), null);
   assert.ok(await DERIVATIVES!.head(shared));
+  assert.ok(await MASTERS.head('masters/' + sharedMaster));
   const cleaned = await (await call('launch')).json();
   assert.equal((await call('launch', { origin, inventory: hash(cleaned) })).status, 200);
   assert.equal((await call('launch', { origin: preflight.origin, inventory: hash(cleaned) })).status, 409);

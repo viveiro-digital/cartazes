@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { archiveSchema, schemaVersion } from '@cartazes/publication';
 import { createGallerySearch } from '../src/lib/gallery-search.ts';
-import { permanentLinks, readFilms } from '../src/lib/archive.ts';
+import { addressHistory, permanentLinks, readFilms } from '../src/lib/archive.ts';
 import { siteWorker } from '../worker.ts';
 import siteConfig from '../../config/site.json' with { type: 'json' };
 const { contactEmail } = siteConfig;
@@ -110,11 +110,12 @@ test('the static site paginates ready posters and gives each film a way back to 
       assert.equal(response.headers.get('location'), `/colecoes/${slug}/`);
     }
 
-    execFileSync(process.execPath, ['node_modules/astro/bin/astro.mjs', 'build', '--outDir', dir + '/dist'], {
+    const build = () => execFileSync(process.execPath, ['node_modules/astro/bin/astro.mjs', 'build', '--outDir', dir + '/dist'], {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', CARTAZES_ARCHIVE_SQLITE: archive, CARTAZES_SITE_URL: 'https://cartazes.example' },
     });
 
+    build();
     const output = (path: string) => readFileSync(join(dir, 'dist', path), 'utf8');
     const additionalPath = '/filmes/filme-13/0000030/';
     const additionalLink = await worker.fetch(new Request('https://cartazes.example/id/0000030/'), env);
@@ -302,6 +303,37 @@ test('the static site paginates ready posters and gives each film a way back to 
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/colecoes\/ordem-curada\/<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/cartazes\.example\/design\/estudio-orbita\/<\/loc>/);
     assert.doesNotMatch(sitemap, /perfil-retirado|agente-pendente|filme-1[56]\/<\/loc>|sem-cartazes|cartazes-indisponiveis|\/id\//);
+
+    const changed = new DatabaseSync(archive);
+    changed.exec(`CREATE TABLE launch_state (origin TEXT, launched_at TEXT);
+      INSERT INTO launch_state VALUES ('https://cartazes.example', '2026-11-29');
+      CREATE TABLE published_paths (path TEXT PRIMARY KEY);
+      INSERT INTO published_paths VALUES ('/pagina/2/'), ('/filmes/filme-14/'), ('/id/0000014/'),
+        ('/colecoes/ordem-curada/'), ('/id/0000020/');
+      DELETE FROM posters WHERE id IN ('0000013', '0000014');
+      INSERT INTO withdrawal_notices VALUES ('0000014', 'poster', 'filme-14', '2026-11-29');
+      DELETE FROM collections WHERE slug = 'ordem-curada';
+      INSERT INTO withdrawal_notices VALUES ('0000020', 'collection', 'ordem-curada', '2026-11-29');
+      UPDATE films SET slug_history = '["intermediario"]' WHERE id = '0000001';
+      INSERT INTO films (id, public_id, slug, slug_history, merged_into) VALUES
+        ('merge-a', '0000041', 'duplicata-a', '["primeiro"]', 'merge-b'),
+        ('merge-b', '0000042', 'duplicata-b', '[]', '0000001');
+    `);
+    const permanent = permanentLinks();
+    const history = addressHistory(permanent);
+    assert.equal(permanent['0000041'], undefined);
+    assert.equal(history.links['0000041'], '/filmes/filme-1/');
+    assert.equal(history.redirects['/filmes/duplicata-b/'], '/filmes/filme-1/');
+    assert.equal(history.redirects['/filmes/primeiro/'], '/filmes/filme-1/');
+    assert.equal(history.redirects['/filmes/intermediario/'], '/filmes/filme-1/');
+    assert.equal(history.redirects['/filmes/filme-1/'], undefined, 'Voltar a um slug anterior não cria redirecionamento para si mesmo');
+    build();
+    assert.throws(() => output('pagina/2/index.html'), { code: 'ENOENT' });
+    assert.match(output('filmes/filme-14/index.html'), /name="robots" content="noindex"/);
+    assert.match(output('colecoes/ordem-curada/index.html'), /name="robots" content="noindex"/);
+    changed.exec("INSERT INTO published_paths VALUES ('/filmes/endereco-ausente/')");
+    assert.throws(build, /URLs publicadas desapareceram: \/filmes\/endereco-ausente\//);
+    changed.close();
 
     const legacy = new DatabaseSync(archive);
     legacy.exec('DROP TABLE credits; DROP TABLE agents; UPDATE archive_metadata SET schema_version = 4');

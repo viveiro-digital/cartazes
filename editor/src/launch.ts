@@ -9,7 +9,6 @@ const reproductions = `SELECT id FROM reproductions WHERE poster_id IN (${poster
 const testAgents = `SELECT agent_id FROM credits JOIN posters p ON p.id = credits.poster_id WHERE p.is_test = 1
   EXCEPT SELECT agent_id FROM credits JOIN posters p ON p.id = credits.poster_id WHERE p.is_test = 0`;
 const containsTest = `EXISTS (SELECT 1 FROM json_each(poster_ids) WHERE value IN (${posters}))`;
-const becomesEmpty = `NOT EXISTS (SELECT 1 FROM json_each(poster_ids) WHERE value NOT IN (${posters}))`;
 const flagRows = `SELECT p.id, coalesce(p.public_id, f.public_id) AS public_id, f.title, p.caption, p.is_test
   FROM posters p JOIN films f ON f.id = p.film_id`;
 export async function testFlags(db: D1Database, id?: string) {
@@ -27,7 +26,8 @@ export async function launchInventory({ DB }: Env, publishable: string): Promise
     DB.prepare(`${flagRows} WHERE p.is_test = 1 ORDER BY f.title, p.id`),
     DB.prepare(`SELECT id, name FROM agents WHERE id IN (${testAgents}) ORDER BY id`),
     DB.prepare(`SELECT id, title FROM collections WHERE is_test = 0 AND unpublished_at IS NULL
-      AND ${containsTest} AND ${becomesEmpty} ORDER BY id`),
+      AND ${containsTest} AND NOT EXISTS (SELECT 1 FROM json_each(poster_ids)
+        WHERE value IN (${publishable} AND p.is_test = 0 AND p.is_primary = 1)) ORDER BY id`),
     DB.prepare(`SELECT (SELECT count(*) FROM posters WHERE is_test = 0 AND id IN (${publishable})) AS realPublished,
       EXISTS (SELECT 1 FROM launch_state WHERE cleaned = 1) AS cleaned`),
   ]);
