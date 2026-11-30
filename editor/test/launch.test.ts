@@ -36,14 +36,17 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
     INSERT INTO films (id, public_id, slug, title, title_normalized, year, directors) VALUES
       ('a', '0000001', 'filme-a', 'Filme A', 'filme a', 2001, '["Diretora"]'),
       ('b', '0000002', 'filme-b', 'Filme B', 'filme b', 2002, '["Diretora"]'),
-      ('c', '0000003', 'filme-c', 'Filme C', 'filme c', 2003, '["Diretora"]');
+      ('c', '0000003', 'filme-c', 'Filme C', 'filme c', 2003, '["Diretora"]'),
+      ('d', '0000012', 'filme-d', 'Filme D', 'filme d', 2004, '["Diretora"]');
     INSERT INTO posters (id, film_id, caption, alt_text, editorial_status, is_test) VALUES
       ('p1', 'a', 'Legenda', 'Descrição', 'published', 0),
-      ('p2', 'b', 'Legenda', 'Descrição', 'in_review', 0),
+      ('p2', 'b', 'Legenda', 'Descrição', 'published', 0),
+      ('p4', 'd', 'Legenda', 'Descrição', 'in_review', 0),
       ('00000000000000000000000003', 'c', 'Legenda', 'Descrição', 'published', 1);
     INSERT INTO reproductions (id, poster_id, image_status, derivatives, upload_key) VALUES
       ('r1', 'p1', 'ready', '${manifest(shared)}', NULL),
       ('r2', 'p2', 'ready', '${manifest(shared)}', NULL),
+      ('r4', 'p4', 'ready', '${manifest(shared)}', NULL),
       ('r3', '00000000000000000000000003', 'ready', '${manifest(exclusive)}', '${upload}');
     INSERT INTO reproduction_objects VALUES
       ('00000000000000000000000003', 'derivative', '${shared}'),
@@ -63,7 +66,7 @@ test('API de Publicação corrige títulos, reserva slugs antigos e limpa os tes
       ('one', '00000000000000000000000003', 'exclusive', 'Exclusivo', 'design', 'Fonte', 'recorded'),
       ('two', '00000000000000000000000003', 'shared', 'Compartilhado', 'design', 'Fonte', 'recorded'),
       ('three', 'p1', 'shared', 'Compartilhado', 'design', 'Fonte', 'recorded'),
-      ('four', 'p2', 'draft', 'Rascunho', 'design', 'Fonte', 'recorded'),
+      ('four', 'p4', 'draft', 'Rascunho', 'design', 'Fonte', 'recorded'),
       ('five', '00000000000000000000000003', 'draft', 'Rascunho', 'design', 'Fonte', 'recorded');
     UPDATE collections SET ever_published = 1, unpublished_at = '2026-11-01', unpublish_published_at = '2026-11-02' WHERE id = 'c4';
     UPDATE collections SET ever_published = 1 WHERE id = 'c3';
